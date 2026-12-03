@@ -219,7 +219,7 @@ function Overview({ d, fx, set, onOpenTrade, onOpenCargo }: { d: LedgerData; fx:
         </>
       )}
       <div className="section-title">PLAN WEEK // 130 BLOCKS // ALL ESTIMATES</div>
-      <div className="dim tiny">A STANDARD WEEK ({weekSplit(nextKnockDay(todayIso())).map((x) => `${x.bags} ${speciesName(x.key)}`).join(', ')}) BEFORE ANY DATA. THE SECONDARY SLOT IS THE SPECIES YOU PICK IN PRODUCTION SEQUENCE. CARGO PRICES, PLANNED COOKS, THE PACKAGE BILL ESTIMATE, CATAWBA YIELDS.</div>
+      <div className="dim tiny">A STANDARD WEEK ({weekSplit(nextKnockDay(todayIso())).map((x) => `${x.bags} ${speciesName(x.key)}`).join(', ')}) BEFORE ANY DATA. THE SPLIT IS SET IN THE SPAWN CALCULATOR IN PRODUCTION SEQUENCE. CARGO PRICES, PLANNED COOKS, THE PACKAGE BILL ESTIMATE, CATAWBA YIELDS.</div>
       <CostCard c={plan.all} fx={fx} title="PLAN WEEK" />
       {plan.species.map((c) => <CostCard key={c.key} c={c} fx={fx} />)}
       <div className="ck-box">

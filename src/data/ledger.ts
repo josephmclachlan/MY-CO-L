@@ -15,7 +15,7 @@ export const BILL_ESTIMATE = { kwh: 4762, source: 'ELECTRICAL PACKAGE: ₡362,00
 // ---------- the crop (farm facts, Joseph 5 Nov 2026) ----------
 
 export const WEEK_BAGS = 130
-// The weekly split (core + rotating secondary slot) lives in src/data/cropplan.ts.
+// The weekly split (spawn lines set in the spawn calculator) lives in src/data/cropplan.ts.
 
 export const LB_KG = 0.45359237
 

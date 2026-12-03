@@ -10,7 +10,8 @@ import { RefText } from '../manual/ManualLinks'
 import { TypeText } from '../components/TypeText'
 import { CATEGORIES } from '../data/cargo'
 import { ROOMS } from '../data/rooms'
-import { WEEKLY_BAGS } from '../data/species'
+import { usePlan, weekSplit } from '../data/cropplan'
+import { nextKnockDay, todayIso } from '../lib/xeno'
 import {
   fmtCrc,
   fmtQty,
@@ -283,6 +284,8 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
 export function Cargo({ onOpenSequence, onOpenPrices }: { onOpenSequence: () => void; onOpenPrices: () => void }) {
   const { sound } = useApp()
   const { store, rows, moves, plan, prefs, setPrefs } = useCargo()
+  const crop = usePlan()
+  const weekBags = weekSplit(nextKnockDay(todayIso()), crop).reduce((n, x) => n + x.bags, 0)
   // One exchange rate for the whole app: the day's rate in the PRICE BOOK (it fetches itself when online).
   const fx = useFx()
   useFxSync()
@@ -424,7 +427,7 @@ export function Cargo({ onOpenSequence, onOpenPrices }: { onOpenSequence: () => 
         </table>
       )}
 
-      <div className="section-title" style={{ marginTop: 14 }}>WEEKLY USE FROM THE RUN PLAN // {WEEKLY_BAGS} BAGS</div>
+      <div className="section-title" style={{ marginTop: 14 }}>WEEKLY USE FROM THE RUN PLAN // {weekBags} BAGS</div>
       <div className="cg-plan">
         <label className="cg-field inline">
           <span>SUBSTRATE COMES AS</span>
