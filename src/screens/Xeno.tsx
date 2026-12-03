@@ -14,7 +14,6 @@ import { HazardPick } from '../components/HazardPick'
 import { hazardName, type LotLoss } from '../lib/hazard'
 import { SPECIES } from '../data/species'
 import { weekSplit } from '../data/cropplan'
-import { WEEKLY_BAGS } from '../data/species'
 import { BankTab, PracticeFields, ContamPanel } from './XenoBank'
 import { usePractice } from '../store/usePractice'
 import type { Harvest } from '../lib/ledger'
@@ -980,7 +979,7 @@ function PlannerTab({ d, set }: { d: XData; set: SetXeno }) {
       </div>
       <PracticeFields keys={['smallLineRoute', 'spareMasters', 'spareBlockPct', 'bagsPer75xRun', 'runsPerGrainDay']} title="SPAWN PLAN RULES" />
       <div className="dim tiny">
-        FARM RULE (TEXTBOOK <RefText text="t09" />, OUR FARM): EVERY SPECIES GETS ITS OWN MASTER AND G2 LINE EACH WEEK, EVEN WITH FEWER THAN 6 G2 PER MASTER; NEVER MORE THAN 24. STARTS FROM THE SEQUENCE WEEKLY PLAN: {WEEKLY_BAGS} BAGS ON THIS KNOCK'S CROP-PLAN SPLIT (THE SECONDARY SLOT IS THE SPECIES YOU PICK IN PRODUCTION SEQUENCE). CHANGE ANY BLOCK COUNT BELOW. WORKS BACK AT 20 BLOCKS PER G2 (<RefText text={RATIO_SRC.blocksPerG2} />), 12 G2 PER MASTER, NEVER FEWER THAN 6 (<RefText text={RATIO_SRC.g2PerG1} />), 12 MASTERS PER PLATE (<RefText text={RATIO_SRC.g1PerPlate} />), MASTER GROWS ABOUT 2 WEEKS (<RefText text={RATIO_SRC.g1Days} />), G2 HOLDS 2 WEEKS COLD (<RefText text={RATIO_SRC.g2Hold} />). PLATE LEAD TIMES (OYSTERS 8 D, LION'S MANE AND CORAL TOOTH 15 D) ARE FROM THE 100-BAG FARM SCHEDULE. A DATE IN WARNING COLOUR HAS ALREADY PASSED: THAT STEP NEEDED TO BE DONE ALREADY, SO THE KNOCK RELIES ON STOCK ON THE SHELF.
+        FARM RULE (TEXTBOOK <RefText text="t09" />, OUR FARM): EVERY SPECIES GETS ITS OWN MASTER AND G2 LINE EACH WEEK, EVEN WITH FEWER THAN 6 G2 PER MASTER; NEVER MORE THAN 24. STARTS FROM THIS KNOCK'S CROP-PLAN SPLIT, {week.reduce((n, x) => n + x.bags, 0)} BLOCKS (SET IN THE SPAWN CALCULATOR IN PRODUCTION SEQUENCE). CHANGE ANY BLOCK COUNT BELOW. WORKS BACK AT 20 BLOCKS PER G2 (<RefText text={RATIO_SRC.blocksPerG2} />), 12 G2 PER MASTER, NEVER FEWER THAN 6 (<RefText text={RATIO_SRC.g2PerG1} />), 12 MASTERS PER PLATE (<RefText text={RATIO_SRC.g1PerPlate} />), MASTER GROWS ABOUT 2 WEEKS (<RefText text={RATIO_SRC.g1Days} />), G2 HOLDS 2 WEEKS COLD (<RefText text={RATIO_SRC.g2Hold} />). PLATE LEAD TIMES (OYSTERS 8 D, LION'S MANE AND CORAL TOOTH 15 D) ARE FROM THE 100-BAG FARM SCHEDULE. A DATE IN WARNING COLOUR HAS ALREADY PASSED: THAT STEP NEEDED TO BE DONE ALREADY, SO THE KNOCK RELIES ON STOCK ON THE SHELF.
       </div>
       {rows.map((r) => {
         const p = r.plan

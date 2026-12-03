@@ -199,3 +199,34 @@
   .seq-stage.finished .seq-bar { display: grid !important; }
 }
 .pl-weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(14em, 1fr)); gap: 6px 10px; margin-top: 6px; }
+
+/* ---- spawn split calculator (Sequence) ---- */
+.sc { display: grid; gap: 8px; min-width: 0; }
+.sc-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; min-width: 0; }
+.sc-lbl { color: var(--fg-dim); font-size: 0.82em; letter-spacing: 0.08em; }
+.sc input[type='number'] { font: inherit; color: var(--fg); background: var(--bg-hi); border: 1px solid var(--fg-dim); padding: 4px 6px; min-width: 0; }
+.sc-n { min-width: 1.6em; text-align: center; }
+.sc button.sel { background: var(--fg); color: var(--bg); text-shadow: none; }
+.sc-presets button { min-width: 3.2em; }
+.sc-cartrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.sc-cart { display: grid; gap: 2px; width: min(100%, 260px); padding: 3px; border: 1px solid var(--fg-dim); }
+.sc-level { display: grid; grid-template-columns: repeat(25, 1fr); gap: 1px; height: 8px; border-bottom: 1px solid var(--fg-faint); }
+.sc-level i { border: 1px solid var(--fg-faint); }
+.sc-level i.on { background: var(--fg); border-color: var(--fg); }
+.sc-lines { display: grid; gap: 6px; }
+.sc-line { border: 1px solid var(--fg-faint); padding: 6px 8px; display: grid; gap: 4px; min-width: 0; }
+.sc-name { overflow-wrap: anywhere; }
+.sc-ctl, .sc-src { display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; min-width: 0; }
+.sc-src > span:first-child { min-width: 4.5em; }
+.sc-src .btn, .sc-src button { white-space: normal; text-align: left; }
+.sc-x { margin-left: auto; }
+.sc-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.sc-notes { display: grid; gap: 4px; }
+.sc-notes button { margin-top: 3px; }
+.sc-sups { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: 8px; }
+.sc-sup { border: 1px solid var(--fg-faint); padding: 6px 8px; display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.sc-total td:last-child { overflow-wrap: anywhere; }
+.sc-weeks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.85em; }
+.sc-weeks li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.sc-wk-btn { display: flex; gap: 6px; }
+@media (max-width: 760px) { .sc-x { margin-left: 0; } .sc input[type='number'] { font-size: 16px; } }

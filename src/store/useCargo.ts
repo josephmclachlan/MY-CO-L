@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import { useCargoPrefs, useStore, useTable } from './StoreContext'
-import { WEEKLY_BAGS } from '../data/species'
 import { weeklyPlanUse, type UseLine } from '../lib/stockplan'
 import { usePlan, weekSplit } from '../data/cropplan'
 import { nextKnockDay, todayIso } from '../lib/xeno'
@@ -42,7 +41,7 @@ export function useCargo() {
   const practice = usePractice()
   // One master and G2 line per species, from next knock day's split (t09 Our farm).
   const plan = useMemo(
-    () => weeklyPlanUse(WEEKLY_BAGS, { form: prefs.form, soyShare: prefs.soyShare, split: weekSplit(nextKnockDay(todayIso()), crop), spareMasters: practice.spareMasters }),
+    () => (() => { const split = weekSplit(nextKnockDay(todayIso()), crop); return weeklyPlanUse(split.reduce((n, x) => n + x.bags, 0), { form: prefs.form, soyShare: prefs.soyShare, split, spareMasters: practice.spareMasters }) })(),
     [prefs.form, prefs.soyShare, crop, practice.spareMasters],
   )
 

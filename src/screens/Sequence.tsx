@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../settings/AppContext'
 import { TypeText } from '../components/TypeText'
-import { SPECIES, WEEKLY_BAGS } from '../data/species'
-import { CORE, SLOT_BAGS, setSlot, setWeek, slotSpecies, usePlan, weekSplit } from '../data/cropplan'
-import { Select } from '../components/Select'
-import { addDays } from '../lib/xeno'
+import { bySpecies, lineSpecies, usePlan } from '../data/cropplan'
 import { nextKnockDay, todayIso } from '../lib/xeno'
-import { allot, LB_TO_KG } from '../lib/runplan'
+import { CART_BLOCKS, CART_LEVELS, CART_PER_LEVEL, parseCalc, total, type CalcSettings, type CalcState } from '../lib/spawncalc'
+import type { PlanLine } from '../data/spawnsources'
+import { sourceById } from '../data/spawnsources'
+import { SpawnCalc } from './SpawnCalc'
 import { useCargo } from '../store/useCargo'
 import { runLines } from '../lib/stockplan'
 import { bookRun } from '../lib/cargoActions'
 import { fmtQty, nextRunRef, onHandMap } from '../lib/cargo'
 import { usePractice } from '../store/usePractice'
 
-// Cart capacity from the steam-box design (rev D): 130 x 10 lb bags per cart.
-const CART_BAGS = 130
-const TIERS = 5 // schematic only: tiers x slots. Real rack spacing is not in the sources.
-const SLOTS = CART_BAGS / TIERS
+// Steam cart: 25 blocks a level x 6 levels = 150 (Joseph, 21 Nov 2026, real 10 lb bag size).
+const CART_BAGS = CART_BLOCKS
+const TIERS = CART_LEVELS // schematic only. Real rack spacing is not in the sources.
+const SLOTS = CART_PER_LEVEL
+const CALC_KEY = 'mycol.spawncalc.v1'
 const STEAM_HOLD_H = 4 // confirmed by Joseph 5 Nov 2026
 
 // One phosphor colour per screen, so species are told apart by fill pattern.
@@ -56,7 +57,7 @@ function fillFor(pat: string): { fill: string; stroke?: boolean } {
 
 function Cart({ slots, loaded, sealed, steam }: { slots: { pat: string }[]; loaded: number; sealed: number; steam: number }) {
   const W = 330
-  const H = 200
+  const H = 18 + TIERS * 32 + 22
   const gx = 2
   const x0 = 22
   const bw = (W - 20 - 2 * 12 - (SLOTS - 1) * gx) / SLOTS // bags always fit inside the box outline
@@ -122,28 +123,41 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
   const cargo = useCargo()
   const practice = usePractice()
   const [booked, setBooked] = useState<{ ref: string; n: number; missing: string[]; warn?: boolean } | null>(null)
-  const [bags, setBags] = useState(WEEKLY_BAGS)
   const plan = usePlan()
   const knockDay = nextKnockDay(todayIso())
-  const weekIds = weekSplit(knockDay, plan).map((x) => x.key)
-  const [chosen, setChosen] = useState<string[]>(weekIds)
+  const [calc, setCalc] = useState<CalcState>(() => {
+    try {
+      return parseCalc(localStorage.getItem(CALC_KEY))
+    } catch {
+      return parseCalc(null)
+    }
+  })
+  const lines: PlanLine[] = calc.draft ?? plan.lines
+  const onCalc = (draft: PlanLine[] | null, settings?: CalcSettings) => {
+    const next = { settings: settings ?? calc.settings, draft }
+    setCalc(next)
+    try {
+      localStorage.setItem(CALC_KEY, JSON.stringify(next))
+    } catch {
+      /* private mode */
+    }
+  }
   const [phase, setPhase] = useState<Phase>('idle')
   const [p, setP] = useState(0)
   const raf = useRef(0)
   const soundOn = useRef(false)
   const stageRef = useRef<HTMLDivElement>(null)
 
-  const picked = SPECIES.filter((s) => chosen.includes(s.id))
-  const result = allot(bags, picked)
+  const bags = total(lines)
+  const split = bySpecies(lines)
   const carts = Math.max(1, Math.ceil(bags / CART_BAGS))
   const lastCart = bags - (carts - 1) * CART_BAGS
 
-  // bag-by-bag order for ONE cart, species in allotment order. Cart 1 shown; further carts repeat the proportions.
+  // block-by-block order for ONE cart, line by line. Cart 1 shown; further carts carry the rest.
   const perCart = Math.min(bags, CART_BAGS)
-  const cartAllot = allot(perCart, picked)
   const slots: { pat: string }[] = []
-  cartAllot.forEach((a, i) => {
-    for (let k = 0; k < a.bags; k++) slots.push({ pat: PATTERNS[i % PATTERNS.length] })
+  lines.forEach((l, i) => {
+    for (let k = 0; k < l.blocks && slots.length < CART_BAGS; k++) slots.push({ pat: PATTERNS[i % PATTERNS.length] })
   })
   while (slots.length < CART_BAGS) slots.push({ pat: '' })
 
@@ -156,7 +170,7 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
   useEffect(() => () => { cancelAnimationFrame(raf.current); stopSound() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = () => {
-    if (!picked.length || bags < 1 || phase === 'allocate' || phase === 'load' || phase === 'seal' || phase === 'steam') return
+    if (!lines.length || bags < 1 || phase === 'allocate' || phase === 'load' || phase === 'seal' || phase === 'steam') return
     cancelAnimationFrame(raf.current)
     let i = 0
     let t0 = performance.now()
@@ -202,21 +216,6 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
   const sealed = phase === 'seal' ? p : idx > 2 || phase === 'done' ? 1 : 0
   const steam = phase === 'steam' ? p : phase === 'done' ? 1 : 0
 
-  const toggle = (id: string) => {
-    sound.chirp()
-    setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
-  }
-  const withCat = SPECIES.filter((s) => s.cat)
-  const bestYield = [...withCat].sort((a, b) => b.cat!.lb - a.cat!.lb)[0]
-  const fastest = [...withCat].sort((a, b) => a.cat!.d - b.cat!.d)[0]
-  const suggestions = [
-    { label: `SINGLE: ${bestYield.name}`, why: `Highest real yield, ${bestYield.cat!.lb.toFixed(2)} lb a block (Catawba). Blue and comb tooth are level.`, ids: [bestYield.id] },
-    { label: `SINGLE: ${fastest.name}`, why: `Fastest turnaround, first picks in ${fastest.cat!.d} days (Catawba).`, ids: [fastest.id] },
-    { label: 'MULTI: THIS WEEK\'S CROP PLAN', why: `Knock ${knockDay}: ${weekSplit(knockDay, plan).map((x) => `${x.bags} ${SPECIES.find((s) => s.id === x.key)?.name ?? x.key}`).join(', ')}.`, ids: weekIds },
-    { label: "MULTI: BLUE + LION'S MANE", why: 'The two biggest earners, in their plan ratio.', ids: ['blue-oyster', 'lions-mane'] },
-  ]
-  const sumLb = result.reduce((n, a) => n + (a.sp.cat ? a.bags * a.sp.cat.lb : 0), 0)
-  const missing = result.filter((a) => a.bags > 0 && !a.sp.cat)
   const lock = running
 
   return (
@@ -235,103 +234,23 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
           {phase === 'done' && <TypeText group={3} lines={[`SEQUENCE COMPLETE. ${bags} BAGS IN ${carts} LOAD${carts > 1 ? 'S' : ''}. STEAM HOLD ${STEAM_HOLD_H} H.`, { text: 'ANIMATION ONLY. THIS DOES NOT CONTROL THE BOILER OR LOG A COOK.', cls: 'dim' }]} />}
         </div>
       )}
-      <TypeText group={3} className="dim" lines={['SET THE BAG RUN. PICK A SUGGESTION OR TICK SPECIES. THE RATIO FOLLOWS THE CROP PLAN. THEN INITIATE.']} />
-      <label className="pl-bags">
-        <span>BAGS THIS RUN</span>
-        <input type="number" inputMode="numeric" min={1} max={2000} value={bags} disabled={lock} onChange={(e) => setBags(Math.max(0, Math.floor(Number(e.target.value) || 0)))} />
-        <button disabled={lock} onClick={() => (sound.chirp(), setBags(WEEKLY_BAGS))}>{WEEKLY_BAGS} STANDARD</button>
-        <span className="dim tiny">{carts} CART LOAD{carts > 1 ? 'S' : ''} OF {CART_BAGS}{carts > 1 ? ` (LAST ${lastCart})` : ''}</span>
-      </label>
-
-      <div className="section-title" style={{ marginTop: 10 }}>SUGGESTED RUNS</div>
-      <ul className="pl-sug">
-        {suggestions.map((s) => (
-          <li key={s.label}>
-            <button disabled={lock} onClick={() => (sound.chirp(), setChosen(s.ids))}>{s.label}</button>
-            <span className="dim tiny">{s.why}</span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="section-title" style={{ marginTop: 10 }}>SECONDARY SLOT // {SLOT_BAGS} BAGS A WEEK // YOUR PICK</div>
-      <div className="tiny dim">52 BLUE, 46 LION'S MANE AND 16 COMB TOOTH RUN EVERY WEEK. PICK THE SPECIES FOR THE OTHER {SLOT_BAGS} BAGS. IT FILLS EVERY WEEK UNLESS YOU SET A WEEK BELOW. SAVED ON THIS DEVICE; SPECIMEN FILES, XENOGENETICS, MISSION AND LEDGER FOLLOW IT.</div>
-      <div className="pl-pick">
-        {SPECIES.filter((s) => !CORE.some((c) => c.key === s.id)).map((s) => (
-          <button key={s.id} disabled={lock} data-tip={`Make ${s.name.toLowerCase()} the species for the second slot of the week. Tap again on another to change it.`} className={plan.slot === s.id ? 'sel' : ''} aria-pressed={plan.slot === s.id} onClick={() => { sound.chirp(); setSlot(s.id); setChosen(weekSplit(knockDay).map((x) => x.key)) }}>
-            {plan.slot === s.id ? '[X]' : '[ ]'} {s.name}
-          </button>
-        ))}
-      </div>
-      <div className="pl-weeks">
-        {[0, 1, 2, 3, 4, 5].map((k) => {
-          const d = addDays(knockDay, 7 * k)
-          const cur = slotSpecies(d, plan)
-          return (
-            <label key={d} className="ck-field">
-              <span>KNOCK {d}{k === 0 ? ' (NEXT)' : ''}</span>
-              <Select value={cur === plan.slot ? '' : cur} disabled={lock} onChange={(e) => { sound.chirp(); setWeek(d, e.target.value || null); if (k === 0) setChosen(weekSplit(knockDay).map((x) => x.key)) }}>
-                <option value="">USUAL: {SPECIES.find((s) => s.id === plan.slot)?.name}</option>
-                {SPECIES.filter((s) => !CORE.some((c) => c.key === s.id) && s.id !== plan.slot).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </Select>
-            </label>
-          )
-        })}
-      </div>
-
-      <div className="section-title" style={{ marginTop: 10 }}>SPECIES IN THIS RUN</div>
-      <div className="pl-pick">
-        {SPECIES.map((s) => (
-          <button key={s.id} disabled={lock} data-tip={`Put ${s.name.toLowerCase()} in this run, or take it out. The allotment below shows each species' share.`} className={chosen.includes(s.id) ? 'sel' : ''} aria-pressed={chosen.includes(s.id)} onClick={() => toggle(s.id)}>
-            {chosen.includes(s.id) ? '[X]' : '[ ]'} {s.name}
-          </button>
-        ))}
-      </div>
-
-      <div className="section-title" style={{ marginTop: 10 }}>ALLOTMENT // {bags} BAGS</div>
-      {picked.length === 0 ? (
-        <div className="warn">PICK AT LEAST ONE SPECIES.</div>
-      ) : (
-        <table className="pl-table">
-          <thead>
-            <tr><th>SPECIES</th><th>BAGS</th><th>%</th><th>LB / WEEK</th><th>KG</th><th>1ST PICK</th></tr>
-          </thead>
-          <tbody>
-            {result.map((a, i) => (
-              <tr key={a.sp.id}>
-                <td><svg className="swatch" viewBox="0 0 12 12"><Defs /><rect x="1" y="1" width="10" height="10" fill={fillFor(PATTERNS[i % PATTERNS.length]).fill} className={['ring', 'frame'].includes(PATTERNS[i % PATTERNS.length]) ? 'stroke' : ''} stroke="currentColor" strokeWidth="1" /></svg> {a.sp.name}{a.assumed && picked.length > 1 ? ' *' : ''}</td>
-                <td>{a.bags}</td>
-                <td>{a.pct.toFixed(0)}</td>
-                <td>{a.sp.cat ? (a.bags * a.sp.cat.lb).toFixed(0) : 'NO DATA'}</td>
-                <td>{a.sp.cat ? (a.bags * a.sp.cat.lb * LB_TO_KG).toFixed(0) : '-'}</td>
-                <td>{a.sp.cat ? `${a.sp.cat.d} d` : '-'}</td>
-              </tr>
-            ))}
-            <tr className="pl-total">
-              <td>TOTAL</td><td>{result.reduce((n, a) => n + a.bags, 0)}</td><td>100</td><td>{sumLb.toFixed(0)}</td><td>{(sumLb * LB_TO_KG).toFixed(0)}</td><td />
-            </tr>
-          </tbody>
-        </table>
-      )}
-      <div className="tiny dim pl-notes">
-        <div>POUNDS USE CATAWBA'S REAL YIELD PER 10 LB BLOCK (CONTEXT, NOT CAP N STEM'S 2 LB PLANNING FIGURE).</div>
-        {result.some((a) => a.assumed) && picked.length > 1 && <div>* NOT IN THE CROP PLAN: GIVEN THE AVERAGE SHARE OF THE OTHERS. YOUR CALL.</div>}
-        {missing.length > 0 && <div className="warn">NO CATAWBA FIGURE FOR: {missing.map((a) => a.sp.name).join(', ')}.</div>}
-        {picked.filter((s) => !CORE.some((c) => c.key === s.id) && result.find((a) => a.sp.id === s.id && !a.assumed)).length > 1 && <div>SECONDARY-SLOT SPECIES CHOSEN TOGETHER SHARE THE ONE {SLOT_BAGS}-BAG SLOT.</div>}
-      </div>
+      <TypeText group={3} className="dim" lines={['SET THE CART LOAD AND THE SPECIES BELOW. THE SPAWN ORDER, COST AND HARVEST FOLLOW. THEN INITIATE.']} />
+      <SpawnCalc lines={lines} settings={calc.settings} plan={plan} knockDay={knockDay} lock={lock} onChange={onCalc} />
+      <div className="tiny dim" style={{ marginTop: 6 }}>{carts > 1 ? `${carts} CART LOADS OF ${CART_BAGS} (LAST ${lastCart}). ` : ''}SPECIES IN THIS RUN: {lines.filter((l) => l.blocks > 0).map((l) => `${l.blocks} ${sourceById(l.source)?.label ?? lineSpecies(l)}`).join(', ') || 'NONE'}.</div>
 
       <div className="section-title" style={{ marginTop: 10 }}>STOCK USED // {bags} BAGS</div>
       {(() => {
-        const lines = runLines(bags, { form: cargo.prefs.form, soyShare: cargo.prefs.soyShare, split: result.filter((a) => a.bags > 0).map((a) => ({ key: a.sp.id, bags: a.bags })), spareMasters: practice.spareMasters })
+        const use = runLines(bags, { form: cargo.prefs.form, soyShare: cargo.prefs.soyShare, split, spareMasters: practice.spareMasters })
         const hand = onHandMap(cargo.moves)
         const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
         const already = cargo.moves.some((m) => m.run_ref?.startsWith(`RUN-${today}`) && m.notes?.startsWith(`${bags} BAGS`))
-        const rowsFor = lines.map((l) => ({ l, it: cargo.items.find((i) => i.code === l.code) }))
+        const rowsFor = use.map((l) => ({ l, it: cargo.items.find((i) => i.code === l.code) }))
         const short = rowsFor.filter(({ l, it }) => it && (hand.get(it.id) ?? 0) - l.book < 0)
-        const note = `${bags} BAGS: ${result.filter((a) => a.bags > 0).map((a) => `${a.sp.name} ${a.bags}`).join(', ')}`.slice(0, 200)
+        const note = `${bags} BAGS: ${lines.filter((l) => l.blocks > 0).map((l) => `${sourceById(l.source)?.label ?? l.source} ${l.blocks}`).join(', ')}`.slice(0, 200)
         const commit = async () => {
           const ref = nextRunRef(cargo.moves)
           try {
-            const r = await bookRun(cargo.store, ref, lines, cargo.items, note)
+            const r = await bookRun(cargo.store, ref, use, cargo.items, note)
             sound.granted()
             setBooked({ ref, n: r.booked, missing: r.missing })
           } catch (e) {
@@ -362,7 +281,7 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
             {short.length > 0 && <div className="warn tiny">{short.length} ITEM{short.length > 1 ? 'S' : ''} WOULD GO BELOW ZERO. COUNT YOUR STOCK IN CARGO FIRST FOR TRUE NUMBERS.</div>}
             {already && <div className="warn tiny">A RUN OF {bags} BAGS WAS ALREADY BOOKED TODAY. BOOKING AGAIN USES THE STOCK TWICE.</div>}
             <div className="seq-go">
-              <button className="hz" disabled={!cargo.ready || bags < 1 || !lines.length} onClick={() => void commit()}>
+              <button className="hz" disabled={!cargo.ready || bags < 1 || !use.length} onClick={() => void commit()}>
                 {already ? 'BOOK AGAIN' : 'COMMIT RUN TO CARGO'}
               </button>
               <button onClick={onOpenCargo}>OPEN CARGO</button>
@@ -377,7 +296,7 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
       })()}
 
       <div className="seq-go">
-        <button className="seq-init" disabled={running || !picked.length || bags < 1} onClick={start}>
+        <button className="seq-init" disabled={running || !lines.length || bags < 1} onClick={start}>
           {phase === 'done' ? 'RE-INITIATE SEQUENCE' : running ? 'SEQUENCE RUNNING' : 'INITIATE PRODUCTION SEQUENCE'}
         </button>
         {phase !== 'idle' && <button onClick={reset}>{running ? 'ABORT' : 'CLEAR'}</button>}
