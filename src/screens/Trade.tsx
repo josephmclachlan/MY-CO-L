@@ -364,6 +364,8 @@ function Totals({ sales, fx, rate, cost, noPrices, onOpenLedger }: { sales: Sale
   const list = between(sales, periodFrom(p), null)
   const kg = list.reduce((n, s) => n + Number(s.kg), 0)
   const crc = list.reduce((n, s) => n + Number(s.amount_crc), 0)
+  const net = list.reduce((n, s) => n + netOf(s), 0)
+  const iva = crc - net
   const { m, uncosted } = margin(list, (k) => cost(k).perKg, rate)
   const usd = usdOf(list, rate)
   const bases = [...new Set(list.filter((s) => s.form === 'fresh' && s.species_key).map((s) => cost(s.species_key as string).basis))]
@@ -376,9 +378,10 @@ function Totals({ sales, fx, rate, cost, noPrices, onOpenLedger }: { sales: Sale
         <div className="lg-big">
           <div><span>SALES</span><b>{list.length}</b></div>
           <div><span>KG</span><b>{kg.toFixed(1)}</b></div>
-          <div><span>REVENUE</span><Money crc={crc} fx={eff(crc, usd, fx)} /></div>
-          <div><span>AVERAGE</span><Money crc={kg > 0 ? crc / kg : null} fx={eff(crc, usd, fx)} /></div>
+          <div><span>{iva > 0 ? 'YOU KEEP' : 'REVENUE'}</span><Money crc={net} fx={eff(net, usd, fx)} /></div>
+          <div><span>{iva > 0 ? 'AVERAGE KEPT / KG' : 'AVERAGE'}</span><Money crc={kg > 0 ? net / kg : null} fx={eff(net, usd, fx)} /></div>
         </div>
+        {iva > 0 && <div className="dim tiny" data-testid="totals-iva">BUYERS PAID {fmtCrc(crc)}. {fmtCrc(iva)} OF THAT IS IVA FOR HACIENDA, NOT INCOME. EVERY FIGURE BELOW IS WHAT THE FARM KEEPS.</div>}
       </div>
       <div className="ck-box">
         <div className="section-title">MARGIN AGAINST LEDGER COST PER KG</div>

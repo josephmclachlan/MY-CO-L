@@ -705,6 +705,20 @@ export function plannedPeaks(kind: CookKind, heaterOpt: HeaterOption, startMs: n
   return { segs, hits: peakOverlap(segs), minutes: total }
 }
 
+// ---------- what to do after a failed run ----------
+/**
+ * Plain next steps when a closed run fails. Steam box: from the "long cut mid cook" answer of 12 Nov 2026
+ * (textbook Ch 10 fermentation, Ch 12 "close up and fire the boiler again", Catawba pod-84 on overcooked blocks).
+ * Pressure runs: a broken cycle is not a sterile run. No advice for an overcooked MegaChef batch (no source rule).
+ */
+export function failAdvice(run: CookRun, an: RunAnalysis): string | null {
+  if (an.verdict !== 'fail') return null
+  if (run.kind === 'steam_box' || run.kind === 'other')
+    return 'WHAT NOW: SMELL THE BAGS. SOUR = BIN THE LOAD, DO NOT SPEND SPAWN ON IT (CH 10). CLEAN SMELL = CLOSE UP, FIRE THE BOILER AGAIN AND START A FRESH HOLD ONCE THE CORE IS BACK ABOVE 200 F (CH 12). LOG THE SECOND COOK AS A NEW RUN AND NOTE IT ON THE LOT: A SECOND COOK BROWNS THE MIX, SO EXPECT SLOWER GROWTH AND LESS YIELD (CATAWBA).'
+  if (run.kind === 'pressure_75x') return 'WHAT NOW: A BROKEN PRESSURE RUN IS NOT A STERILE RUN. RUN THE WHOLE CYCLE AGAIN BEFORE USING ANYTHING FROM IT.'
+  return null
+}
+
 // ---------- values written back to the run row ----------
 export function headline(run: CookRun, an: RunAnalysis, en: Energy): Partial<CookRun> {
   const r = (n: number | null | undefined) => (n === null || n === undefined || !Number.isFinite(n) ? null : Math.round(n))

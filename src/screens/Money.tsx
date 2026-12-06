@@ -22,7 +22,7 @@ import { addDays, type BlockLot, type Culture, type GrainRun, type Strain } from
 import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
 import { goalTax } from '../lib/crtax'
 import { houseTotals } from '../lib/household'
-import { ivaOf, withIva } from '../lib/iva'
+import { DEFAULT_IVA_PCT, ivaOf, withIva } from '../lib/iva'
 import { HouseholdTab, useHousehold } from './MoneyHome'
 import { ReserveTab, TaxTab, TripsTab } from './MoneyTax'
 import { CART_BLOCKS } from '../lib/spawncalc'
@@ -520,7 +520,7 @@ function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedg
         <label className="ck-field"><span>NOTES</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <button type="button" className="btn on lg-save" onClick={save}>SAVE</button>
         <div className="dim tiny">
-          SALES COME FROM NEW SALE. ICE BILLS COME FROM POWER BILLS ({d.bills.length} LOGGED). {d.settings.cargoAsSpend ? 'SUPPLY DELIVERIES COUNT AS SPENT, SO DO NOT TYPE SUPPLY BILLS HERE TOO. ' : ''}
+          SALES COME FROM NEW SALE. ICE BILLS COME FROM POWER BILLS ({d.bills.length} LOGGED). {d.settings.cargoAsSpend ? 'SUPPLY DELIVERIES COUNT AS SPENT, SO DO NOT TYPE SUPPLY BILLS HERE TOO. A DELIVERY CARRIES NO IVA AND NO INVOICE NUMBER: TO CLAIM THE IVA ON SUPPLIES, TURN THAT SWITCH OFF IN THE CASH FLOW SETTINGS AND TYPE EACH SUPPLY BILL HERE. ' : ''}
           {d.settings.hoursAsSpend ? 'LABOUR HOURS COUNT AS WAGES, SO DO NOT TYPE WAGES HERE TOO. ' : ''}
           <button type="button" className="ck-link" onClick={onOpenLedger}>OPEN POWER BILLS</button> // SWITCHES ARE ON THE CASH FLOW TAB.
         </div>
@@ -642,9 +642,12 @@ function PnlTab({ d, x, set, onOpenLedger }: { d: MoneyData; x: MoneyState; set:
             </tbody>
           </table>
         </div>
+        {bookGet(d.pnl, month, 'cargo') > 0 && bookGet(d.pnl, month, 'substrate') + bookGet(d.pnl, month, 'packaging') + bookGet(d.pnl, month, 'cultures') > 0 && (
+          <div className="lg-warn" data-testid="pnl-twice">STOCK DELIVERIES AND TYPED SUPPLY BILLS ARE BOTH IN THIS MONTH. IF THEY ARE THE SAME PURCHASES THEY COUNT TWICE. KEEP ONE: TYPE THE BILLS ON SPENDING (THEY CARRY THE IVA AND THE INVOICE NUMBER) AND TURN OFF SUPPLY DELIVERIES = SPENT IN THE CASH FLOW SETTINGS.</div>
+        )}
         {!bookGet(d.pnl, month, 'electricity') && month <= now && <div className="dim tiny">NO ICE BILL LOGGED FOR {monthLabel(month)}. <button type="button" className="ck-link" onClick={onOpenLedger}>ADD IT IN POWER BILLS</button></div>}
         {d.unpriced > 0 && <div className="dim tiny">{d.unpriced} SUPPLY DELIVERIES HAVE NO PRICE, SO THEY ARE NOT COUNTED. ADD THE PRICE ON EACH DELIVERY IN THE SUPPLY MANIFEST.</div>}
-        <div className="dim tiny">SALES COUNT IN THE MONTH SOLD (PAID OR NOT). US$ IS EACH RECORD AT ITS OWN DAY&apos;S RATE. EQUIPMENT AND LOANS ARE ON THE CASH FLOW, NOT HERE.</div>
+        <div className="dim tiny">SALES COUNT IN THE MONTH SOLD (PAID OR NOT). SALES AND COSTS ARE SHOWN WITHOUT IVA: IVA CHARGED GOES TO HACIENDA AND IVA ON INVOICES COMES OFF IT (TAX CALENDAR). US$ IS EACH RECORD AT ITS OWN DAY&apos;S RATE. EQUIPMENT AND LOANS ARE ON THE CASH FLOW, NOT HERE.</div>
       </div>
 
       <div className="ck-box">
@@ -1305,6 +1308,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
         </div>
         {out.breakEvenBags === null && <div className="lg-warn">AT THIS MIX AND THESE PRICES EACH BAG COSTS MORE THAN IT SELLS FOR.</div>}
         <div className="dim tiny">US$ AT TODAY&apos;S RATE ₡{fx} (A PLAN, NOT A RECORD). NOTHING HERE IS SAVED.</div>
+        <div className="dim tiny">₡/KG HERE IS WHAT YOU KEEP AFTER IVA. A BUSINESS PAYS THE IVA ON TOP. AT THE FERIA THE IVA IS INSIDE THE FINAL PRICE, SO FOR FERIA KILOS USE THE FINAL PRICE DIVIDED BY {(1 + DEFAULT_IVA_PCT / 100).toFixed(2)}.</div>
       </div>
       <div className="ck-box">
         <div className="section-title">INCOME GOAL // FROM WHAT YOU NEED TO TAKE HOME, BACK TO BAGS A WEEK</div>

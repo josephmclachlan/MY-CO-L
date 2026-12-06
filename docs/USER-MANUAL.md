@@ -711,7 +711,7 @@ There is no typed-in count. What you have is the sum of every move: deliveries a
 
 ### THE LIST
 
-- **REORDER**: Items at or under their reorder point, with how many weeks of stock are left.
+- **REORDER**: Items at or under their reorder point, with how many weeks of stock are left. An item with no reorder point and no lead time shows LOW once less than one week of use is left.
 - **CATEGORY TABS**: SUBSTRATE, GRAIN AND SPAWN, CULTURE LAB, CLEANING AND PPE, AIR AND WATER.
 - **ADD ITEM**: Add a new item: name, unit and category (OTHER if none fits). Set its reorder point and lead time afterwards on its own page.
 - **STOCK TAKE**: Count a shelf and save all the new numbers at once.

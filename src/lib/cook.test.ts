@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  failAdvice,
   analyseRun,
   cToF,
   crParts,
@@ -148,6 +149,9 @@ describe('steam box verdicts', () => {
   it('fails when the slowest core only holds 3 h, even if the box air is fine', () => {
     const rs = [...curve('CORE', 180, 205, 200), ...curve('AIR', 120, 212, 400)]
     const a = analyseRun(run({ ended_at: new Date(T0 + 380 * MIN).toISOString() }), rs)
+    expect(failAdvice(run({ ended_at: new Date(T0 + 380 * MIN).toISOString() }), a)).toMatch(/SMELL THE BAGS.*FIRE THE BOILER AGAIN/)
+    expect(failAdvice(run({ kind: 'pressure_75x' }), a)).toMatch(/RUN THE WHOLE CYCLE AGAIN/)
+    expect(failAdvice(run(), { ...a, verdict: 'pass' })).toBeNull()
     expect(a.slow?.zone).toBe('CORE') // AIR is not judged
     expect(a.verdict).toBe('fail')
     expect(a.verdictText).toMatch(/FAIL/)

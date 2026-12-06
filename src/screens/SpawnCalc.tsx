@@ -198,7 +198,7 @@ export function SpawnCalc({ lines, settings, plan, knockDay, lock, onChange }: {
                 <Select aria-label={`Spawn source for line ${i + 1}`} value={x.line.source} disabled={lock} onChange={(e) => set(changeSource(lines, x.line.id, e.target.value))}>
                   {SUPPLIERS.map((sp) => (
                     <optgroup key={sp.id} label={sp.name}>
-                      {SOURCES.filter((s) => s.supplier === sp.id && (s.id === x.line.source || !used.has(s.id))).map((s) => <option key={s.id} value={s.id}>{s.label} // {sp.name}</option>)}
+                      {SOURCES.filter((s) => s.supplier === sp.id && (s.id === x.line.source || !used.has(s.id))).sort((a, b) => Number(b.species === x.species) - Number(a.species === x.species)).map((s) => <option key={s.id} value={s.id}>{s.label} // {sp.name}</option>)}
                     </optgroup>
                   ))}
                 </Select>

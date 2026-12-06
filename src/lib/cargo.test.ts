@@ -63,6 +63,11 @@ describe('stock maths', () => {
     expect(stockState(a, 25, true, null)).toBe('OK')
     expect(stockState(a, 10, true, null)).toBe('LOW')
     expect(stockState(a, 0, true, null)).toBe('OUT')
+    // no reorder point and no lead time: under one week's use left is LOW (a short delivery of 12 kg for a 23 kg week)
+    const bare = { ...a, reorder_point: null, lead_time_days: null }
+    expect(stockState(bare, 12, true, 12 / 23)).toBe('LOW')
+    expect(stockState(bare, 23, true, 1)).toBe('OK')
+    expect(stockState(bare, 12, true, null)).toBe('OK')
     const l = item({ lead_time_days: 14 })
     expect(stockState(l, 20, true, 1.5)).toBe('LOW') // 10.5 days left < 14 day lead
     expect(stockState(l, 40, true, 4)).toBe('OK')

@@ -24,6 +24,7 @@ import {
   crParts,
   crToMs,
   energyFor,
+  failAdvice,
   fToC,
   heaterWatts,
   hm,
@@ -535,6 +536,7 @@ function RunTab({ run, info, say, set, onOpenHazard, onOpenXeno, onOpenVitals, o
             </table>
           </div>
         )}
+        {failAdvice(run, an) && <div className="warn">{failAdvice(run, an)}</div>}
         <div className="tiny dim">* COUNTS TOWARD THE VERDICT. THE OTHERS ARE WARNINGS OR INFORMATION. THE VERDICT IS ALSO SAVED ON THE RUN AS PASS OR FAIL.</div>
         {an.zones.some((z) => z.judged) && an.zones.filter((z) => z.judged).length > 1 && an.slow && <div className="tiny">JUDGED ON THE SLOWEST CORE: <b>{an.slow.zone}</b></div>}
       </section>
