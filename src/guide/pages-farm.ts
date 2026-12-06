@@ -96,6 +96,44 @@ export const FARM: GSection[] = [
     ],
   },
   {
+    key: 'RUNS',
+    title: 'RUN TRENDS (2.7)',
+    group: '2 GROW DECK',
+    module: 'RUNS',
+    what: 'Every production run on one line: what went in, what the rooms were like, what came out and what it earned. Then any of it over time, compared, and projected.',
+    blocks: [
+      {
+        h: 'WORDS TO KNOW',
+        items: [
+          ['RUN', 'One block lot: one knock day, one species and strain, one set of blocks. Its cook, mix, rooms, picks and sales are joined up by the lot code.'],
+          ['HYDRATION', 'How wet the substrate was, as a share of its wet weight. Water / (dry + water). The block recipe is 60% (4 lb dry + 6 lb water in a 10 lb block).'],
+          ['GROWING DONE', 'All flushes picked, spent, or lost. Yield columns count only then.'],
+          ['MONEY IN', 'Growing done, and its kilos sold or written off (or 14 days since the last pick). Money columns count only then.'],
+          ['LINK', 'Two columns that move together. LIKELY means luck alone would do it less than 1 time in 20. It is never called with fewer than 5 runs, and a link is not proof of cause.'],
+        ],
+      },
+      {
+        h: 'THE TABS',
+        items: [
+          ['RUN SHEET', 'Every run, newest first. Pick the columns (INPUTS, CONDITIONS, RESULTS, MONEY) and a species. Tap a run to see all its figures. A figure with * is SO FAR: the run is still going. EXPORT RUN SHEET (CSV) saves every column for a spreadsheet.'],
+          ['TRENDS', 'One column over time, or one against another (for example HYDRATION against BE%), a dot per run with the best-fit line and a plain sentence about the link.'],
+          ['COMPARE', 'Runs grouped by spawn source, grain mix, strain, cook, month, or a number cut into bands (hydration 58-60, 60-62 ...), with the average result of each group.'],
+          ['PROJECT', 'The next 12 weeks of kilos, sales and growing profit, from the lots in the rooms and (switch) the crop plan\'s planned knocks. The table under it says where each species\' figures come from.'],
+          ['SUBSTRATE MIX LOG', 'One line per batch of substrate: the day, the steam cook it went into, the dry weight and water, a measured moisture, the squeeze test. Every lot from that cook gets its hydration.'],
+          ['GUESSES', 'The rules the app guessed, for you to check.'],
+        ],
+      },
+      {
+        h: 'WHERE THE NUMBERS COME FROM',
+        text: [
+          'Nothing new is typed except the mix log. Cook temperature and hold minutes come from STEAM COOKS, the spawn source and grain mix from the lot and its grain run, room averages from LIFE SUPPORT readings between the knock day, the move day and the last pick, hours without power from POWER CUTS, yield and BE% from YIELD RECORDS, cost from COST OF GOODS, and sales from every sale that names the lot code.',
+          'Put the lot code on every sale and log the move to fruiting: without them a run\'s money or room columns stay blank. A sale that names several lots is split by the kilos each still had on hand.',
+          'PROJECT uses Catawba\'s figures for a species until it has 5 finished runs of your own, then your own averages (your rule, 6 Dec 2026). The STANDING ORDERS forecast uses the same rule.',
+        ],
+      },
+    ],
+  },
+  {
     key: 'CARGO',
     title: 'SUPPLY MANIFEST (4.1)',
     group: '4 CARGO HOLD',

@@ -57,6 +57,7 @@ export const DECKS: readonly Deck[] = [
       { id: 'cooks', name: 'STEAM COOKS', sub: 'STEAM AND COOK LOG WITH TEMPERATURE CURVES', screen: 'PROPULSION', related: ['grid', 'bills', 'newlot'], words: ['STEAMCOOKS'] },
       { id: 'runplan', name: 'RUN PLANNER', sub: 'BAG RUN PLAN AND WHAT IT NEEDS', screen: 'SEQUENCE', related: ['spawnplan', 'orders', 'manifest'], words: ['RUNPLANNER', 'PLAN'] },
       { id: 'yield', name: 'YIELD RECORDS', sub: 'BE%, SCORECARD AND STRAIN TRIALS', screen: 'YIELD', related: ['species', 'strains', 'cogs'], words: ['YIELDRECORDS'] },
+      { id: 'runs', name: 'RUN TRENDS', sub: 'EVERY RUN: COOK, MIX, ROOMS, YIELD AND PROFIT', screen: 'RUNS', related: ['yield', 'cogs', 'cooks', 'life'], words: ['RUNTRENDS', 'TRENDS BY RUN', 'RUN SHEET'] },
     ],
   },
   {
