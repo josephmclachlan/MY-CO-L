@@ -13,6 +13,10 @@ const base = process.env.BASE_PATH || '/'
 // PREVIEW=1 builds the single-file test copy (no service worker), see scripts/build-preview.mjs.
 const preview = process.env.PREVIEW === '1'
 
+// MANUAL_FETCH=1 (the farm-box build, scripts/build-selfhost.mjs) with MANUAL=0: the textbook is not in the download.
+// The app fetches it from the box at /manual/manual.json, which Caddy only hands to a logged-in user, after
+// Joseph copies it there with ./mycol.sh manual FILE (his answer A7, 6 Nov 2026).
+const manualFetch = process.env.MANUAL_FETCH === '1'
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 // Nothing is private for now (Joseph, 11 Nov 2026): every build carries the textbook (the MANUAL
@@ -25,7 +29,7 @@ const manual = process.env.MANUAL !== '0' && existsSync(manualFile)
 
 export default defineConfig({
   base,
-  define: { __MANUAL__: JSON.stringify(manual) },
+  define: { __MANUAL__: JSON.stringify(manual), __MANUAL_FETCH__: JSON.stringify(manualFetch && !manual) },
   resolve: { alias: { '@manual-data': manual ? manualFile : at('./src/manual/empty.json') } },
   build: preview ? { outDir: 'dist-preview', assetsInlineLimit: 0, rollupOptions: { output: { inlineDynamicImports: true } } } : undefined,
   plugins: [

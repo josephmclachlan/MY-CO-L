@@ -15,7 +15,7 @@ export const MONEY: GSection[] = [
         items: [
           ['6.5 COST OF GOODS', 'The OVERVIEW + PLAN WEEK page: what one block and one kilogram cost, split into parts, and the cost of the planned week.'],
           ['6.6 POWER BILLS', 'The ICE BILLS page. Type in each electricity bill. The app checks the bill against the ICE tariff.'],
-          ['6.7 LABOUR', 'The LABOUR HOURS page. Log hours worked. They count toward cost when labour is switched on.'],
+          ['6.7 LABOUR', 'The LABOUR + TASK HOURS page. Log hours against a standard task (MIX + BAG, STEAM RUN, KNOCK, HARVEST, PACK and so on). Pick the task and who, then START TIMER and STOP + SAVE when done, or type the hours. HOURS PER TASK shows hours each week, share of all hours, and a rate where there is an output: blocks an hour for knocking, kg an hour for picking and packing. Labour is off in costs by default; the hours are for tracking.'],
           ['6.8 PRICE BOOK', 'Every price and cost the app uses: sale price per kg, electricity tariff, labour rate, wear, the shelf life of fresh mushrooms and the exchange rate. Blank means the built-in number.'],
         ],
       },

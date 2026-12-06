@@ -213,7 +213,7 @@ With wet or gloved hands type GLOVE (or turn it on under TUNE). Buttons get bigg
 
 ### LANGUAGE
 
-Type SPANISH or ESPANOL for Spanish screens, ENGLISH to come back. This guide and the tips are in English. The Spanish screen text was written by Claude and should be read by a native speaker.
+The app is English only for now. Spanish screens are switched off and can be turned back on later.
 
 ## WORDS YOU CAN TYPE
 
@@ -242,7 +242,7 @@ On a screen with tabs, typing a tab name (like CURVE on the cook log) switches t
 - **UNDO, HISTORY, SYNC**: Undo, the change history, the saving status.
 - **BACKUP, EXPORT, RESTORE**: Data safety.
 - **ASK words**: Ask the farm assistant. Anything ending in ? also goes to it.
-- **GLOVE, SPANISH, ENGLISH**: Glove mode and screen language.
+- **GLOVE**: Glove mode: big buttons and a number pad.
 - **THEME name, CLEAN, MUTE**: Look and sound.
 
 ## SAVING, UNDO AND HISTORY
@@ -533,13 +533,16 @@ You say how many bags and which species. The planner shows how the steam box car
 ### THE TABS
 
 - **FLUSH LOG**: BE% for each lot and flush, with the day the first pins appeared.
+- **WEEKLY HARVEST**: Kilos picked per species for each week, with the 4-week average. The same shape as Catawba's weekly harvest table.
+- **KNOCK CHART**: Blocks knocked per species for each week and the kilos to expect from them. The same shape as Catawba's inoculation chart.
+- **FLUSH TEST**: Every crop starts in test: lots stay open for up to 4 flushes until you mark them spent. This tab shows what each flush gave (kg per block, share of flush 1, days between flushes) and a suggested count. COMMIT 1-4 sets the count for that species; BACK TO TEST undoes it.
 - **SCORECARD**: Results grouped by strain, cook run, room, week or worker. Pick a grouping at the top.
 - **STRAIN TRIALS**: Put two or more strains side by side and see which wins. START TRIAL begins one.
 - **GUESSES**: The rules the app guessed, for you to check.
 
 ### GOOD TO KNOW
 
-Only complete lots (spent, or all flushes picked) count toward averages. Fading needs at least five finished lots of a strain.
+Only complete lots (spent, or all committed flushes picked; 4 while a crop is in test) count toward averages. Fading needs at least five finished lots of a strain.
 
 ## XENOLAB OVERVIEW (3)
 
@@ -586,7 +589,7 @@ Four stations on XENOLAB open this screen. Each one shows only its own tabs.
 ### THE TABS
 
 - **STRAINS**: Every strain you hold. REGISTER adds one.
-- **BANK**: The culture bank: slants and water tubes, due dates, viability checks, T/E tests.
+- **BANK**: The culture bank: slants and water tubes, due dates, viability checks, T/E tests. FRIDAY CULTURE CHECK lists any strain missing a fresh plate (under 30 days), a slant, a water tube or backup spawn under 6 weeks old.
 - **STOCK**: Cultures and grain runs in stock.
 - **LINEAGE**: A strain's family tree. Tap a node to log the next step.
 - **PLANNER**: Works back from the weekly bag run to how many G2, G1 and masters you need.
@@ -888,7 +891,7 @@ Four stations on BURSAR open this screen. Each one opens its own page of it.
 
 - **6.5 COST OF GOODS**: The OVERVIEW + PLAN WEEK page: what one block and one kilogram cost, split into parts, and the cost of the planned week.
 - **6.6 POWER BILLS**: The ICE BILLS page. Type in each electricity bill. The app checks the bill against the ICE tariff.
-- **6.7 LABOUR**: The LABOUR HOURS page. Log hours worked. They count toward cost when labour is switched on.
+- **6.7 LABOUR**: The LABOUR + TASK HOURS page. Log hours against a standard task (MIX + BAG, STEAM RUN, KNOCK, HARVEST, PACK and so on). Pick the task and who, then START TIMER and STOP + SAVE when done, or type the hours. HOURS PER TASK shows hours each week, share of all hours, and a rate where there is an output: blocks an hour for knocking, kg an hour for picking and packing. Labour is off in costs by default; the hours are for tracking.
 - **6.8 PRICE BOOK**: Every price and cost the app uses: sale price per kg, electricity tariff, labour rate, wear, the shelf life of fresh mushrooms and the exchange rate. Blank means the built-in number.
 
 ### THE EXCHANGE RATE
@@ -1193,7 +1196,7 @@ In local mode this lock keeps a helper out of the money screens but is not real 
 
 - **LOOK**: Theme colour, BRIGHTNESS for the whole screen, WIREFRAMES for how bright the species models draw, glass strength (curve, grain, scanlines, glow), CLEAN mode for sunlight.
 - **SOUND**: Sound on or off, the typing sound, chatter or tick mode, volume. TEST buttons play each sound so you can hear it. Sound only plays when something appears on screen.
-- **LANGUAGE AND GLOVES**: English or Spanish, and glove mode.
+- **LANGUAGE AND GLOVES**: Glove mode (the language row is hidden while the app is English only).
 - **SYSTEM**: Replay the boot, test the alarm.
 
 ### GOOD TO KNOW

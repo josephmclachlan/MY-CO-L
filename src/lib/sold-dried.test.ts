@@ -24,7 +24,7 @@ describe('turkey tail is sold dried', () => {
     expect(new Set(SALE_SPECIES).size).toBe(SALE_SPECIES.length)
     expect([...SALE_SPECIES].sort()).toEqual(SPECIES.map((s) => s.id).sort())
     for (const k of SALE_SPECIES) {
-      expect(LOT_LETTER[k], k).toMatch(/^[A-Z]$/)
+      expect(LOT_LETTER[k], k).toMatch(/^[A-Z]{1,2}$/) // Catawba letters, one or two (Joseph, 6 Nov 2026)
       expect(STRAIN_PREFIX[k], k).toMatch(/^[A-Z]{2}$/)
       expect(NAME_ES[k], k).toBeTruthy()
     }
@@ -53,7 +53,7 @@ describe('turkey tail is sold dried', () => {
     expect(salePrice('turkey-tail', 'dried', typed)).toEqual({ price: 90000, mine: true })
     expect(salePrice('turkey-tail', 'fresh', typed)).toEqual({ price: null, mine: false })
     // The oysters keep their built-in fresh price.
-    expect(salePrice('blue-oyster', 'fresh', typed)).toEqual({ price: 11500, mine: false })
+    expect(salePrice('blue-oyster', 'fresh', typed)).toEqual({ price: 13000, mine: false })
   })
 
   it('mock trial: one dried sale from the form to the books', () => {
@@ -63,8 +63,8 @@ describe('turkey tail is sold dried', () => {
     // Price book: ₡90,000 per dried kg (a test figure). 0.5 kg x 90,000 = ₡45,000.
     const price = salePrice('turkey-tail', form, mergeRates({ sale: { 'turkey-tail': { dried: 90000 } } })).price as number
     const kg = 0.5
-    const lots = parseLots('t1111')
-    expect(lots).toEqual(['T1111'])
+    const lots = parseLots('tt1111')
+    expect(lots).toEqual(['TT1111'])
     expect(lots.every(lotLooksRight)).toBe(true)
     const paid = newSale({ sold_on: '2026-11-12', channel: 'direct', kg, amount_crc: Math.round(kg * price), species_key: 'turkey-tail', form, lot_codes: lots })
     const owed = newSale({ sold_on: '2026-11-20', channel: 'shop', kg: 1, amount_crc: 90000, species_key: 'turkey-tail', form: 'dried', pay_status: 'owed', paid_on: null })
