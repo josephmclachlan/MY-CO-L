@@ -408,7 +408,7 @@ const whoOwes: Tool = {
     const o = owed(sales, ctx.today)
     if (!o.buyers.length) return answer(['NOBODY OWES ANYTHING. EVERY SALE IS PAID.'], [C.owed])
     return answer(
-      [`${plural(o.buyers.length, 'BUYER')} OWE ${crcText(o.total)} IN TOTAL:`, ...o.buyers.slice(0, 10).map((b) => `  ${b.buyer.toUpperCase()}  ${crcText(b.crc)}  ${plural(b.n, 'SALE')}, OLDEST ${b.days} DAYS (${b.oldest})`)],
+      [`${plural(o.buyers.length, 'BUYER')} OWE ${crcText(o.total)} IN TOTAL:`, ...o.buyers.slice(0, 10).map((b) => `  ${b.buyer.toUpperCase()}  ${crcText(b.crc)}  ${plural(b.n, 'SALE')}, OLDEST ${b.days} ${b.days === 1 ? 'DAY' : 'DAYS'} (${b.oldest})`)],
       [C.owed],
     )
   },

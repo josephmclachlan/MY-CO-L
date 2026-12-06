@@ -84,7 +84,7 @@ function Cell({ value, label, wide, text, onSave }: { value: string; label: stri
 // ---------- tax calendar ----------
 
 const STATE_TEXT = (r: CalendarRow) =>
-  r.state === 'FILED' ? `DONE ${r.filing?.filed_on ?? ''}` : r.state === 'OVERDUE' ? `${-r.left} DAYS OVERDUE` : r.state === 'TODAY' ? 'DUE TODAY' : `IN ${r.left} DAYS`
+  r.state === 'FILED' ? `DONE ${r.filing?.filed_on ?? ''}` : r.state === 'OVERDUE' ? `${-r.left} ${r.left === -1 ? 'DAY' : 'DAYS'} OVERDUE` : r.state === 'TODAY' ? 'DUE TODAY' : `IN ${r.left} ${r.left === 1 ? 'DAY' : 'DAYS'}`
 
 /** Months yyyy-mm from one day to another, inclusive. */
 function monthsOf(from: string, to: string): string[] {
@@ -282,7 +282,7 @@ export function TaxTab({ d, say }: { d: MoneyData; say: Say }) {
         <div className={late.length ? 'lg-warn-text' : ''}>
           {late.length ? `${late.length} OVERDUE. ` : ''}
           {soon.length ? `${soon.length} DUE IN THE NEXT ${LEAD_DAYS} DAYS. ` : ''}
-          {!late.length && !soon.length && (next ? `NOTHING DUE IN THE NEXT ${LEAD_DAYS} DAYS. NEXT: ${next.name} ${next.label}, ${next.due} (${next.left} DAYS).` : 'NOTHING DUE.')}
+          {!late.length && !soon.length && (next ? `NOTHING DUE IN THE NEXT ${LEAD_DAYS} DAYS. NEXT: ${next.name} ${next.label}, ${next.due} (${next.left} ${next.left === 1 ? 'DAY' : 'DAYS'}).` : 'NOTHING DUE.')}
         </div>
         <div className="dim tiny">
           TAP A LINE TO SEE WHAT TO HAVE READY AND TO MARK IT FILED. ANYTHING OVERDUE OR DUE WITHIN {LEAD_DAYS} DAYS ALSO SHOWS ON THE BRIDGE REMINDERS AND THE BURSAR DECK. A DUE DAY ON A WEEKEND OR HOLIDAY MOVES TO THE NEXT WORKING DAY. <Guess /> = CONFIRM WITH YOUR ACCOUNTANT.

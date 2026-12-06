@@ -274,7 +274,7 @@ function OwedTab({ d, say, onOpenTrade, set }: { d: MoneyData; say: Say; onOpenT
           <div><span>TOTAL OWED</span><b className={o.total > 0 ? 'lg-warn-text' : ''}>{fmtCrc(o.total)}</b></div>
           <div><span>UNPAID SALES</span><b>{o.rows.length}</b></div>
           <div><span>BUYERS ON HOLD</span><b>{o.buyers.length}</b></div>
-          <div><span>OLDEST</span><b>{o.rows.length ? `${o.rows[0].days} DAYS` : '--'}</b></div>
+          <div><span>OLDEST</span><b>{o.rows.length ? `${o.rows[0].days} ${o.rows[0].days === 1 ? 'DAY' : 'DAYS'}` : '--'}</b></div>
         </div>
         {o.rows.length === 0 ? (
           <div className="dim">NOTHING OWED. EVERY SALE WAS PAID ON DELIVERY.</div>

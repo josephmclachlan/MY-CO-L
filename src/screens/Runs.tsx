@@ -355,9 +355,17 @@ function Trends({ d, x, set }: { d: RunsData; x: RunsState; set: SetRuns }) {
           <VarPick label="ALONG THE BOTTOM" value={x.x} withDate onChange={(v) => set({ x: v })} />
         </div>
         <div className="lg-actions">
-          {[['date', 'be'], ['hydration', 'be'], ['hold190', 'contam'], ['fruitTemp', 'daysToPick'], ['fruitRh', 'kgPerBlock'], ['date', 'profitPerBlock']].map(([a, b]) => (
-            <button key={`${a}-${b}`} type="button" className={`btn${x.x === a && x.y === b ? ' on' : ''}`} onClick={() => set({ x: a, y: b })}>
-              {(RUN_VAR.get(b)!.short)} VS {a === 'date' ? 'TIME' : RUN_VAR.get(a)!.short}
+          {/* Plain words, not the run sheet's short column codes (usability review, 6 Dec 2026). */}
+          {([
+            ['date', 'be', 'YIELD % OVER TIME'],
+            ['hydration', 'be', 'YIELD % AGAINST MIX MOISTURE'],
+            ['hold190', 'contam', 'BLOCKS LOST AGAINST COOK TIME'],
+            ['fruitTemp', 'daysToPick', 'DAYS TO FIRST PICK AGAINST ROOM TEMPERATURE'],
+            ['fruitRh', 'kgPerBlock', 'KG PER BLOCK AGAINST ROOM HUMIDITY'],
+            ['date', 'profitPerBlock', 'PROFIT PER BLOCK OVER TIME'],
+          ] as const).map(([a, b, words]) => (
+            <button key={`${a}-${b}`} type="button" className={`btn${x.x === a && x.y === b ? ' on' : ''}`} title={`${RUN_VAR.get(b)!.label} // ${a === 'date' ? 'KNOCK DATE' : RUN_VAR.get(a)!.label}`} onClick={() => set({ x: a, y: b })}>
+              {words}
             </button>
           ))}
         </div>
