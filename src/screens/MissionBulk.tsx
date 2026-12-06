@@ -6,6 +6,8 @@ import { Select } from '../components/Select'
 import { PickInput } from '../components/PickInput'
 import { HazardPick } from '../components/HazardPick'
 import { SPECIES } from '../data/species'
+import { lineSpecies, weekLines } from '../data/cropplan'
+import { sourceChoices } from '../lib/spawnbuy'
 import { GRADES } from '../data/ledger'
 import { speciesName } from '../store/useLedger'
 import { hazardName } from '../lib/hazard'
@@ -177,6 +179,8 @@ interface LineDraft {
   strainId: string
   grainId: string
   blocks: string
+  /** Spawn line (src/data/spawnsources.ts); '' = not set. */
+  source: string
 }
 
 export function InoculateCart({ m, say }: { m: MLike; say: Say }) {
@@ -193,15 +197,18 @@ export function InoculateCart({ m, say }: { m: MLike; say: Say }) {
   const [by, setBy] = useState(getInitials)
   const [cookId, setCookId] = useState('')
   const [room, setRoom] = useState('incubation')
-  const [lines, setLines] = useState<LineDraft[]>([{ key: 1, species: 'blue-oyster', strainId: '', grainId: '', blocks: '' }])
+  const [lines, setLines] = useState<LineDraft[]>([{ key: 1, species: 'blue-oyster', strainId: '', grainId: '', blocks: '', source: '' }])
   const cooks = useMemo(() => [...m.cook].sort((a, b) => (b.started_at ?? b.created_at ?? '').localeCompare(a.started_at ?? a.created_at ?? '')).slice(0, 15), [m.cook])
   const upd = (key: number, p: Partial<LineDraft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...p } : l)))
   const total = lines.reduce((n, l) => n + (num(l.blocks) ?? 0), 0)
+  // The week's crop plan (spawn calculator in PRODUCTION SEQUENCE): one line per spawn line, ready to log.
+  const weekPlan = weekLines(knock)
+  const planFill = weekPlan.filter((p) => p.blocks > 0)
   const name = cleanCart(cart || nextCart)
   const sameCart = m.lots.filter((l) => (l.cart ?? '').toUpperCase() === name && (l.status === 'incubating' || l.status === 'fruiting'))
 
   const save = async () => {
-    const cl: CartLine[] = lines.map((l) => ({ species: l.species, strainId: l.strainId || null, grainId: l.grainId || null, blocks: num(l.blocks) ?? 0 }))
+    const cl: CartLine[] = lines.map((l) => ({ species: l.species, strainId: l.strainId || null, grainId: l.grainId || null, blocks: num(l.blocks) ?? 0, source: l.source || null }))
     let made: BlockLot[] = []
     const ok = await run(async () => {
       notFuture(knock, 'KNOCK')
@@ -214,7 +221,7 @@ export function InoculateCart({ m, say }: { m: MLike; say: Say }) {
         /* blocked */
       }
       say(`CART ${name} // ${made.map((l) => `${l.lot_code} x${l.bag_count}`).join(', ')}`)
-      setLines([{ key: Date.now(), species: 'blue-oyster', strainId: '', grainId: '', blocks: '' }])
+      setLines([{ key: Date.now(), species: 'blue-oyster', strainId: '', grainId: '', blocks: '', source: '' }])
       setCart('')
     }
   }
@@ -250,8 +257,15 @@ export function InoculateCart({ m, say }: { m: MLike; say: Say }) {
             <div className="ck-fields">
               <label className="ck-field">
                 <span>SPECIES</span>
-                <Select value={l.species} onChange={(e) => upd(l.key, { species: e.target.value, strainId: '', grainId: '' })}>
+                <Select value={l.species} onChange={(e) => upd(l.key, { species: e.target.value, strainId: '', grainId: '', source: '' })}>
                   {species.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </Select>
+              </label>
+              <label className="ck-field">
+                <span>SPAWN LINE</span>
+                <Select value={l.source} onChange={(e) => upd(l.key, { source: e.target.value })}>
+                  <option value="">NOT SET</option>
+                  {sourceChoices(l.species, weekPlan).map((c) => <option key={c.source} value={c.source}>{c.label}</option>)}
                 </Select>
               </label>
               <label className="ck-field">
@@ -275,7 +289,8 @@ export function InoculateCart({ m, say }: { m: MLike; say: Say }) {
         )
       })}
       <div className="lg-btns">
-        <button type="button" className="btn" onClick={() => setLines((ls) => [...ls, { key: Date.now(), species: ls[ls.length - 1]?.species ?? 'blue-oyster', strainId: '', grainId: '', blocks: '' }])}>ADD A LINE</button>
+        <button type="button" className="btn" onClick={() => setLines((ls) => [...ls, { key: Date.now(), species: ls[ls.length - 1]?.species ?? 'blue-oyster', strainId: '', grainId: '', blocks: '', source: '' }])}>ADD A LINE</button>
+        <button type="button" className="btn" disabled={!planFill.length} onClick={() => setLines(planFill.map((p, i) => ({ key: Date.now() + i, species: lineSpecies(p), strainId: '', grainId: '', blocks: String(p.blocks), source: p.source })))}>FILL FROM THIS WEEK'S PLAN ({planFill.reduce((n, p) => n + p.blocks, 0)} BLOCKS)</button>
       </div>
       <div className="dim">
         {total} BLOCKS ON {name}. MOVE FROM {addDays(knock, expectFor(lines[0]?.species ?? 'blue-oyster').moveOpen)} (FIRST LINE){r.trials.some((t) => t.status === 'running') ? '. ADD THE LOTS TO A STRAIN TRIAL IN PRODUCTION RECORDS.' : '.'}

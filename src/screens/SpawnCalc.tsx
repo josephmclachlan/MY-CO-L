@@ -5,6 +5,7 @@ import { SPECIES } from '../data/species'
 import { SOURCES, SUPPLIERS, sourceById, supplierById, type PlanLine } from '../data/spawnsources'
 import { DEFAULT_LINES, setLines, setWeekLines, weekIsCustom, weekLines, type CropPlan } from '../data/cropplan'
 import { addDays } from '../lib/xeno'
+import { speciesSpawnBags } from '../lib/stockplan'
 import {
   CART_BLOCKS,
   CART_LEVELS,
@@ -27,6 +28,11 @@ import {
 
 export const crc = (n: number) => `₡${Math.round(n).toLocaleString('en-US')}`
 const kg = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 })
+/** Own spawn for a line, in words: 3 G2 BAGS + 1 MASTER (0.3 lb of G2 a block, 6 lb G2 bags, one master line per species). */
+const ownBags = (species: string, blocks: number) => {
+  const b = speciesSpawnBags([{ key: species, bags: blocks }], 0)
+  return `${b.g2} G2 BAG${b.g2 === 1 ? '' : 'S'} + ${b.g1} MASTER${b.g1 === 1 ? '' : 'S'}`
+}
 export const lbPerBlock = (species: string) => SPECIES.find((s) => s.id === species)?.cat?.lb ?? null
 const firstPick = (species: string) => SPECIES.find((s) => s.id === species)?.cat?.d ?? null
 
@@ -180,8 +186,8 @@ export function SpawnCalc({ lines, settings, plan, knockDay, lock, onChange }: {
                 <button type="button" className="sc-x" disabled={lock} aria-label={`Remove ${x.label}`} data-tip="Take this species out of the split." onClick={() => set(removeLine(lines, x.line.id))}>REMOVE</button>
               </div>
               <div className="sc-facts tiny">
-                <span>{x.supplier === 'funguslab' ? `${x.bags} BAG${x.bags === 1 ? '' : 'S'}` : `${kg(x.orderKg)} KG`}</span>
-                <span>{x.cost == null ? <span className="warn">NO PRICE</span> : crc(x.cost)}</span>
+                <span>{x.own ? 'MADE HERE' : x.supplier === 'funguslab' ? `${x.bags} BAG${x.bags === 1 ? '' : 'S'}` : `${kg(x.orderKg)} KG`}</span>
+                <span>{x.own ? <span className="dim">GRAIN + BAGS</span> : x.cost == null ? <span className="warn">NO PRICE</span> : crc(x.cost)}</span>
                 <span>{x.harvestKg == null ? <span className="warn">NO YIELD DATA</span> : `≈ ${kg(x.harvestKg)} KG`}</span>
                 <span>{x.sales == null ? '' : crc(x.sales)}</span>
                 {fp != null && <span className="dim">1ST PICK {fp} D</span>}
@@ -196,7 +202,9 @@ export function SpawnCalc({ lines, settings, plan, knockDay, lock, onChange }: {
                     </optgroup>
                   ))}
                 </Select>
-                {x.supplier === 'other' || settings.prices[x.line.source] != null ? (
+                {x.own ? (
+                  <span className="tiny dim">OWN SPAWN: {ownBags(x.species, x.line.blocks)}. NOTHING TO ORDER.</span>
+                ) : x.supplier === 'other' || settings.prices[x.line.source] != null ? (
                   <>
                     <NumBox label={`${x.label} price per kg`} value={x.perKg ?? 0} disabled={lock} width="6em" onCommit={(n) => setS({ prices: { ...settings.prices, [x.line.source]: Math.round(n) } })} />
                     <span className="tiny dim">₡ / KG{sup.delivered ? ' DELIVERED' : ' + IVA'}</span>
@@ -257,15 +265,17 @@ export function SpawnCalc({ lines, settings, plan, knockDay, lock, onChange }: {
         {c.suppliers.map((s) => (
           <div key={s.supplier} className="sc-sup">
             <div><b>{s.name}</b> <span className="dim tiny">{s.blocks} BLOCKS</span></div>
-            {s.lines.map((x) => (
+            {s.supplier === 'own' ? s.lines.map((x) => (
+              <div key={x.line.id} className="tiny">{x.label}: {ownBags(x.species, x.line.blocks)} FOR {x.line.blocks} BLOCKS</div>
+            )) : s.lines.map((x) => (
               <div key={x.line.id} className="tiny">
                 {x.label}: {s.sells === 'bags' ? `${x.bags} X 500 G BAG${x.bags === 1 ? '' : 'S'} (${kg(x.orderKg)} KG)` : `${kg(x.orderKg)} KG`} // {x.cost == null ? 'NO PRICE' : crc(x.cost)}
               </div>
             ))}
-            <div className="tiny">
+            {s.supplier === 'own' ? <div className="tiny">TOTAL: <b>{kg(s.lines.reduce((n, x) => n + x.spawnG, 0) / 1000)} KG OF G2 SPAWN</b> <span className="dim">GRAIN AND SPAWN BAGS COME OUT OF CARGO ON COMMIT RUN</span></div> : <div className="tiny">
               TOTAL: <b>{s.sells === 'bags' ? `${s.bags} BAGS, ` : ''}{kg(s.orderKg)} KG // {crc(s.cost)}{s.missingPrice ? ' + UNPRICED' : ''}</b>
               {s.supplier === 'funguslab' ? <span className="dim"> INCL. 13% IVA, PLUS SHIPPING</span> : s.supplier === 'biosmatter' ? <span className="dim"> DELIVERED (20 KG PRICE; SMALL ORDERS MAY COST MORE)</span> : null}
-            </div>
+            </div>}
             {s.orderWeeks > 1 && <div className="tiny">ONE ORDER FOR {s.orderWeeks} KNOCKS OF THIS SPLIT: <b>{kg(s.perOrderKg)} KG</b></div>}
             <div className="tiny dim">{s.cadence}</div>
           </div>
@@ -276,7 +286,7 @@ export function SpawnCalc({ lines, settings, plan, knockDay, lock, onChange }: {
         <tbody>
           <tr><td>BLOCKS</td><td>{c.blocks}</td></tr>
           <tr><td>SPAWN NEEDED / ORDERED</td><td>{kg(c.spawnKg)} KG / {kg(c.orderKg)} KG</td></tr>
-          <tr><td>SPAWN COST</td><td>{crc(c.cost)}{c.missingPrice ? ' + UNPRICED' : ''}{c.costPerBlock != null ? ` (${crc(c.costPerBlock)} A BLOCK)` : ''}</td></tr>
+          <tr><td>SPAWN COST</td><td>{crc(c.cost)}{c.missingPrice ? ' + UNPRICED' : ''}{c.costPerBlock != null ? ` (${crc(c.costPerBlock)} A BLOCK)` : ''}{c.ownBlocks > 0 ? ` // BOUGHT SPAWN ONLY: ${c.ownBlocks} BLOCKS ARE ON OWN SPAWN (GRAIN AND BAGS, IN CARGO)` : ''}</td></tr>
           <tr><td>CART</td><td>{c.cart.text}</td></tr>
           <tr><td>EXPECTED HARVEST</td><td>≈ {kg(c.harvestKg)} KG</td></tr>
           <tr className="pl-total"><td>EXPECTED SALES</td><td>≈ {crc(c.sales)}</td></tr>

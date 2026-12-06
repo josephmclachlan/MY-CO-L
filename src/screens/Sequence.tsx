@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../settings/AppContext'
 import { TypeText } from '../components/TypeText'
-import { bySpecies, lineSpecies, usePlan } from '../data/cropplan'
+import { lineSpecies, usePlan } from '../data/cropplan'
 import { nextKnockDay, todayIso } from '../lib/xeno'
 import { CART_BLOCKS, CART_LEVELS, CART_PER_LEVEL, parseCalc, total, type CalcSettings, type CalcState } from '../lib/spawncalc'
 import type { PlanLine } from '../data/spawnsources'
@@ -9,6 +9,7 @@ import { sourceById } from '../data/spawnsources'
 import { SpawnCalc } from './SpawnCalc'
 import { useCargo } from '../store/useCargo'
 import { runLines } from '../lib/stockplan'
+import { lineRows, spawnNeed } from '../lib/spawnbuy'
 import { bookRun } from '../lib/cargoActions'
 import { fmtQty, nextRunRef, onHandMap } from '../lib/cargo'
 import { usePractice } from '../store/usePractice'
@@ -149,7 +150,6 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
   const stageRef = useRef<HTMLDivElement>(null)
 
   const bags = total(lines)
-  const split = bySpecies(lines)
   const carts = Math.max(1, Math.ceil(bags / CART_BAGS))
   const lastCart = bags - (carts - 1) * CART_BAGS
 
@@ -240,7 +240,9 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
 
       <div className="section-title" style={{ marginTop: 10 }}>STOCK USED // {bags} BAGS</div>
       {(() => {
-        const use = runLines(bags, { form: cargo.prefs.form, soyShare: cargo.prefs.soyShare, split, spareMasters: practice.spareMasters })
+        // Blocks on bought spawn book kilos of SPAWN; only blocks on spawn made here book grain and spawn bags.
+        const need = spawnNeed(lineRows(lines), calc.settings)
+        const use = runLines(bags, { form: cargo.prefs.form, soyShare: cargo.prefs.soyShare, split: need.own, spareMasters: practice.spareMasters, bought: { blocks: need.boughtBlocks, kg: need.boughtKg } })
         const hand = onHandMap(cargo.moves)
         const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
         const already = cargo.moves.some((m) => m.run_ref?.startsWith(`RUN-${today}`) && m.notes?.startsWith(`${bags} BAGS`))

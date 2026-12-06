@@ -6,39 +6,50 @@ import { today, type Item, type Move, type Price } from './cargo'
 import type { UseLine } from './stockplan'
 
 const SEEDED = 'mycol.cargo.seeded.v1'
+// Items added to the starter list after a farm was already seeded. Each is offered once per device.
+const TOPUP = 'mycol.cargo.topup.v1'
+const TOPUP_CODES = ['SPAWN'] // bought spawn, review 6 Dec 2026
+
+const fromSeed = (s: (typeof SEED_ITEMS)[number]): Item => ({
+  id: uuid(),
+  code: s.code,
+  name: s.name,
+  category: s.category,
+  unit: s.unit,
+  reorder_point: null,
+  lead_time_days: null,
+  supplier: s.supplier ?? null,
+  room: s.room,
+  use_per_week: null,
+  notes: s.notes,
+})
 
 /** First run (or on request): add the starter items. Counts, reorder points and prices stay empty. */
 export async function seedStarter(store: Store, force: boolean): Promise<number> {
   if (store.backend.kind === 'locked' || store.backend.stale) return 0
+  let seeded = false
+  let topped = false
   try {
-    if (!force && localStorage.getItem(SEEDED)) return 0
+    seeded = !!localStorage.getItem(SEEDED)
+    topped = localStorage.getItem(TOPUP) === TOPUP_CODES.join(',')
   } catch {
     // storage blocked: seed only if the table is empty
   }
+  if (!force && seeded && topped) return 0
   await store.ensure('items')
   const have = store.rows<Item>('items')
-  if (!force && have.length) {
-    try { localStorage.setItem(SEEDED, '1') } catch { /* ignore */ }
-    return 0
-  }
   const codes = new Set(have.map((i) => i.code))
   const names = new Set(have.map((i) => i.name.toLowerCase()))
-  const add: Item[] = SEED_ITEMS.filter((s) => !codes.has(s.code) && !names.has(s.name.toLowerCase())).map((s) => ({
-    id: uuid(),
-    code: s.code,
-    name: s.name,
-    category: s.category,
-    unit: s.unit,
-    reorder_point: null,
-    lead_time_days: null,
-    supplier: s.supplier ?? null,
-    room: s.room,
-    use_per_week: null,
-    notes: s.notes,
-  }))
+  const fresh = (s: (typeof SEED_ITEMS)[number]) => !codes.has(s.code) && !names.has(s.name.toLowerCase())
+  // A farm that already has its list gets only the items added since (once); an empty farm gets the whole list.
+  const whole = force || !have.length
+  const add: Item[] = SEED_ITEMS.filter((s) => fresh(s) && (whole || (!topped && TOPUP_CODES.includes(s.code)))).map(fromSeed)
   try {
     if (add.length) await store.put('items', add)
-    try { localStorage.setItem(SEEDED, '1') } catch { /* ignore */ }
+    try {
+      localStorage.setItem(SEEDED, '1')
+      localStorage.setItem(TOPUP, TOPUP_CODES.join(','))
+    } catch { /* ignore */ }
   } catch {
     return 0
   }

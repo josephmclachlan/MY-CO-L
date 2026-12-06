@@ -133,6 +133,7 @@ describe('the prompt', () => {
     expect(parseNav('00')).toEqual({ kind: 'menu' })
     expect(parseNav('5')).toMatchObject({ kind: 'deck', deck: { id: 'trade' } })
     expect(parseNav('5.6')).toMatchObject({ kind: 'station', station: { id: 'owed' } })
+    expect(parseNav('5.0')).toMatchObject({ kind: 'deck', deck: { id: 'trade' } }) // the overview, as the station list names it
     expect(parseNav('5 6')).toMatchObject({ kind: 'station', station: { id: 'owed' } })
     expect(parseNav('4,2')).toMatchObject({ kind: 'station', station: { id: 'cold' } })
     expect(parseNav('grow deck')).toMatchObject({ kind: 'deck', deck: { id: 'grow' } })

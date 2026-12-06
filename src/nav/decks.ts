@@ -206,7 +206,8 @@ export function parseNav(raw: string): NavHit | null {
   if (num) {
     const d = DECKS.find((x) => x.num === Number(num[1]))
     if (!d) return { kind: 'bad', text: `NO DECK ${num[1]}. THE DECKS ARE 1 TO ${DECKS.length}: TYPE 0 FOR THE MAIN MENU.` }
-    if (num[2] === undefined) return { kind: 'deck', deck: d }
+    // N.0 is the deck's overview, as the station list shows it (5.0 OVERVIEW).
+    if (num[2] === undefined || Number(num[2]) === 0) return { kind: 'deck', deck: d }
     const st = STATIONS.find((x) => x.deck.id === d.id && x.pos === Number(num[2]))
     if (!st) return { kind: 'bad', text: `${d.name} HAS STATIONS ${d.num}.1 TO ${d.num}.${d.stations.length}.` }
     return { kind: 'station', station: st }

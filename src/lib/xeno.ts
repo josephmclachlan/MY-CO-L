@@ -57,6 +57,7 @@ export interface GrainRun extends Row {
   bag_count: number
   bags_lost: number
   cook_run_id?: string | null // the PROPULSION cook that sterilized this grain
+  grain_mix?: string | null // what the bags are filled with: MILLET, OATS, SORGHUM (MILO), a mix ... (t09: changing grain changes everything downstream, so log it)
   inoculated_on: string
   status: GrainStatus
   cold_since: string | null
@@ -90,9 +91,16 @@ export interface BlockLot extends Row {
   parent_lot_id?: string | null // set when this lot was split off another
   trial_id?: string | null // strain trial this lot belongs to
   dry_kg_per_block?: number | null // overrides the 4 lb dry recipe for BE%
+  spawn_source?: string | null // the spawn line the blocks were knocked with (src/data/spawnsources.ts), e.g. fl-white, bm-grey
   created_at?: string
   updated_at?: string
 }
+
+/**
+ * Grain choices for a spawn run (textbook t09). Joseph, 6 Dec 2026: own spawn runs use mixes of millet, oats or
+ * milo/sorghum. Cap n Stem's standard for all species is 3 rye : 1 sorghum, with lion's mane on oats (F05-0031).
+ */
+export const GRAIN_MIXES = ['MILLET', 'OATS', 'SORGHUM (MILO)', 'MILLET + OATS', 'MILLET + SORGHUM', 'OATS + SORGHUM', 'MILLET + OATS + SORGHUM', 'RYE', 'RYE 3 : SORGHUM 1', 'OTHER (SEE NOTES)'] as const
 
 export const KIND_LABEL: Record<CultureKind, string> = {
   plate: 'PLATE',

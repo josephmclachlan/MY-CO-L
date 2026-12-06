@@ -110,12 +110,12 @@ describe('full-cart run (150), from the file', () => {
 describe('mock trial: a week of planning', () => {
   it('add coral tooth, price it, change grey to white Biosmatter, remove pink, go to a full cart', () => {
     let ls = D()
-    ls = addLine(ls, 'own-comb-tooth', 12)
+    ls = addLine(ls, 'other-comb-tooth', 12)
     expect(total(ls)).toBe(142)
-    let s: CalcSettings = { ...S, prices: { 'own-comb-tooth': 8000 } }
+    let s: CalcSettings = { ...S, prices: { 'other-comb-tooth': 8000 } }
     let c = calculate(ls, s, lb)
     const ct = c.lines.find((x) => x.label === 'COMB TOOTH')!
-    expect(ct.cost).toBe(16000) // 4 bags = 2 kg x 8,000, no IVA for own/other
+    expect(ct.cost).toBe(16000) // 4 bags = 2 kg x 8,000, no IVA for another supplier's delivered price
     expect(c.missingYield).toEqual(['COMB TOOTH']) // no Catawba yield in this test table
     ls = changeSource(ls, ls[1].id, 'bm-white')
     ls = removeLine(ls, ls.find((l) => l.source === 'fl-pink')!.id)
@@ -134,9 +134,20 @@ describe('mock trial: a week of planning', () => {
     expect(ls.find((l) => l.id === 'lm')!.blocks).toBe(30)
   })
   it('unknown price shows as missing, not as zero', () => {
-    const c = calculate([{ id: 'x', source: 'own-reishi', blocks: 6, weight: 6 }], S, lb)
+    const c = calculate([{ id: 'x', source: 'other-reishi', blocks: 6, weight: 6 }], S, lb)
     expect(c.missingPrice).toBe(true)
     expect(c.costPerBlock).toBeNull()
+  })
+  it('own spawn: nothing to order, no price missing, 0.3 lb of G2 a block (F05-0014)', () => {
+    const c = calculate([{ id: 'x', source: 'own-lions-mane', blocks: 46, weight: 46 }, { id: 'y', source: 'fl-white', blocks: 26, weight: 26 }], S, lb)
+    const own = c.lines[0]
+    expect([own.own, own.bags, own.orderKg, own.cost, own.spareBlocks]).toEqual([true, 0, 0, 0, 0])
+    expect(own.spawnG).toBeCloseTo(46 * 0.3 * 453.59237)
+    expect(c.missingPrice).toBe(false)
+    expect(c.orderKg).toBe(4.5)
+    expect(c.cost).toBe(25425)
+    expect(c.ownBlocks).toBe(46)
+    expect(c.suppliers.map((x) => x.supplier)).toEqual(['funguslab', 'own'])
   })
 })
 
@@ -200,7 +211,9 @@ describe('stress: random edits keep the invariants', () => {
         const c = calculate(ls, s, lb)
         expect(c.blocks).toBe(total(ls))
         c.lines.forEach((x) => {
-          expect(x.bags * s.blocksPerBag).toBeGreaterThanOrEqual(x.line.blocks)
+          // Bought lines order enough whole bags; own-spawn lines order nothing.
+          if (x.own) expect([x.bags, x.orderKg, x.cost]).toEqual([0, 0, 0])
+          else expect(x.bags * s.blocksPerBag).toBeGreaterThanOrEqual(x.line.blocks)
           expect(x.spareBlocks).toBeLessThan(s.blocksPerBag)
           if (x.cost != null) expect(x.cost).toBeGreaterThanOrEqual(0)
         })

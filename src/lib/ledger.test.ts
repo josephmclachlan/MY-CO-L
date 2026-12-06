@@ -4,7 +4,11 @@ import { DEFAULT_RATES, iceBill, mergeRates, salePrice, setLiveRates } from './r
 import { buildLedger, DEFAULT_LEDGER_PREFS, mergeBasis, planRoomRate, planWeek, weekOf, costPerKg, type LedgerInput, type LedgerLot } from './ledger'
 import type { CookRun } from './cook'
 
-const lot = (p: Partial<LedgerLot> & { id: string }): LedgerLot => ({ lot_code: 'B1103', species_key: 'blue-oyster', bag_count: 100, knock_date: '2026-11-03', status: 'incubating', ...p })
+// Lots here run on spawn made on the farm unless a test names a bought spawn line.
+const lot = (p: Partial<LedgerLot> & { id: string }): LedgerLot => {
+  const species_key = p.species_key ?? 'blue-oyster'
+  return { lot_code: 'B1103', species_key, bag_count: 100, knock_date: '2026-11-03', status: 'incubating', spawn_source: `own-${species_key}`, ...p }
+}
 const empty = (lots: LedgerLot[], more: Partial<LedgerInput> = {}): LedgerInput => ({
   lots, losses: [], harvests: [], items: [], prices: [], moves: [], cooks: [], bills: [], labour: [], prefs: DEFAULT_LEDGER_PREFS, ...more,
 })
@@ -57,6 +61,49 @@ describe('ledger', () => {
     expect(c.kgBasis).toBe('ESTIMATE')
     expect(c.kg).toBeCloseTo(100 * 2.03 * 0.45359237)
     expect(c.parts.labour.crc).toBe(0)
+  })
+
+  it('bought spawn is part of the cost: whole 500 g bags per spawn line, IVA where the price leaves it out', () => {
+    // Hand worked. 26 white (FungusLab 5,000/kg + 13%): 9 bags = 4.5 kg = 25,425. 26 grey (Biosmatter 4,600/kg delivered): 4.5 kg = 20,700.
+    // 46 lion's mane (9,500/kg + 13%): 16 bags = 8 kg = 85,880.
+    const l = buildLedger(empty([
+      lot({ id: 'w', bag_count: 26, spawn_source: 'fl-white' }),
+      lot({ id: 'g', bag_count: 26, spawn_source: 'bm-grey' }),
+      lot({ id: 'm', species_key: 'lions-mane', bag_count: 46, spawn_source: 'fl-lm' }),
+    ]))
+    const w = l.weeks[0]
+    const of = (id: string) => w.lots.find((x) => x.lot.id === id)!.parts.consumables
+    expect(of('w').crc).toBe(25425)
+    expect(of('g').crc).toBe(20700)
+    expect(of('m').crc).toBe(85880)
+    expect(of('m').basis).toBe('ESTIMATE')
+    expect(w.species.find((x) => x.key === 'blue-oyster')!.parts.consumables.crc).toBe(46125)
+  })
+
+  it('two lots on one spawn line share its whole bags; a lot with no line follows the crop plan', () => {
+    // 20 + 6 white = 26 blocks = 9 bags = 25,425 for the week, shared 20:6.
+    const l = buildLedger(empty([lot({ id: 'a', bag_count: 20, spawn_source: 'fl-white' }), lot({ id: 'b', bag_count: 6, spawn_source: 'fl-white' })]))
+    const [a, b] = ['a', 'b'].map((id) => l.weeks[0].lots.find((x) => x.lot.id === id)!.parts.consumables.crc)
+    expect(a + b).toBeCloseTo(25425)
+    expect(a / b).toBeCloseTo(20 / 6)
+    // No spawn line on the lot: 52 blue blocks follow the plan's 26 white + 26 grey.
+    const plan = [{ id: 'white', source: 'fl-white', blocks: 26, weight: 26 }, { id: 'grey', source: 'bm-grey', blocks: 26, weight: 26 }]
+    const old = buildLedger(empty([lot({ id: 'o', bag_count: 52, spawn_source: null })], { spawn: { planLines: plan } }))
+    expect(old.weeks[0].all.parts.consumables.crc).toBe(25425 + 20700)
+  })
+
+  it('bought spawn moves in CARGO are not counted twice', () => {
+    const item = (id: string, code: string) => ({ id, code, name: code, category: null, unit: 'kg', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null })
+    const items = [item('i1', 'SAWDUST'), item('i2', 'SPAWN')]
+    const prices = [{ id: 'p1', item_id: 'i1', priced_on: '2026-11-01', price_crc: 100, supplier: null }, { id: 'p2', item_id: 'i2', priced_on: '2026-11-01', price_crc: 9999, supplier: null }]
+    const moves = [
+      { id: 'm1', item_id: 'i1', moved_at: '2026-11-02T15:00:00Z', qty: -50, reason: 'run', run_ref: null, notes: null },
+      { id: 'm2', item_id: 'i2', moved_at: '2026-11-02T15:00:00Z', qty: -4.5, reason: 'run', run_ref: null, notes: null },
+    ]
+    const l = buildLedger(empty([lot({ id: 'w', bag_count: 26, spawn_source: 'fl-white' })], { items, prices, moves }))
+    const c = l.weeks[0].all.parts.consumables
+    expect(c.crc).toBe(5000 + 25425) // sawdust at CARGO's price + spawn at the calculator's price
+    expect(c.basis).toBe('MIXED')
   })
 
   it('room energy with a real bill is the bill less cook runs, shared by bag-days', () => {

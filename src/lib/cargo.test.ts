@@ -97,7 +97,7 @@ describe('store', () => {
   })
   it('seed codes match what the run plan books', () => {
     const codes = new Set(SEED_ITEMS.map((s) => s.code))
-    for (const l of [...runLines(130), ...runLines(130, { form: 'combo' })]) expect(codes.has(l.code)).toBe(true)
+    for (const l of [...runLines(130), ...runLines(130, { form: 'combo' }), ...runLines(130, { split: [], bought: { blocks: 130, kg: 23 } })]) expect(codes.has(l.code)).toBe(true)
   })
   it('deliveries, counts, runs and undo', async () => {
     const s = mk()

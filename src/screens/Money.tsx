@@ -19,6 +19,9 @@ import { averageSplit, usePlan } from '../data/cropplan'
 import { fmtCrc as crcBase, fmtUsd } from '../lib/cargo'
 import { estimateMid, salePrice } from '../lib/rates'
 import { addDays, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
+import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
+import { goalTax } from '../lib/crtax'
+import { CART_BLOCKS } from '../lib/spawncalc'
 import { weekOf } from '../lib/ledger'
 import { parseLots, type Sale } from '../lib/trade'
 import { figuresFor } from '../lib/orders'
@@ -35,6 +38,7 @@ import {
   addMonths,
   bookGet,
   bookMonth,
+  bagsForProfit,
   breakEven,
   buyerGaps,
   buyerShare,
@@ -1131,7 +1135,7 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
               <Step k="LOT">{t.lot.lot_code} // {sp(t.lot.species_key)} // {t.lot.bag_count} BLOCKS // KNOCKED {t.lot.knock_date} // {t.lot.status.toUpperCase()}</Step>
               <Step k="ROOM">{t.room ? t.room.toUpperCase() : 'NOT RECORDED'}{t.lot.cart ? ` // CART ${t.lot.cart}` : ''}{t.lot.knocked_by ? ` // KNOCKED BY ${t.lot.knocked_by}` : ''}</Step>
               <Step k="COOK">{t.cook ? `${(t.cook.unit_label ?? t.cook.kind).toUpperCase()} // ${(t.cook.started_at ?? '').slice(0, 10) || 'NO START'} // ${t.cook.result.toUpperCase()}${t.cook.max_temp_f ? ` // MAX ${t.cook.max_temp_f}°F` : ''}` : 'NOT LINKED'}</Step>
-              <Step k="SPAWN">{t.grain ? `${t.grain.generation} ${t.grain.label ?? ''} // ${t.grain.inoculated_on} // ${t.grain.status.toUpperCase()}` : 'NOT LINKED'}</Step>
+              <Step k="SPAWN">{t.grain ? `${t.grain.generation} ${t.grain.label ?? ''} // ${t.grain.inoculated_on} // ${t.grain.status.toUpperCase()}` : sourceLabel(t.lot.spawn_source) ? `${isBoughtSource(t.lot.spawn_source) ? 'BOUGHT' : 'MADE HERE'} // ${sourceLabel(t.lot.spawn_source)}` : 'NOT LINKED'}</Step>
               {t.master && <Step k="MASTER">{`G1 ${t.master.label ?? ''} // ${t.master.inoculated_on}`}</Step>}
               <Step k="CULTURE">{t.culture ? `${t.culture.label ?? t.culture.kind.toUpperCase()} // P${t.culture.p_level ?? '?'} // ${t.culture.made_on}` : 'NOT LINKED'}</Step>
               <Step k="STRAIN">{t.strain ? `${t.strain.code}${t.strain.name ? ` ${t.strain.name.toUpperCase()}` : ''}` : 'NOT LINKED'}</Step>
@@ -1139,6 +1143,7 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
               <div className="lg-btns">
                 <button type="button" className="btn" onClick={() => set({ recall: { by: 'lot', id: t.lot.lot_code, title: `LOT ${t.lot.lot_code}` } })}>RECALL THIS LOT</button>
                 {t.cook && <button type="button" className="btn" onClick={() => set({ recall: { by: 'cook', id: t.cook!.id, title: `COOK RUN ${(t.cook!.unit_label ?? t.cook!.kind).toUpperCase()} ${(t.cook!.started_at ?? '').slice(0, 10)}` } })}>RECALL WHOLE COOK RUN</button>}
+                {!t.grain && t.lot.spawn_source && isBoughtSource(t.lot.spawn_source) && <button type="button" className="btn" onClick={() => set({ recall: { by: 'spawn', id: `${t.lot.spawn_source}|${t.lot.knock_date}`, title: `BOUGHT SPAWN ${sourceLabel(t.lot.spawn_source)} KNOCKED ${t.lot.knock_date}` } })}>RECALL ALL ON THIS BOUGHT SPAWN</button>}
                 {t.grain && <button type="button" className="btn" onClick={() => set({ recall: { by: 'grain', id: (t.master ?? t.grain)!.id, title: `SPAWN ${(t.master ?? t.grain)!.label ?? (t.master ?? t.grain)!.inoculated_on}` } })}>RECALL ALL FROM THIS {t.master ? 'MASTER' : 'SPAWN'}</button>}
                 {t.strain && <button type="button" className="btn" onClick={() => set({ recall: { by: 'strain', id: t.strain!.id, title: `STRAIN ${t.strain!.code}` } })}>RECALL WHOLE STRAIN</button>}
               </div>
@@ -1189,11 +1194,14 @@ function WhatIfTab({ d }: { d: MoneyData }) {
   const [cpb, setCpb] = useState('')
   const [fixed, setFixed] = useState('')
   const [varPct, setVarPct] = useState('60')
+  const [lost, setLost] = useState(String(d.practice.contamTargetPct))
+  const [goal, setGoal] = useGoal()
   const [shares, setShares] = useState<Record<string, string>>(() => Object.fromEntries(base.map((s) => [s.key, String(Math.round((s.bags / planBags) * 1000) / 10)])))
   const [prices, setPrices] = useState<Record<string, string>>({})
   const keys = Object.keys(shares)
-  const out = whatIf({
+  const input = {
     bagsPerWeek: num(bags) ?? 0,
+    lostPct: num(lost) ?? 0,
     sellPct: num(sellPct) ?? 0,
     costPerBlock: num(cpb) ?? planPerBlock,
     powerAtPlan: estimateMid(rt),
@@ -1201,14 +1209,23 @@ function WhatIfTab({ d }: { d: MoneyData }) {
     powerVariablePct: num(varPct) ?? 60,
     fixedPerMonth: num(fixed) ?? 0,
     species: keys.map((k) => ({ key: k, sharePct: num(shares[k]) ?? 0, kgPerBlock: figuresFor(k, finished).kgPerBlock, pricePerKg: num(prices[k] ?? '') ?? salePrice(k, 'fresh', rt).price })),
-  })
+  }
+  const out = whatIf(input)
   const fx = d.fx.today.rate
+  const year = Number(d.today.slice(0, 4))
+  const goals = GOAL_NAMES.map((name, k) => {
+    const want = num(goal.targets[k] ?? '')
+    if (!want || want <= 0) return { name, want: null, tax: null, need: null }
+    const tax = goalTax(want, num(goal.ccss) ?? 0, year)
+    return { name, want, tax, need: bagsForProfit(input, tax.beforeAllYear / 12) }
+  })
   return (
     <div className="lg-stack">
       <div className="ck-box">
         <div className="section-title">WHAT IF // CHANGE A NUMBER, THE RESULT UPDATES</div>
         <div className="ck-fields ck-quick">
           <label className="ck-field"><span>BAGS A WEEK</span><input inputMode="numeric" value={bags} onChange={(e) => setBags(e.target.value)} /></label>
+          <label className="ck-field"><span>BLOCKS LOST % <Guess /></span><input inputMode="decimal" value={lost} onChange={(e) => setLost(e.target.value)} /><em>CONTAMINATION TARGET {d.practice.contamTargetPct}%</em></label>
           <label className="ck-field"><span>% OF CROP SOLD <Guess /></span><input inputMode="decimal" value={sellPct} onChange={(e) => setSellPct(e.target.value)} /><em>{d.settings.wasteLinePct}% WASTE LINE = {100 - d.settings.wasteLinePct}%</em></label>
           <label className="ck-field"><span>SUPPLIES ₡ A BLOCK</span><input inputMode="decimal" value={cpb} placeholder={String(Math.round(planPerBlock))} onChange={(e) => setCpb(e.target.value)} /><em>{cpb ? 'YOUR FIGURE' : `LEDGER PLAN WEEK ${fmtCrc(planPerBlock)}`}{parts.consumables.basis === 'NONE' ? ' (CARGO HAS NO PRICES, SO TOO LOW)' : ''}</em></label>
           <label className="ck-field"><span>OTHER FIXED ₡ A MONTH</span><input inputMode="decimal" value={fixed} placeholder="0" onChange={(e) => setFixed(e.target.value)} /><em>ACCOUNTANT, PERMITS, WAGES NOT PER BLOCK</em></label>
@@ -1253,8 +1270,73 @@ function WhatIfTab({ d }: { d: MoneyData }) {
         {out.breakEvenBags === null && <div className="lg-warn">AT THIS MIX AND THESE PRICES EACH BAG COSTS MORE THAN IT SELLS FOR.</div>}
         <div className="dim tiny">US$ AT TODAY&apos;S RATE ₡{fx} (A PLAN, NOT A RECORD). NOTHING HERE IS SAVED.</div>
       </div>
+      <div className="ck-box">
+        <div className="section-title">INCOME GOAL // FROM WHAT YOU NEED TO TAKE HOME, BACK TO BAGS A WEEK</div>
+        <div className="dim tiny">TYPE ONLY THE BOTTOM LINE OF YOUR HOUSEHOLD BUDGET: WHAT YOU NEED IN HAND EACH MONTH. THE APP ADDS INCOME TAX AND CCSS, THEN FINDS THE BAGS A WEEK THAT CLEAR IT AT THE MIX, PRICES, LOSSES, % SOLD AND COSTS ABOVE. THESE THREE FIGURES STAY ON THIS DEVICE: THEY ARE NOT IN BACKUPS OR THE GOOGLE SHEET.</div>
+        <div className="ck-fields ck-quick">
+          {GOAL_NAMES.map((name, k) => (
+            <label className="ck-field" key={name}><span>{name} ₡ A MONTH IN HAND</span><input inputMode="decimal" value={goal.targets[k] ?? ''} placeholder="0" onChange={(e) => setGoal({ ...goal, targets: goal.targets.map((t, j) => (j === k ? e.target.value : t)) })} /></label>
+          ))}
+          <label className="ck-field"><span>CCSS % OF INCOME <Guess /></span><input inputMode="decimal" value={goal.ccss} placeholder="0" onChange={(e) => setGoal({ ...goal, ccss: e.target.value })} /><em>{num(goal.ccss) ? 'YOUR FIGURE' : 'NOT SET: ASK YOUR ACCOUNTANT, IT IS A LARGE LINE'}</em></label>
+        </div>
+        <div className="rc-wrap">
+          <table className="lg-table rc-table">
+            <thead><tr><th>GOAL</th><th>IN HAND / MONTH</th><th>INCOME TAX / YEAR</th><th>CCSS / YEAR</th><th>FARM MUST CLEAR / MONTH</th><th>BAGS / WEEK</th><th>KG TO SELL / WEEK</th><th>STEAM CARTS / WEEK</th></tr></thead>
+            <tbody>
+              {goals.map((g) => (
+                <tr key={g.name}>
+                  <td>{g.name}</td>
+                  {g.want === null || g.tax === null ? <td colSpan={7} className="dim">TYPE A FIGURE ABOVE</td> : (
+                    <>
+                      <td>{fmtCrc(g.want)}</td>
+                      <td>{fmtCrc(g.tax.incomeTaxYear)}</td>
+                      <td>{num(goal.ccss) ? fmtCrc(g.tax.ccssYear) : 'NOT SET'}</td>
+                      <td>{fmtCrc(g.tax.beforeAllYear / 12)} <small>({g.tax.effectivePct.toFixed(0)}% GOES TO TAX{num(goal.ccss) ? ' + CCSS' : ''})</small></td>
+                      <td className={g.need === null ? 'lg-warn-text' : ''}>{g.need === null ? 'NEVER AT THESE NUMBERS' : g.need.bags}</td>
+                      <td>{g.need === null ? '--' : kgF(g.need.out.soldKgWeek)}</td>
+                      <td>{g.need === null ? '--' : Math.ceil(g.need.bags / CART_BLOCKS)}</td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {goals.some((g) => g.need && g.need.bags > (num(bags) ?? 0)) && <div className="dim tiny">THE PLAN ABOVE IS {num(bags) ?? 0} BAGS A WEEK. A GOAL THAT NEEDS MORE CAN ALSO BE REACHED BY SELLING MORE OF THE CROP, LOSING FEWER BLOCKS OR A BETTER PRICE: CHANGE THOSE ABOVE AND WATCH THIS TABLE.</div>}
+        <div className="dim tiny">
+          INCOME TAX: PERSONA FISICA BANDS FOR {goals.find((g) => g.tax)?.tax?.bandsYear ?? year}{goals.find((g) => g.tax)?.tax?.bandsExact === false ? ` (NO TABLE FOR ${year} YET: THE NEWEST IS USED)` : ''}, ON A FULL YEAR OF PROFIT. CCSS IS TAKEN OFF BEFORE INCOME TAX. A PLAN, NOT TAX ADVICE: YOUR ACCOUNTANT FILES THE REAL FIGURES. PARCEL OUT FARM COSTS (WORK ELECTRICITY, REPAIRS, EQUIPMENT) FROM THE HOUSEHOLD FIGURE: THEY ARE ALREADY COUNTED AS COSTS HERE. PUT ACCOUNTANT, PERMITS, LOAN INTEREST AND PAID HELP IN "OTHER FIXED" ABOVE.
+        </div>
+      </div>
     </div>
   )
+}
+
+// The income goal's three take-home targets and the CCSS percentage. Kept on this device only (localStorage):
+// a household figure does not belong in the farm's database, its backups or the Google Sheet.
+const GOAL_KEY = 'mycol.goal.v1'
+const GOAL_NAMES = ['GOAL A', 'GOAL B', 'GOAL C']
+interface GoalPrefs {
+  targets: string[]
+  ccss: string
+}
+function useGoal(): [GoalPrefs, (g: GoalPrefs) => void] {
+  const [g, setG] = useState<GoalPrefs>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(GOAL_KEY) ?? 'null') as Partial<GoalPrefs> | null
+      const t = Array.isArray(v?.targets) ? v!.targets!.map((x) => String(x ?? '')) : []
+      return { targets: GOAL_NAMES.map((_, k) => t[k] ?? ''), ccss: typeof v?.ccss === 'string' ? v.ccss : '' }
+    } catch {
+      return { targets: GOAL_NAMES.map(() => ''), ccss: '' }
+    }
+  })
+  return [g, (next) => {
+    setG(next)
+    try {
+      localStorage.setItem(GOAL_KEY, JSON.stringify(next))
+    } catch {
+      /* storage blocked: kept for this visit only */
+    }
+  }]
 }
 
 export type { Book, Sale }

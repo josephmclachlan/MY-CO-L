@@ -47,6 +47,12 @@ export interface RunOptions {
   split?: { key: string; bags: number }[]
   /** Extra masters a week (practice setting). */
   spareMasters?: number
+  /**
+   * Blocks that run on BOUGHT spawn (src/lib/spawnbuy.ts) and the kilos bought for them, in whole supplier bags.
+   * With it, `split` holds only the blocks on spawn made here: grain and spawn bags are worked out for those
+   * alone (none at all when every block is on bought spawn), and a SPAWN line books the kilos.
+   */
+  bought?: { blocks: number; kg: number }
 }
 
 /** Whole spawn bags for the week, one master and G2 line per species (t09-our-week: 3/3/1/1 G2 + 4 masters). */
@@ -97,23 +103,36 @@ export function runLines(bags: number, opts: RunOptions = {}): UseLine[] {
     )
   }
 
-  // Spawn: G2 at 0.3 lb per block, G1 masters to make the G2.
+  // Bought spawn: counted in kilos, in whole supplier bags. Those blocks use no grain and no spawn bags of ours.
+  const boughtBlocks = opts.bought ? Math.min(n, Math.max(0, opts.bought.blocks)) : 0
+  if (opts.bought && opts.bought.kg > 0) {
+    lines.push({
+      code: 'SPAWN',
+      qty: opts.bought.kg,
+      book: round1(opts.bought.kg),
+      unit: 'kg',
+      basis: `${Math.round(boughtBlocks)} blocks on bought spawn, whole 500 g bags (spawn calculator in PRODUCTION SEQUENCE)`,
+    })
+  }
+  // Spawn made here: G2 at 0.3 lb per block, G1 masters to make the G2.
   // With a species split, whole bags per species line (t09 Our farm); otherwise one pooled line.
-  const per = opts.split?.length ? speciesSpawnBags(opts.split, opts.spareMasters) : null
-  const g2Bags = per ? per.g2 : (n * p.spawnLbPerBag) / p.g2Lb
+  const ownN = n - boughtBlocks
+  const ownSplit = opts.bought ? (opts.split ?? []).filter((x) => x.bags > 0) : opts.split
+  const per = ownSplit?.length ? speciesSpawnBags(ownSplit, opts.spareMasters) : null
+  const g2Bags = per ? per.g2 : (ownN * p.spawnLbPerBag) / p.g2Lb
   const g1Bags = per ? per.g1 : g2Bags / p.g2PerG1
   const g2Lb = g2Bags * p.g2Lb
   const hydratedLb = g2Lb + g1Bags * p.g1Lb
   const dryGrainLb = (hydratedLb * (1 - p.grainHydratedMoisture)) / (1 - p.grainIncomingMoisture)
   const grainKg = dryGrainLb * LB_TO_KG
-  lines.push({
+  if (ownN > 1e-9) lines.push({
     code: 'GRAIN',
     qty: grainKg,
     book: round1(grainKg),
     unit: 'kg',
     basis: `${per ? `${per.g2} G2 bags x ${p.g2Lb} lb + ${per.g1} masters x ${p.g1Lb} lb, one master and G2 line per species (t09 Our farm)` : `${p.spawnLbPerBag} lb G2 spawn per block (F05-0014) plus the G1 masters behind it (1 per ${p.g2PerG1} G2, F05-0013)`}, dry grain at ${Math.round(p.grainIncomingMoisture * 100)}% in and ${Math.round(p.grainHydratedMoisture * 100)}% out (F05-0050, F05-0064)`,
   })
-  lines.push({
+  if (ownN > 1e-9) lines.push({
     code: 'SPAWN-BAG',
     qty: g2Bags + g1Bags,
     book: Math.ceil(g2Bags) + Math.ceil(g1Bags),

@@ -8,11 +8,16 @@
 //   king oyster 7,000, turkey tail 9,500.
 // - Biosmatter (WhatsApp): white and grey oyster only for now. Last order 20 kg = 92,000 delivered,
 //   so 4,600 per kg delivered. Small orders may cost more.
-// Every other species has an "own / other supplier" source with no price until Joseph types one.
+// Every species also has an OWN SPAWN source (made here on grain: millet, oats, sorghum/milo, rye or a mix) and
+// an OTHER SUPPLIER source with no price until Joseph types one.
+// Joseph (6 Dec 2026): "Spawn will also be a dynamic thing. Sometimes we'll buy from suppliers, but we will also be
+// running our own spawn runs, from mixes of millet or oats or milo/sorghum. Some weeks could be all our own spawn,
+// some weeks all bought in, some weeks a mix." So a week's plan can hold any mix of bought and own lines, and the
+// same species can be on both in one week (one line each).
 //
 // No imports from the species files here: species/index.ts imports the crop plan, which imports this.
 
-export type SupplierId = 'funguslab' | 'biosmatter' | 'other'
+export type SupplierId = 'funguslab' | 'biosmatter' | 'own' | 'other'
 
 export interface Supplier {
   id: SupplierId
@@ -30,7 +35,8 @@ export interface Supplier {
 export const SUPPLIERS: Supplier[] = [
   { id: 'funguslab', name: 'FUNGUSLAB', delivered: false, sells: 'bags', cadence: 'ORDER WEEKLY. DELIVERED FRIDAY, HELD AT 1-2 C UNTIL TUESDAY\'S KNOCK.', orderWeeks: 1 },
   { id: 'biosmatter', name: 'BIOSMATTER', delivered: true, sells: 'kg', cadence: 'ORDER EVERY 2 WEEKS AT MOST: ONE ORDER COVERS THIS KNOCK AND NEXT. NEVER MONTHLY, SPAWN KEEPS ABOUT 2 WEEKS CHILLED.', orderWeeks: 2 },
-  { id: 'other', name: 'OWN / OTHER', delivered: true, sells: 'kg', cadence: 'NO SUPPLIER SET. TYPE A PRICE PER KG TO COST IT.', orderWeeks: 1 },
+  { id: 'own', name: 'OWN SPAWN', delivered: true, sells: 'kg', cadence: 'MADE HERE ON GRAIN DAY. THE SPAWN PLANNER (XENOLAB) WORKS BACK THE PLATES, MASTERS AND G2. LOG THE GRAIN MIX ON EACH GRAIN RUN.', orderWeeks: 1 },
+  { id: 'other', name: 'OTHER SUPPLIER', delivered: true, sells: 'kg', cadence: 'NO SUPPLIER SET. TYPE A PRICE PER KG TO COST IT.', orderWeeks: 1 },
 ]
 
 export interface SpawnSource {
@@ -84,8 +90,15 @@ export const SOURCES: SpawnSource[] = [
   { id: 'fl-shiitake', species: 'shiitake', label: 'SHIITAKE', supplier: 'funguslab', perKg: 6000 },
   { id: 'fl-king', species: 'king-oyster', label: 'KING OYSTER', supplier: 'funguslab', perKg: 7000 },
   { id: 'fl-turkey', species: 'turkey-tail', label: 'TURKEY TAIL', supplier: 'funguslab', perKg: 9500 },
-  ...OTHER_SPECIES.map(([species, label]): SpawnSource => ({ id: `own-${species}`, species, label, supplier: 'other', perKg: null })),
+  ...OTHER_SPECIES.map(([species, label]): SpawnSource => ({ id: `own-${species}`, species, label, supplier: 'own', perKg: null })),
+  ...OTHER_SPECIES.map(([species, label]): SpawnSource => ({ id: `other-${species}`, species, label, supplier: 'other', perKg: null })),
 ]
 
 export const sourceById = (id: string) => SOURCES.find((s) => s.id === id)
 export const supplierById = (id: SupplierId) => SUPPLIERS.find((s) => s.id === id)!
+
+/** True for spawn made on the farm (grain, masters, G2), false for a supplier's spawn. */
+export const isOwnSource = (id: string | null | undefined) => !!id && sourceById(id)?.supplier === 'own'
+
+/** Own-spawn rate: 0.3 lb of G2 spawn per 10 lb block (textbook F05-0014). */
+export const OWN_G_PER_BLOCK = 0.3 * 453.59237

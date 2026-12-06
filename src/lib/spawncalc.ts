@@ -8,7 +8,7 @@
 // - Steam cart: 25 blocks a level x 6 levels = 150 (Joseph, 21 Nov 2026).
 // - Harvest: Catawba's real lb per block, sold at 13,000 colones a kg (Joseph, 6 Nov 2026).
 
-import { BAG_G, IVA, SOURCES, SUPPLIERS, type PlanLine, type SupplierId, sourceById, supplierById } from '../data/spawnsources'
+import { BAG_G, IVA, OWN_G_PER_BLOCK, SOURCES, SUPPLIERS, type PlanLine, type SupplierId, sourceById, supplierById } from '../data/spawnsources'
 
 export const LB_TO_KG = 0.45359237
 export const BLOCK_WET_G = 10 * 453.59237
@@ -113,6 +113,8 @@ export interface LineCalc {
   label: string
   species: string
   supplier: SupplierId
+  /** Spawn made here: nothing to order and no price; its grain and bags are in CARGO. */
+  own: boolean
   gPerBlock: number
   spawnG: number
   bags: number
@@ -137,10 +139,11 @@ export function lineCalc(line: PlanLine, s: CalcSettings, lbPerBlock: (species: 
   const src = sourceById(line.source) ?? SOURCES[0]
   const sup = supplierById(src.supplier)
   const bpb = clampBpb(s.blocksPerBag)
-  const gPerBlock = BAG_G / bpb
-  const bags = Math.ceil(line.blocks / bpb)
+  const own = src.supplier === 'own'
+  const gPerBlock = own ? OWN_G_PER_BLOCK : BAG_G / bpb
+  const bags = own ? 0 : Math.ceil(line.blocks / bpb)
   const orderKg = (bags * BAG_G) / 1000
-  const perKg = priceOf(line.source, s)
+  const perKg = own ? null : priceOf(line.source, s)
   const lb = lbPerBlock(src.species)
   const harvestKg = lb == null ? null : line.blocks * lb * LB_TO_KG
   return {
@@ -148,13 +151,15 @@ export function lineCalc(line: PlanLine, s: CalcSettings, lbPerBlock: (species: 
     label: src.label,
     species: src.species,
     supplier: src.supplier,
+    own,
     gPerBlock,
     spawnG: line.blocks * gPerBlock,
     bags,
     orderKg,
-    spareBlocks: bags * bpb - line.blocks,
+    spareBlocks: own ? 0 : bags * bpb - line.blocks,
     perKg,
-    cost: perKg == null ? null : Math.round(orderKg * perKg * (sup.delivered ? 1 : 1 + IVA)),
+    // Own spawn costs grain and bags, which CARGO counts: nothing is added here, and it is not a missing price.
+    cost: own ? 0 : perKg == null ? null : Math.round(orderKg * perKg * (sup.delivered ? 1 : 1 + IVA)),
     lbPerBlock: lb,
     harvestKg,
     sales: harvestKg == null ? null : Math.round(harvestKg * s.salePerKg),
@@ -205,7 +210,10 @@ export interface Calc {
   orderKg: number
   cost: number
   missingPrice: boolean
+  /** Bought spawn over ALL blocks (own-spawn blocks add no spawn cost here). */
   costPerBlock: number | null
+  /** Blocks on spawn made here. */
+  ownBlocks: number
   harvestKg: number
   sales: number
   missingYield: string[]
@@ -253,6 +261,7 @@ export function calculate(lines: PlanLine[], s: CalcSettings, lbPerBlock: (speci
     cost,
     missingPrice,
     costPerBlock: blocks && !missingPrice ? cost / blocks : null,
+    ownBlocks: lc.reduce((n, x) => n + (x.own ? x.line.blocks : 0), 0),
     harvestKg: lc.reduce((n, x) => n + (x.harvestKg ?? 0), 0),
     sales: lc.reduce((n, x) => n + (x.sales ?? 0), 0),
     missingYield: lc.filter((x) => x.line.blocks > 0 && x.harvestKg == null).map((x) => x.label),

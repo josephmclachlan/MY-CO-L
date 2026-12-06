@@ -572,7 +572,7 @@ function RunTab({ run, info, say, set, onOpenHazard, onOpenXeno, onOpenVitals, o
           <Pick label="EQUIPMENT" value={run.kind} options={(['steam_box', 'pressure_75x', 'megachef', 'other'] as CookKind[]).map((k) => ({ id: k, label: KIND_LONG[k] }))} onPick={(k) => void save({ kind: k, purpose: DEFAULT_PURPOSE[k], heater_option: k === 'steam_box' ? (run.heater_option ?? '2x4500') : null, pots: k === 'megachef' ? run.pots ?? 4 : null })} wide />
           <Pick label="PURPOSE" value={purpose} options={(['substrate', 'grain', 'agar', 'other'] as Purpose[]).map((p) => ({ id: p, label: PURPOSE_LABEL[p] }))} onPick={(p) => void save({ purpose: p })} />
           <Field label="VESSEL OR ROUND" value={run.unit_label ?? ''} placeholder="E.G. ROUND A, CART 1" onSave={(v) => void save({ unit_label: v || null })} />
-          <Field label="LOAD" value={run.load_desc ?? ''} placeholder="E.G. 52 BLUE OYSTER + 46 LION'S MANE" onSave={(v) => void save({ load_desc: v || null })} wide />
+          <Field label="LOAD" value={run.load_desc ?? ''} placeholder="E.G. 52 OYSTER + 46 LION'S MANE + 16 GOLDEN + 16 PINK" onSave={(v) => void save({ load_desc: v || null })} wide />
           <Field label="BAGS" value={run.bag_count === null ? '' : String(run.bag_count)} inputMode="numeric" onSave={saveNum('bag_count', true)} />
           {run.kind === 'megachef' && <Field label="POTS (1-4)" value={run.pots === null ? '' : String(run.pots)} inputMode="numeric" onSave={saveNum('pots', true)} />}
           {isSteam && (

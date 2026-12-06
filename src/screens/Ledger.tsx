@@ -15,7 +15,12 @@ import { PART_KEYS, PART_LABEL, addDays, type Basis, type Cost, type EnergyBill,
 import { fmtCrc, fmtUsd, today } from '../lib/cargo'
 import { uuid } from '../lib/store'
 import { Confirm, Field, Guess } from './CookParts'
-import { weekSplit } from '../data/cropplan'
+import { usePlan, weekLines, weekSplit } from '../data/cropplan'
+import { NOT_IN_SHEET, blockSheet, type SheetLine } from '../lib/blockcost'
+import { useCargoPrefs } from '../store/StoreContext'
+import { usePractice } from '../store/usePractice'
+import { useRates } from '../store/useRates'
+import { salePrice } from '../lib/rates'
 import { nextKnockDay, todayIso } from '../lib/xeno'
 import { useTable } from '../store/StoreContext'
 import type { Sale } from '../lib/trade'
@@ -196,6 +201,51 @@ function Week({ w, fx }: { w: WeekCost; fx: number }) {
   )
 }
 
+/** One average block of the plan week, line by line, like a costing spreadsheet (src/lib/blockcost.ts). */
+function BlockSheetBox({ d, onOpenCargo }: { d: LedgerData; onOpenCargo: () => void }) {
+  const crop = usePlan()
+  const [prefs] = useCargoPrefs()
+  const practice = usePractice()
+  const rt = useRates()
+  const lines = weekLines(nextKnockDay(todayIso()), crop)
+  const sale = salePrice('blue-oyster', 'fresh', rt).price ?? 0
+  const sh = blockSheet({ lines, items: d.items, prices: d.prices, plan: d.plan, form: prefs.form, soyShare: prefs.soyShare, spareMasters: practice.spareMasters, salePerKg: sale })
+  const q = (l: SheetLine) => (l.qty === null ? '' : `${l.qty < 10 ? l.qty.toFixed(3) : l.qty.toFixed(1)} ${l.unit.toUpperCase()}`)
+  return (
+    <div className="ck-box">
+      <div className="section-title">BLOCK COST SHEET // ONE AVERAGE BLOCK OF THE PLAN WEEK ({sh.blocks} BLOCKS)</div>
+      <div className="dim tiny">EVERY LINE THAT GOES INTO A BLOCK, WITH ITS AMOUNT AND PRICE. OWN SPAWN SHOWS AS GRAIN AND SPAWN BAGS, BOUGHT SPAWN AS KILOS: IT FOLLOWS THE WEEK'S SPLIT IN THE SPAWN CALCULATOR.</div>
+      <div className="ck-scroll">
+        <table className="lg-table">
+          <thead><tr><th>LINE</th><th>IN ONE BLOCK</th><th>PRICE</th><th>₡ / BLOCK</th><th className="hide-sm">FROM</th></tr></thead>
+          <tbody>
+            {sh.lines.map((l) => (
+              <tr key={l.key}>
+                <td>{l.label}</td>
+                <td>{q(l)}</td>
+                <td>{l.price === null ? (l.qty === null ? '' : '--') : `${fmtCrc(l.price)}/${l.unit.toUpperCase()}`}</td>
+                <td className={l.crc === null ? 'lg-warn-text' : ''}>{l.crc === null ? (l.key === 'labour' || l.key === 'wear' ? 'NOT COUNTED' : 'NO PRICE') : fmtCrc(l.crc)}</td>
+                <td className="hide-sm dim tiny">{l.note}</td>
+              </tr>
+            ))}
+            <tr className="pl-total"><td>COST OF ONE BLOCK</td><td /><td /><td>{fmtCrc(sh.total)}</td><td className="hide-sm dim tiny">{sh.unpriced.length ? `LEAVES OUT ${sh.unpriced.length} LINE(S) WITH NO PRICE` : ''}</td></tr>
+            <tr><td>PICKED FROM ONE BLOCK (CATAWBA)</td><td>{sh.kgPerBlock.toFixed(2)} KG</td><td>{fmtCrc(sh.salePerKg)}/KG</td><td>{fmtCrc(sh.salePerBlock)}</td><td className="hide-sm dim tiny">SALE VALUE IF EVERY KILO SELLS</td></tr>
+            <tr><td>LEFT AFTER THE BLOCK'S COST</td><td /><td /><td>{fmtCrc(sh.netPerBlock)}</td><td className="hide-sm dim tiny">{sh.costPerKg === null ? '' : `THE BLOCK'S COST IS ${fmtCrc(sh.costPerKg)} A KILO PICKED`}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      {sh.unpriced.length > 0 && (
+        <div className="lg-warn">
+          NO PRICE FOR: {sh.unpriced.join(', ')}. THE TOTAL LEAVES THEM OUT.{' '}
+          <button type="button" className="ck-link" onClick={onOpenCargo}>OPEN CARGO</button>
+        </div>
+      )}
+      <div className="dim tiny">NOT IN THIS SHEET:</div>
+      <ul className="ck-guesses">{NOT_IN_SHEET.map((t) => <li key={t}>{t}</li>)}</ul>
+    </div>
+  )
+}
+
 function Overview({ d, fx, set, onOpenTrade, onOpenCargo }: { d: LedgerData; fx: number; set: SetLedger; onOpenTrade: () => void; onOpenCargo: () => void }) {
   const fxNow = useFx().today
   const { ledger, plan } = d
@@ -225,6 +275,7 @@ function Overview({ d, fx, set, onOpenTrade, onOpenCargo }: { d: LedgerData; fx:
       <div className="dim tiny">A STANDARD WEEK ({weekSplit(nextKnockDay(todayIso())).map((x) => `${x.bags} ${speciesName(x.key)}`).join(', ')}) BEFORE ANY DATA. THE SPLIT IS SET IN THE SPAWN CALCULATOR IN PRODUCTION SEQUENCE. CARGO PRICES, PLANNED COOKS, THE PACKAGE BILL ESTIMATE, CATAWBA YIELDS.</div>
       <CostCard c={plan.all} fx={fx} title="PLAN WEEK" />
       {plan.species.map((c) => <CostCard key={c.key} c={c} fx={fx} />)}
+      <BlockSheetBox d={d} onOpenCargo={onOpenCargo} />
       <div className="ck-box">
         <div className="section-title">ROOM ENERGY BY MONTH</div>
         {ledger.months.length === 0 ? (

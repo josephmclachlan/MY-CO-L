@@ -9,7 +9,8 @@ import { useStore, useTable } from '../store/StoreContext'
 import { useCargo } from '../store/useCargo'
 import { speciesName } from '../store/useLedger'
 import { SPECIES } from '../data/species'
-import { weekSplit } from '../data/cropplan'
+import { weekLines, weekSplit } from '../data/cropplan'
+import { defaultSource, isBoughtSource, sourceChoices, sourceLabel } from '../lib/spawnbuy'
 import { GRADES } from '../data/ledger'
 import { HazardPick } from '../components/HazardPick'
 import { hazardName, type LotLoss } from '../lib/hazard'
@@ -208,7 +209,7 @@ function LotCard({ r, m, say }: { r: BoardRow; m: M; say: Say }) {
         <button type="button" className={`btn ${more ? 'on' : ''}`} onClick={() => setMore(!more)}>{more ? 'LESS' : 'PLACE, SPLIT, PHOTOS'}</button>
         <HistoryButton table="block_lots" id={l.id} />
       </div>
-      <div className="dim tiny">CART {l.cart ?? 'NOT SET'} // ROOM {roomName(l.room)}{l.knocked_by ? ` // KNOCKED BY ${l.knocked_by}` : ''}{l.parent_lot_id ? ' // SPLIT FROM ANOTHER LOT' : ''}</div>
+      <div className="dim tiny">{sourceLabel(l.spawn_source) ? `SPAWN ${sourceLabel(l.spawn_source)} // ` : ''}CART {l.cart ?? 'NOT SET'} // ROOM {roomName(l.room)}{l.knocked_by ? ` // KNOCKED BY ${l.knocked_by}` : ''}{l.parent_lot_id ? ' // SPLIT FROM ANOTHER LOT' : ''}</div>
       {more && <LotMore l={l} m={m} say={say} />}
       {lostOpen && (
         <div className="ck-fields">
@@ -423,8 +424,16 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
   const [strainId, setStrainId] = useState('')
   const [grainId, setGrainId] = useState('')
   const [cookId, setCookId] = useState('')
+  // The spawn line: white and grey oyster are one species file, so the lot records which spawn it was knocked with.
+  // undefined = follow the plan (first line of the species not logged yet that day); '' = not set.
+  const [srcPick, setSrcPick] = useState<string | undefined>(undefined)
+  const weekPlan = weekLines(knock)
+  const choices = sourceChoices(sp, weekPlan)
+  const source = srcPick ?? defaultSource(sp, weekPlan, m.lots.filter((l) => l.knock_date === knock))
+  const bought = isBoughtSource(source)
   const planned = (() => {
-    const b = weekSplit(knock).find((x) => x.key === sp)?.bags ?? null
+    const line = choices.find((c) => c.source === source)?.planned
+    const b = line ?? (source ? null : weekSplit(knock).find((x) => x.key === sp)?.bags ?? null)
     return b ? Math.round(b) : null
   })()
   const [blocks, setBlocks] = useState('')
@@ -462,6 +471,7 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
       cart: cart.trim() ? cart.trim().toUpperCase() : null,
       room: 'incubation',
       knocked_by: by.trim() ? by.trim().toUpperCase().slice(0, 4) : null,
+      spawn_source: source || null,
       created_at: now,
       updated_at: now,
     }
@@ -484,15 +494,23 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
         <div className="ck-fields">
           <label className="ck-field">
             <span>SPECIES</span>
-            <Select value={sp} onChange={(e) => (setSp(e.target.value), setStrainId(''), setGrainId(''), setCode(''))}>
+            <Select value={sp} onChange={(e) => (setSp(e.target.value), setSrcPick(undefined), setStrainId(''), setGrainId(''), setCode(''))}>
               {species.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
+          </label>
+          <label className="ck-field">
+            <span>SPAWN LINE</span>
+            <Select value={source} onChange={(e) => (setSrcPick(e.target.value), setBlocks(''))}>
+              <option value="">NOT SET</option>
+              {choices.map((c) => <option key={c.source} value={c.source}>{c.label}</option>)}
+            </Select>
+            <em>{!source ? 'WHICH SPAWN THE BLOCKS WERE KNOCKED WITH' : bought ? 'BOUGHT SPAWN: NO GRAIN RUN NEEDED' : 'SPAWN MADE HERE: PICK THE GRAIN RUN BELOW'}</em>
           </label>
           <label className="ck-field"><span>KNOCK DAY</span><PickInput type="date" value={knock} onChange={(e) => (setKnock(e.target.value || todayIso()), setCode(''))} /></label>
           <label className="ck-field">
             <span>BLOCKS</span>
             <input inputMode="numeric" value={blocks} placeholder={planned ? String(planned) : '0'} onChange={(e) => setBlocks(e.target.value)} />
-            <em>{planned ? `WEEKLY PLAN SHARE OF 130 (SEQUENCE) ${planned}` : 'NOT IN THE CROP PLAN, TYPE IT'}</em>
+            <em>{planned ? `THIS WEEK'S PLAN (SEQUENCE): ${planned}` : 'NOT IN THE CROP PLAN, TYPE IT'}</em>
           </label>
           <label className="ck-field">
             <span>LOT CODE</span>
@@ -510,9 +528,9 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
           </label>
           <label className="ck-field">
             <span>GRAIN RUN (G2)</span>
-            <Select value={grainId} onChange={(e) => setGrainId(e.target.value)}>
+            <Select value={grainId} onChange={(e) => (setGrainId(e.target.value), e.target.value && choices.some((c) => c.source === `own-${sp}`) ? setSrcPick(`own-${sp}`) : undefined)}>
               <option value="">NOT SET</option>
-              {grain.map((g) => <option key={g.id} value={g.id}>{g.label ?? `G2 ${g.inoculated_on}`} // {g.bag_count - (g.bags_lost || 0)} BAGS</option>)}
+              {grain.map((g) => <option key={g.id} value={g.id}>{g.label ?? `G2 ${g.inoculated_on}`}{g.grain_mix ? ` // ${g.grain_mix}` : ''} // {g.bag_count - (g.bags_lost || 0)} BAGS</option>)}
             </Select>
           </label>
           <label className="ck-field">

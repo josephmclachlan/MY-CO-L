@@ -94,6 +94,8 @@ export interface CartLine {
   grainId: string | null
   blocks: number
   trialId?: string | null
+  /** Spawn line the blocks were knocked with (src/data/spawnsources.ts). */
+  source?: string | null
 }
 export interface CartIn {
   cart: string
@@ -136,6 +138,7 @@ export async function inoculateCart(store: Store, o: CartIn): Promise<BlockLot[]
       knocked_by: cleanInitials(o.by),
       parent_lot_id: null,
       trial_id: l.trialId || null,
+      spawn_source: l.source || null,
       created_at: now,
       updated_at: now,
     })

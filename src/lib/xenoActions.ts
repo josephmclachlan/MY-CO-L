@@ -1,5 +1,6 @@
 // Writes for XENOGENETICS. Screens call these; they build complete rows and hand them to the Store.
 
+import { sourceById } from '../data/spawnsources'
 import { uuid, type Store } from './store'
 import type { HazardLog, LotLoss } from './hazard'
 import { dropExtras } from './recordsActions'
@@ -95,6 +96,8 @@ export interface NewGrain {
   bags: number
   mastersUsed?: number
   inoculated_on?: string
+  /** What the bags are filled with (GRAIN_MIXES or free text). */
+  grainMix?: string | null
   existing: GrainRun[]
 }
 
@@ -121,6 +124,7 @@ export async function addGrainRun(store: Store, o: NewGrain): Promise<GrainRun> 
     label: `${stem}-${n}`,
     result: null,
     notes: null,
+    grain_mix: o.grainMix?.trim() ? o.grainMix.trim().toUpperCase().slice(0, 60) : null,
     created_at: now,
     updated_at: now,
   }
@@ -151,6 +155,8 @@ export async function addLot(store: Store, o: NewLot): Promise<BlockLot> {
     knock_date: o.knock_date || todayIso(),
     status: 'incubating',
     notes: null,
+    // Knocked from a G2 run of ours: spawn made here.
+    spawn_source: sourceById(`own-${o.strain.species_key}`) ? `own-${o.strain.species_key}` : null,
     created_at: now,
     updated_at: now,
   }

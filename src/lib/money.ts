@@ -461,12 +461,18 @@ export function salesOfLots(sales: Sale[], codes: string[]): Sale[] {
   return sales.filter((s) => (s.lot_codes ?? []).some((c) => want.has(c.toUpperCase()))).sort((a, b) => a.sold_on.localeCompare(b.sold_on) || a.id.localeCompare(b.id))
 }
 
-export type RecallBy = 'lot' | 'cook' | 'grain' | 'strain'
+export type RecallBy = 'lot' | 'cook' | 'grain' | 'strain' | 'spawn'
 
 /** Every lot touched by one lot code, cook run, grain run (a master takes all its G2 children with it) or strain. */
 export function recallLots(by: RecallBy, id: string, db: TraceDb): BlockLot[] {
   if (by === 'lot') return lotsByCode(db.lots, id)
   if (by === 'cook') return db.lots.filter((l) => l.cook_run_id === id)
+  // Bought spawn: id is "<spawn line>|<knock day>". One delivery covers one knock day, so every lot knocked that
+  // day with that spawn line goes with it.
+  if (by === 'spawn') {
+    const [source, day] = id.split('|')
+    return db.lots.filter((l) => l.spawn_source === source && l.knock_date === day)
+  }
   if (by === 'strain') {
     const grains = new Set(db.grains.filter((g) => g.strain_id === id).map((g) => g.id))
     return db.lots.filter((l) => l.strain_id === id || (l.grain_run_id && grains.has(l.grain_run_id)))
@@ -887,23 +893,32 @@ export interface BreakEven {
 
 const WEEKS_PER_MONTH = 52 / 12
 
-/** Break-even from the average of some months of P&L: fixed costs / (average price per kg - variable cost per kg). */
+/**
+ * Break-even from the average of some months of P&L: fixed costs / (average fresh price per kg - variable cost per kg).
+ * The price per kg is FRESH sales over FRESH kilos. Dried sales, tours and other income are not kilos of fresh
+ * mushrooms, so they are taken off the fixed costs instead (review 6 Dec 2026: before, they were divided by the
+ * fresh kilos and made the price per kg look higher than it is).
+ */
 export function breakEven(months: string[], pnl: Book, sales: Sale[], kgPerBlock: number | null, budget?: Book, budgetKgPerMonth?: number | null): BreakEven {
   let revenue = 0
+  let fresh = 0
   let fixed = 0
   let variable = 0
   let kg = 0
   let basis: BreakEven['basis'] = 'ACTUAL'
   const sum = (b: Book) => {
     revenue = 0
+    fresh = 0
     fixed = 0
     variable = 0
     for (const m of months) {
       for (const l of LINES) {
         if (!l.pnl) continue
         const v = bookGet(b, m, l.id)
-        if (l.kind === 'in') revenue += v
-        else if (l.fixed) fixed += v
+        if (l.kind === 'in') {
+          revenue += v
+          if (l.id === 'sales_fresh') fresh += v
+        } else if (l.fixed) fixed += v
         else variable += v
       }
     }
@@ -920,10 +935,11 @@ export function breakEven(months: string[], pnl: Book, sales: Sale[], kgPerBlock
   const mFixed = fixed / k
   const mVar = variable / k
   const mKg = kg / k
-  const pricePerKg = mKg > 0 ? mRevenue / mKg : null
+  const mOther = (revenue - fresh) / k
+  const pricePerKg = mKg > 0 ? fresh / k / mKg : null
   const varPerKg = mKg > 0 ? mVar / mKg : null
   const unit = pricePerKg !== null && varPerKg !== null ? pricePerKg - varPerKg : null
-  const kgPerMonth = unit !== null && unit > 0 ? mFixed / unit : null
+  const kgPerMonth = unit !== null && unit > 0 ? Math.max(0, mFixed - mOther) / unit : null
   return {
     months,
     revenue: mRevenue,
@@ -934,7 +950,7 @@ export function breakEven(months: string[], pnl: Book, sales: Sale[], kgPerBlock
     varPerKg,
     kgPerMonth,
     blocksPerWeek: kgPerMonth !== null && kgPerBlock ? kgPerMonth / kgPerBlock / WEEKS_PER_MONTH : null,
-    revenueNeeded: kgPerMonth !== null && pricePerKg !== null ? kgPerMonth * pricePerKg : null,
+    revenueNeeded: kgPerMonth !== null && pricePerKg !== null ? kgPerMonth * pricePerKg + mOther : null,
     marginOfSafetyPct: kgPerMonth !== null && kgPerMonth > 0 && mKg > 0 ? ((mKg - kgPerMonth) / kgPerMonth) * 100 : null,
     basis,
   }
@@ -964,6 +980,8 @@ export interface WhatIfIn {
   powerVariablePct: number
   /** Other fixed costs a month (rent, accountant, permits, wages not per block), ₡. */
   fixedPerMonth: number
+  /** % of blocks lost before they fruit (contamination). Left out = 0. */
+  lostPct?: number
 }
 export interface WhatIfRow {
   key: string
@@ -1009,8 +1027,9 @@ export function whatIf(i: WhatIfIn): WhatIfOut {
   const bags = Math.max(0, Math.round(i.bagsPerWeek))
   const split = splitBags(bags, i.species.map((s) => s.sharePct))
   const sell = Math.min(100, Math.max(0, i.sellPct)) / 100
+  const alive = 1 - Math.min(100, Math.max(0, i.lostPct ?? 0)) / 100
   const rows: WhatIfRow[] = i.species.map((s, k) => {
-    const kg = s.kgPerBlock ? split[k] * s.kgPerBlock : 0
+    const kg = s.kgPerBlock ? split[k] * s.kgPerBlock * alive : 0
     return { key: s.key, bags: split[k], kg, soldKg: kg * sell, sales: kg * sell * (s.pricePerKg ?? 0), noFigure: !s.kgPerBlock || !s.pricePerKg }
   })
   const kgWeek = rows.reduce((t, r) => t + r.kg, 0)
@@ -1051,6 +1070,23 @@ export function whatIf(i: WhatIfIn): WhatIfOut {
     breakEvenBags,
     sharesPct: i.species.reduce((t, s) => t + Math.max(0, s.sharePct), 0),
   }
+}
+
+/**
+ * INCOME GOAL: the fewest bags a week whose monthly profit reaches `profitPerMonth`, at this mix, these prices and
+ * these costs. null when no number of bags gets there (each bag loses money) or it would take more than `max`.
+ */
+export function bagsForProfit(i: WhatIfIn, profitPerMonth: number, max = 5000): { bags: number; out: WhatIfOut } | null {
+  const at = (bags: number) => whatIf({ ...i, bagsPerWeek: bags })
+  if (!(at(max).profitMonth >= profitPerMonth)) return null
+  let lo = 0
+  let hi = max
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (at(mid).profitMonth >= profitPerMonth) hi = mid
+    else lo = mid + 1
+  }
+  return { bags: lo, out: at(lo) }
 }
 
 // ---------- seed a budget from the sales plan ----------

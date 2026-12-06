@@ -19,7 +19,8 @@ import { TypeText } from '../components/TypeText'
 import { BarList, Columns, Count, Gauge, StackBar, Tile, shortCrc, shortNum, stillMotion, type BarRow, type Col, type Part } from '../components/Charts'
 import { visibleDecks, visibleStations, type Deck, type DeckId } from '../nav/decks'
 import { usePulse, type DeckPulse } from '../nav/useDeckPulse'
-import { averageSplit, usePlan, weekSplit } from '../data/cropplan'
+import { averageSplit, usePlan, weekLines } from '../data/cropplan'
+import { lineRows, spawnNeed } from '../lib/spawnbuy'
 import { CEILING_A } from '../data/power'
 import { LEDGER_GUESSES, TRADE_GUESSES } from '../data/ledger'
 import { addDays, nextKnockDay, planChain, shortfall, strainStock, type Culture, type GrainRun } from '../lib/xeno'
@@ -315,7 +316,9 @@ function XenolabOverview({ open }: OvProps) {
       else fresh++
     }
     const knock = nextKnockDay(today)
-    const spawn = weekSplit(knock, crop)
+    // Only blocks on spawn made here need G2 bags from the lab. Bought spawn lines are ordered, not grown.
+    const need = spawnNeed(lineRows(weekLines(knock, crop)))
+    const spawn = need.own
       .filter((x) => x.bags > 0)
       .map((x) => {
         const strain = active.find((s) => s.species_key === x.key) ?? null
@@ -324,7 +327,7 @@ function XenolabOverview({ open }: OvProps) {
         const sf = strain ? shortfall(plan, stock) : { level: 'short' as const, next: 'NO STRAIN ON FILE' }
         return { key: x.key, need: plan.g2, have: stock.g2, short: sf.level === 'short', next: sf.next }
       })
-    return { active, fresh, watch, due, knock, spawn, contam: contamByStrain(active, lots, losses, today, 90) }
+    return { active, fresh, watch, due, knock, spawn, bought: { blocks: need.boughtBlocks, kg: need.boughtKg, lines: need.bought }, contam: contamByStrain(active, lots, losses, today, 90) }
   }, [strains, cultures, checks, tests, runs, lots, losses, practice, today, crop])
   const fadingList = fading.filter((f) => f.fading)
   const target = practice.contamTargetPct
@@ -354,7 +357,8 @@ function XenolabOverview({ open }: OvProps) {
         {contamRows.length ? <BarList rows={contamRows} fmt={pct} label="Contamination per strain, last 90 days" markLabel={`TARGET ${target}%`} max={Math.max(target * 2, ...contamRows.map((r) => r.value))} /> : <div className="dim">NO LOTS WITH A STRAIN IN THE LAST 90 DAYS.</div>}
       </Sec>
       <Sec title={`SPAWN FOR THE ${dayMon(d.knock)} KNOCK // G2 BAGS ON THE SHELF`} note="TICK = G2 BAGS THE CROP PLAN NEEDS. THE SPAWN PLANNER SAYS WHAT TO MAKE NEXT.">
-        {spawnRows.length ? <BarList rows={spawnRows} fmt={(v) => String(Math.round(v))} label="G2 spawn bags on hand against bags needed" markLabel="NEEDED" /> : <div className="dim">NO BLOCKS IN THE CROP PLAN FOR THAT DAY.</div>}
+        {spawnRows.length ? <BarList rows={spawnRows} fmt={(v) => String(Math.round(v))} label="G2 spawn bags on hand against bags needed" markLabel="NEEDED" /> : <div className="dim">{d.bought.blocks > 0 ? 'NO SPAWN TO MAKE HERE FOR THAT DAY.' : 'NO BLOCKS IN THE CROP PLAN FOR THAT DAY.'}</div>}
+        {d.bought.blocks > 0 && <div className="dim tiny" style={{ marginTop: 6 }}>BOUGHT SPAWN FOR THAT KNOCK: {d.bought.lines.map((b) => `${b.label} ${b.bags} BAGS`).join(', ')} // {d.bought.kg} KG FOR {Math.round(d.bought.blocks)} BLOCKS. ORDER IT FROM THE SPAWN CALCULATOR IN PRODUCTION SEQUENCE.</div>}
       </Sec>
     </>
   )

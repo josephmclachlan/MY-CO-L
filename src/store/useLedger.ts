@@ -28,6 +28,8 @@ export interface LedgerData {
   lots: BlockLot[]
   harvests: Harvest[]
   prefs: LedgerPrefs
+  items: Item[]
+  prices: Price[]
 }
 
 /** Every table LEDGER reads, worked into costs. TRADE uses it for margins. */
@@ -52,5 +54,5 @@ export function useLedger(): LedgerData {
     [lots, losses, harvests, items, prices, moves, cooks, bills, labour, p, rt, rot, fx.rows],
   )
   const plan = useMemo(() => planWeek({ items, prices, prefs: p }, nextTuesday(), speciesName, () => fx.today.rate), [items, prices, p, rt, rot, fx.today.rate])
-  return { ledger, plan, bills, labour, lots, harvests, prefs: p }
+  return { ledger, plan, bills, labour, lots, harvests, prefs: p, items, prices }
 }
