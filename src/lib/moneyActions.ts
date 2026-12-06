@@ -1,6 +1,7 @@
 // Writes for MONEY (build G6). Each function is ONE user action: screens call them inside
 // store.action(label, ...) so marking three sales paid is one UNDO step and one history line.
 
+import { dropPhotos } from './photos'
 import { uuid, type Store } from './store'
 import type { Sale } from './trade'
 import { checkIva } from './iva'
@@ -105,6 +106,8 @@ export async function editMove(store: Store, m: CashMove, i: MoveIn): Promise<vo
 }
 
 export async function deleteMoves(store: Store, ids: string[]): Promise<void> {
+  // The receipt photos of a deleted entry go with it (and come back with it on UNDO).
+  await dropPhotos(store, 'cash_moves', ids)
   await store.del('cash_moves', ids)
 }
 

@@ -109,8 +109,8 @@ export const MONEY: GSection[] = [
         items: [
           ['STANDING ORDERS', 'Each buyer\'s regular order: kg a week, price, delivery day. A buyer who would take more than the cap of the crop (30%) is flagged.'],
           ['HARVEST FORECAST', 'What each lot should give and when, week by week, against the orders.'],
-          ['PICK + PACK LIST', 'For a delivery day: what to pick and pack for each buyer, and whether there is enough. COPY PICK SHEET copies it as text.'],
-          ['PRICE LIST (WHATSAPP)', 'What is available this week and at what price, as a message. OPEN WHATSAPP sends it from your phone.'],
+          ['PICK + PACK LIST', 'For a delivery day: what to pick and pack for each buyer, and whether there is enough. A restaurant, hotel or shop pays the order price plus IVA, and the last figure on its line is the cash to collect. COPY PICK SHEET copies it as text.'],
+          ['PRICE LIST (WHATSAPP)', 'What is available this week and at what price, as a message. Each price also shows with the IVA on top. OPEN WHATSAPP sends it from your phone.'],
           ['GUESSES', 'The rules the app guessed: the buyer cap, pick days, default delivery day.'],
         ],
       },
@@ -157,7 +157,7 @@ export const MONEY: GSection[] = [
           ['BUDGET', 'The monthly lines you plan. PUT THESE IN ALL 12 MONTHS copies one month across.'],
           ['SALES TRENDS', 'Which species and buyers are rising or falling.'],
           ['WASTE LOG', 'Mushrooms dried, donated, composted or thrown out, and free SAMPLES given to win a buyer. Samples are counted on their own, not against the waste line.'],
-          ['TRACE + RECALL', 'Type a lot to see every buyer who got it, or a buyer to see their lots.'],
+          ['TRACE + RECALL', 'Type a lot to see its whole chain and every buyer who got it. Type a supplier batch number (from a sack of pellets or grain, or a box of bags) to see every lot it went into and every buyer.'],
           ['WHAT-IF PLANNER', 'Change bags, price, blocks lost or costs and see profit and the break-even point. The INCOME GOAL box works back from what you want in hand to bags a week.'],
           ['HOUSEHOLD BUDGET', 'What your household needs each month, in three scenarios side by side. The app adds your CCSS and income tax and shows the bags a week, kilos to sell and steam carts for each one.'],
           ['TAX CALENDAR', 'Every return due to Hacienda and every permit or renewal you add, with the due day. Tap a line to see what to have ready, what filing late costs, and to mark it filed. A return is due even when there is nothing to pay. The IVA box shows the IVA charged on sales, the IVA paid on purchases and what to set aside for the four-month return.'],
@@ -196,7 +196,17 @@ export const MONEY: GSection[] = [
       {
         h: 'LOG A PURCHASE WITH ITS IVA',
         steps: ['Open CASH FLOW (6.2) and pick SPENDING + CASH IN.', 'Type the day, the line and the whole amount you paid.', 'Under IVA ON THE INVOICE press WORK OUT 13%, or WORK OUT 1% for a farm input bought at the reduced rate, or type the IVA shown on the invoice.', 'Type the e-invoice number and press SAVE.'],
-        text: ['IVA only counts against what you owe when the supplier gave an e-invoice in your name. The cost in PROFIT AND LOSS is the amount less that IVA.'],
+        text: ['IVA only counts against what you owe when the supplier gave an e-invoice in your name. The cost in PROFIT AND LOSS is the amount less that IVA.', 'Supply bills are typed here too. A delivery booked in the SUPPLY MANIFEST (4.1) only moves stock. After BOOK DELIVERY the manifest offers TYPE THE BILL NOW, which opens this form filled in.'],
+      },
+      {
+        h: 'KEEP A PHOTO OF A RECEIPT',
+        steps: ['Open SPENDING + CASH IN and find the entry under TYPED ENTRIES.', 'Press RECEIPT on its line.', 'Press ADD RECEIPT PHOTO and take the picture, or pick one from the computer.'],
+        text: ['The picture is shrunk and kept with the entry, in the backup too. Deleting the entry deletes its photos. A photo does not replace the e-invoice files, which you still keep for 5 years.'],
+      },
+      {
+        h: 'RECALL A SUPPLIER BATCH',
+        steps: ['Open TRACE + RECALL (5.8).', 'Under SUPPLIER BATCH type the number from the sack or box, or tap a batch on record.', 'Read the lots it went into and the buyers who got product from them.', 'Press COPY RECALL LIST.'],
+        text: ['A lot only shows when the batch number was typed: on the delivery, on the substrate mix in RUN TRENDS (2.7), on the block lot for the box of grow bags, or on the grain run for the grain sack.'],
       },
       {
         h: 'CLOSE THE MONTH',

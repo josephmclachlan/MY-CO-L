@@ -232,6 +232,13 @@ export const FARM: GSection[] = [
           'Press COMMIT RUN TO CARGO to book the stock out of the SUPPLY MANIFEST (4.1). The manifest lists the run and can undo it. If it has no counts yet the stock will show as negative: count it first with STOCK TAKE.',
         ],
       },
+      {
+        h: 'WILL THE BLOCKS FIT?',
+        text: [
+          'ROOM SPACE compares the blocks in incubation and fruiting with the block spaces on your racks. IN IT NOW counts the live blocks today. THIS PLAN EVERY WEEK is the fullest the room gets once this run is knocked week after week.',
+          'Press CHANGE ROOM SPACES and type how many blocks your racks hold in each room. Fruiting starts at 650, the textbook figure for a 40 foot container. Incubation starts empty, so it has no check until you count your racks. NEW BLOCK LOT (2.2) also warns when a lot would not fit in incubation.',
+        ],
+      },
     ],
   },
   {
@@ -250,7 +257,7 @@ export const FARM: GSection[] = [
           ['7.6 UPKEEP', 'The MAINTENANCE and CLEANING tabs.'],
           ['7.7 CHECKLISTS', 'The CHECKLISTS tab.'],
           ['7.8 REMINDERS', 'The STATUS, REMINDERS and GUESSES tabs.'],
-          ['7.9 SAFETY', 'The INCIDENTS and EMERGENCY tabs.'],
+          ['7.9 SAFETY', 'The INCIDENTS, PESTS and EMERGENCY tabs.'],
         ],
       },
       {
@@ -263,6 +270,7 @@ export const FARM: GSection[] = [
           ['MAINTENANCE', 'The upkeep jobs with their intervals and what is overdue.'],
           ['CLEANING', 'The cleaning log with targets per room.'],
           ['INCIDENTS', 'The log of injuries, near misses, equipment failures, food safety problems and theft. Each one stays open until its cause is fixed.'],
+          ['PESTS', 'Sticky trap counts, sightings and damage, room by room. It shows each room\'s newest count beside the one before, so you can see a rise.'],
           ['EMERGENCY', 'The emergency sheet: who to call, the facts about the farm that matter in a crisis, and what to do in a power cut, a cooling failure, a flood or an injury.'],
           ['REMINDERS', 'Everything due now or soon. You can snooze or download a phone calendar file.'],
         ],
@@ -282,6 +290,11 @@ export const FARM: GSection[] = [
         h: 'LOG AN INCIDENT OR A NEAR MISS',
         steps: ['Open SAFETY (7.9). It opens on INCIDENTS.', 'Pick the kind, the day and the room.', 'Write what happened, what you did, and what changes so it does not happen again.', 'Press SAVE. When the cause is fixed press MARK FIXED TODAY.'],
         text: ['Log a near miss even when nobody was hurt. An incident still open after 7 days shows in REMINDERS.'],
+      },
+      {
+        h: 'LOG A STICKY TRAP COUNT',
+        steps: ['Open SAFETY (7.9) and pick PESTS.', 'Pick what it was and STICKY TRAP COUNT.', 'Pick the day and the room.', 'Type how many were on the traps, all added up, and how many traps you counted.', 'Write what you did about it and press SAVE.'],
+        text: ['Count on the same day each week, then change the traps. A count that rises by more than a quarter shows in REMINDERS. So do traps that have not been counted for 7 days. For a rat, a chewed sack or bugs in a grain sack, pick SEEN or DAMAGE FOUND instead.'],
       },
       {
         h: 'FILL IN THE EMERGENCY SHEET',

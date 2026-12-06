@@ -9,6 +9,7 @@ import { Box, Buttons, copyText, useRun, type Say } from './FacilityParts'
 import { PowerTab, WaterTab } from './FacilityPower'
 import { CheckTab, CleanTab, MaintTab } from './FacilityUpkeep'
 import { EmergencyTab, IncidentsTab } from './FacilitySafety'
+import { PestsTab } from './FacilityPests'
 import { useRole } from '../settings/RoleContext'
 import { useFacility, useFacilityEditor, useReminders, type FacilityData } from '../store/useFacility'
 import {
@@ -30,8 +31,8 @@ import { addDays } from '../lib/xeno'
 // FACILITY LOGS (build G7): power cuts, water, upkeep, cleaning, checklists and reminders.
 // Times are the farm clock (Costa Rica, UTC-6).
 
-export type FacTab = 'STATUS' | 'POWER CUTS' | 'WATER' | 'CHECKLISTS' | 'MAINTENANCE' | 'CLEANING' | 'INCIDENTS' | 'EMERGENCY' | 'REMINDERS' | 'GUESSES'
-export const FAC_TABS: FacTab[] = ['STATUS', 'POWER CUTS', 'WATER', 'CHECKLISTS', 'MAINTENANCE', 'CLEANING', 'INCIDENTS', 'EMERGENCY', 'REMINDERS', 'GUESSES']
+export type FacTab = 'STATUS' | 'POWER CUTS' | 'WATER' | 'CHECKLISTS' | 'MAINTENANCE' | 'CLEANING' | 'INCIDENTS' | 'PESTS' | 'EMERGENCY' | 'REMINDERS' | 'GUESSES'
+export const FAC_TABS: FacTab[] = ['STATUS', 'POWER CUTS', 'WATER', 'CHECKLISTS', 'MAINTENANCE', 'CLEANING', 'INCIDENTS', 'PESTS', 'EMERGENCY', 'REMINDERS', 'GUESSES']
 export interface FacState {
   tab: FacTab
   /** Checklist to open on CHECKLISTS (key). */
@@ -110,6 +111,7 @@ export function Facility({ x, set, say, onGo }: { x: FacState; set: SetFac; say:
       {x.tab === 'MAINTENANCE' && <MaintTab d={d} say={say} />}
       {x.tab === 'CLEANING' && <CleanTab d={d} say={say} />}
       {x.tab === 'INCIDENTS' && (role.money ? <IncidentsTab say={say} /> : <div className="ck-box dim">THE INCIDENT LOG IS KEPT BY THE OWNER. TELL THE OWNER WHAT HAPPENED TODAY.</div>)}
+      {x.tab === 'PESTS' && <PestsTab say={say} />}
       {x.tab === 'EMERGENCY' && <EmergencyTab say={say} onOpenChecklist={() => set({ tab: 'CHECKLISTS', check: 'power' })} />}
       {x.tab === 'REMINDERS' && <RemindersTab d={d} reminders={d.reminders} say={say} onGo={onGo} set={set} />}
       {x.tab === 'GUESSES' && (

@@ -131,4 +131,6 @@ export const STAFF_DENIED_TABLES: readonly string[] = [
  *  Practice, facility and sensor settings stay. */
 export const STAFF_HIDDEN_SETTINGS: readonly string[] = ['money', 'rates', 'household', 'reserve']
 
-export const staffHideRow = (table: string, r: { id: string }) => table === 'app_settings' && STAFF_HIDDEN_SETTINGS.includes(r.id)
+/** Also hidden from staff: receipt photos of spending lines (rows of `photos` that belong to `cash_moves`; 0021 does the same in the database). */
+export const staffHideRow = (table: string, r: { id: string; table_name?: unknown }) =>
+  (table === 'app_settings' && STAFF_HIDDEN_SETTINGS.includes(r.id)) || (table === 'photos' && r.table_name === 'cash_moves')

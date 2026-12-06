@@ -6,6 +6,8 @@ import { Select } from '../components/Select'
 import { Columns, shortCrc } from '../components/Charts'
 import { PickInput } from '../components/PickInput'
 import { HistoryButton } from './History'
+import { PhotoStrip } from '../components/PhotoStrip'
+import { photoCounts, type Photo } from '../lib/photos'
 import { Confirm, Guess } from './CookParts'
 import { PracticeFields } from './XenoBank'
 import { speciesName, useLedger } from '../store/useLedger'
@@ -476,6 +478,8 @@ function SpendTab({ d, say, onOpenLedger, bill, clearBill }: { d: MoneyData; say
   const [invoice, setInvoice] = useState('')
   const [all, setAll] = useState(false)
   const [fromCargo, setFromCargo] = useState(false)
+  const allPhotos = useTable<Photo>('photos')
+  const receipts = useMemo(() => photoCounts(allPhotos, 'cash_moves'), [allPhotos])
   // A delivery booked in CARGO: start the form from it. The IVA and the invoice number still come off the paper bill.
   useEffect(() => {
     if (!bill) return
@@ -571,22 +575,25 @@ function SpendTab({ d, say, onOpenLedger, bill, clearBill }: { d: MoneyData; say
             <table className="lg-table rc-table">
               <thead><tr><th>DAY</th><th>LINE</th><th>₡</th><th className="hide-sm">WHO</th><th className="hide-sm">NOTES</th><th /></tr></thead>
               <tbody>
-                {(all ? list.slice(0, 1000) : list.slice(0, 40)).map((mv) => <MoveRow key={mv.id} m={mv} say={say} />)}
+                {(all ? list.slice(0, 1000) : list.slice(0, 40)).map((mv) => <MoveRow key={mv.id} m={mv} say={say} photos={receipts.get(mv.id) ?? 0} />)}
               </tbody>
             </table>
           </div>
         )}
+        {list.length > 0 && <div className="dim tiny">RECEIPT = PHOTOGRAPH THE PAPER RECEIPT OR THE INVOICE ON THE SUPPLIER&apos;S SCREEN. THE PICTURE IS SHRUNK AND KEPT WITH THE ENTRY, IN THE BACKUP TOO. THE E-INVOICE FILES (XML AND PDF) STILL HAVE TO BE KEPT 5 YEARS: A PHOTO DOES NOT REPLACE THEM.</div>}
         {list.length > 40 && <button type="button" className="btn" onClick={() => setAll(!all)}>{all ? 'SHOW THE NEWEST 40' : `SHOW MORE (${Math.min(1000, list.length)})`}</button>}
       </div>
     </div>
   )
 }
 
-function MoveRow({ m, say }: { m: CashMove; say: Say }) {
+function MoveRow({ m, say, photos }: { m: CashMove; say: Say; photos: number }) {
   const run = useRun(say)
   const store = useStore()
   const l = LINES.find((x) => x.id === m.line)
+  const [open, setOpen] = useState(false)
   return (
+    <>
     <tr>
       <td>{m.day}</td>
       <td>{l?.kind === 'in' ? 'IN: ' : ''}{lineLabel(m.line)}</td>
@@ -594,10 +601,20 @@ function MoveRow({ m, say }: { m: CashMove; say: Say }) {
       <td className="hide-sm">{m.who ?? '--'}</td>
       <td className="hide-sm">{m.notes ?? '--'}</td>
       <td className="mn-act">
+        <button type="button" className={`btn ${open ? 'on' : ''}`} aria-expanded={open} aria-label={`Receipt photos, ${m.day} ${lineLabel(m.line)}: ${photos}`} onClick={() => setOpen(!open)}>RECEIPT{photos ? ` (${photos})` : ''}</button>
         <HistoryButton table="cash_moves" id={m.id} />
         <Confirm label="DELETE" onYes={() => void run('ENTRY DELETED', async () => { await deleteMoves(store, [m.id]) })} />
       </td>
     </tr>
+    {open && (
+      <tr className="mn-receipt">
+        <td colSpan={6}>
+          <div className="dim tiny">{m.day} // {lineLabel(m.line)} // {fmtCrc(Number(m.amount_crc))}{m.who ? ` // ${m.who}` : ''}{m.invoice_no ? ` // E-INVOICE ${m.invoice_no}` : ''}{m.notes ? ` // ${m.notes}` : ''}</div>
+          <PhotoStrip table="cash_moves" id={m.id} say={say} title="RECEIPT PHOTOS" add="ADD RECEIPT PHOTO" />
+        </td>
+      </tr>
+    )}
+    </>
   )
 }
 

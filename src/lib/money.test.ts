@@ -52,6 +52,7 @@ import {
   type TraceDb,
   type WasteEntry,
 } from './money'
+import { addPhoto, photoCounts, photosOf, type Photo } from './photos'
 import { addMove, addWaste, deleteMoves, fillBudget, issueReceipts, markOwed, markPaid, saveMoney, seedBudget, setBudget, writeOff } from './moneyActions'
 
 Store.GROUP_MS = 0
@@ -518,6 +519,18 @@ describe('mock trial: November on the farm', () => {
     expect(st.rows('cash_moves').length).toBe(1)
     await st.undo()
     expect(st.rows<CashMove>('cash_moves').find((m) => m.id === spend.id)).toMatchObject({ amount_crc: 60000, line: 'substrate' })
+    // Receipt photos: kept on the entry, deleted with it, and back with it on undo. Another entry's photo stays.
+    const img = { data_url: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', w: 4, h: 3, mime: 'image/jpeg' }
+    const other = st.rows<CashMove>('cash_moves').find((m) => m.id !== spend.id)!
+    await st.action('ADD PHOTO', () => addPhoto(st, 'cash_moves', spend.id, img, [], 'aserradero receipt'))
+    await st.action('ADD PHOTO', () => addPhoto(st, 'cash_moves', spend.id, img, st.rows<Photo>('photos'), 'page 2'))
+    await st.action('ADD PHOTO', () => addPhoto(st, 'cash_moves', other.id, img, st.rows<Photo>('photos')))
+    expect(photoCounts(st.rows<Photo>('photos'), 'cash_moves').get(spend.id)).toBe(2)
+    await st.action('DEL', () => deleteMoves(st, [spend.id]))
+    expect(st.rows<Photo>('photos').map((p) => p.row_id)).toEqual([other.id])
+    await st.undo()
+    expect(photosOf(st.rows<Photo>('photos'), 'cash_moves', spend.id).map((p) => p.caption).sort()).toEqual(['aserradero receipt', 'page 2'])
+    expect(st.rows('cash_moves').length).toBe(2)
 
     // Backup and restore into a new device: the books come out identical.
     const json = await st.exportJson()

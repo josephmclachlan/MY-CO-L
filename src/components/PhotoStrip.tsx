@@ -1,15 +1,15 @@
 import { useRef, useState } from 'react'
 import { useApp } from '../settings/AppContext'
 import { useStore, useTable } from '../store/StoreContext'
-import { addPhoto, MAX_PER_RECORD, photosOf, shrinkImage, type Photo } from '../lib/photos'
+import { addPhoto, MAX_PER_RECORD, photosOf, shrinkImage, type Photo, type PhotoTable } from '../lib/photos'
 import { Confirm } from '../screens/CookParts'
 
 /**
- * Photos of one record (a culture, a grain run or a block lot): a row of small pictures, ADD PHOTO (opens the
+ * Photos of one record (a culture, a grain run, a block lot, or the receipt of a spending line): a row of small pictures, ADD PHOTO (opens the
  * phone camera, or a file chooser on a computer), and a large view with a caption and DELETE.
  * Pictures are shrunk on the device before they are saved.
  */
-export function PhotoStrip({ table, id, say }: { table: 'cultures' | 'grain_runs' | 'block_lots'; id: string; say: (t: string, warn?: boolean) => void }) {
+export function PhotoStrip({ table, id, say, title = 'PHOTOS', add = 'ADD PHOTO' }: { table: PhotoTable; id: string; say: (t: string, warn?: boolean) => void; title?: string; add?: string }) {
   const store = useStore()
   const { sound } = useApp()
   const all = useTable<Photo>('photos')
@@ -41,13 +41,13 @@ export function PhotoStrip({ table, id, say }: { table: 'cultures' | 'grain_runs
   return (
     <div className="ph-strip" data-testid="photo-strip">
       <div className="ph-head">
-        <span className="dim tiny">PHOTOS // {mine.length}{mine.length >= MAX_PER_RECORD ? ' (FULL)' : ''}</span>
+        <span className="dim tiny">{title} // {mine.length}{mine.length >= MAX_PER_RECORD ? ' (FULL)' : ''}</span>
         <label className="ph-cap">
           <span className="dim tiny">CAPTION</span>
           <input value={cap} maxLength={140} placeholder="OPTIONAL" onChange={(e) => setCap(e.target.value)} />
         </label>
         <button type="button" className="btn" disabled={busy || mine.length >= MAX_PER_RECORD} onClick={() => file.current?.click()}>
-          {busy ? 'SAVING...' : 'ADD PHOTO'}
+          {busy ? 'SAVING...' : add}
         </button>
         <input ref={file} type="file" accept="image/*" capture="environment" hidden data-testid="photo-file" onChange={(e) => void pick(e.target.files?.[0])} />
       </div>

@@ -141,7 +141,7 @@ export const DECKS: readonly Deck[] = [
       { id: 'upkeep', name: 'UPKEEP', sub: 'MAINTENANCE AND CLEANING LOGS', screen: 'FACILITY', tabs: ['MAINTENANCE', 'CLEANING'], related: ['checklists', 'reminders'] },
       { id: 'checklists', name: 'CHECKLISTS', sub: 'DAILY AND WEEKLY SIGN-OFFS', screen: 'FACILITY', tabs: ['CHECKLISTS'], related: ['today', 'reminders'] },
       { id: 'reminders', name: 'REMINDERS', sub: 'THE STATUS BOARD AND EVERYTHING DUE', screen: 'FACILITY', tabs: ['STATUS', 'REMINDERS', 'GUESSES'], related: ['today', 'upkeep'] },
-      { id: 'safety', name: 'SAFETY', sub: 'INCIDENT LOG AND THE EMERGENCY SHEET', screen: 'FACILITY', tabs: ['INCIDENTS', 'EMERGENCY'], related: ['cuts', 'checklists', 'upkeep'], words: ['INCIDENTS', 'EMERGENCY', 'ACCIDENT', 'NEARMISS'] },
+      { id: 'safety', name: 'SAFETY', sub: 'INCIDENT LOG, PEST LOG AND THE EMERGENCY SHEET', screen: 'FACILITY', tabs: ['INCIDENTS', 'PESTS', 'EMERGENCY'], related: ['cuts', 'checklists', 'upkeep'], words: ['INCIDENTS', 'PESTS', 'EMERGENCY', 'ACCIDENT', 'NEARMISS', 'GNATS', 'TRAPS', 'RATS'] },
     ],
   },
   {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { pestReminders, type PestEntry } from '../lib/pests'
 import { useStore, useTable } from './StoreContext'
 import { useCargo } from './useCargo'
 import { usePractice } from './usePractice'
@@ -99,6 +100,7 @@ export function useReminders() {
   const buyers = useTable<Buyer>('buyers')
   const buyerLog = useTable<BuyerLog>('buyer_log')
   const incidents = useTable<Incident>('incidents')
+  const pests = useTable<PestEntry>('pest_log')
   const role = useRole()
   const practice = usePractice()
   const cargo = useCargo()
@@ -125,11 +127,12 @@ export function useReminders() {
       incidents: role.money
         ? incidentStats(incidents, f.today).open.filter((n) => daysOpen(n.day, f.today) >= OPEN_NAG_DAYS).map((n) => ({ key: n.id, text: `${incidentLabel(n.kind)} OF ${n.day} IS STILL OPEN: FIX THE CAUSE, THEN MARK IT FIXED`, due: n.day }))
         : [],
+      pests: pestReminders(pests, f.today),
       custom: f.custom,
       openCut: f.summary.open,
       now: f.now,
     })
-  }, [f.today, f.settings, f.board, f.waterDue, f.cleanDue, f.checkDue, f.custom, f.summary.open, f.now, lots, losses, harvests, cultures, grain, strains, checks, tests, sales, practice, cargo.rows, filings, dates, role.money, buyers, buyerLog, incidents])
+  }, [f.today, f.settings, f.board, f.waterDue, f.cleanDue, f.checkDue, f.custom, f.summary.open, f.now, lots, losses, harvests, cultures, grain, strains, checks, tests, sales, practice, cargo.rows, filings, dates, role.money, buyers, buyerLog, incidents, pests])
   // Climate alarms from ATMOSPHERICS (the power cut is already the first reminder).
   const sens = useSensors()
   const all = useMemo(() => {

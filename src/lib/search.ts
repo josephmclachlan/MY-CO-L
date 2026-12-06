@@ -164,7 +164,7 @@ export function buildIndex(inp: IndexInput): Doc[] {
   for (const r of rows('cook_runs')) add('cook', 'cook_runs', r, dash(str(r.unit_label) || str(r.kind).toUpperCase(), str(r.started_at).slice(0, 10)).replace(' // ', ' '), dash(str(r.purpose), str(r.load_desc), r.bag_count ? `${r.bag_count} BAGS` : ''), { screen: 'PROPULSION', id: r.id, tab: 'RUN' })
   for (const r of rows('hazard_logs')) add('contam', 'hazard_logs', r, `${hazardName(str(r.hazard_key) || null)} ${str(r.noted_on)}`, dash(`${r.bag_count ?? '?'} BAGS`, str(r.source_kind), scode(r.strain_id), str(r.notes)), { screen: 'HAZARD', id: str(r.hazard_key) || undefined, tab: 'SPOT' }, scode(r.strain_id))
   for (const r of rows('strain_trials')) add('trial', 'strain_trials', r, str(r.name), dash(spName(r.species_key), str(r.status).toUpperCase(), str(r.question)), { screen: 'YIELD', tab: 'TRIALS' })
-  const fac: [string, string][] = [['power_cuts', 'POWER CUTS'], ['water_tests', 'WATER'], ['maint_items', 'MAINTENANCE'], ['clean_log', 'CLEANING'], ['checklist_runs', 'CHECKLISTS'], ['reminders', 'REMINDERS']]
+  const fac: [string, string][] = [['power_cuts', 'POWER CUTS'], ['water_tests', 'WATER'], ['maint_items', 'MAINTENANCE'], ['clean_log', 'CLEANING'], ['pest_log', 'PESTS'], ['checklist_runs', 'CHECKLISTS'], ['reminders', 'REMINDERS']]
   for (const [t, tab] of fac) for (const r of rows(t)) add('facility', t, r, rowName(t, r), dash(tableName(t), str(r.notes), str(r.losses), str(r.action)), { screen: 'FACILITY', tab })
   for (const r of rows('sensors')) add('sensor', 'sensors', r, str(r.name), dash(str(r.place), str(r.vendor), str(r.model)), { screen: 'ATMOS', tab: 'SENSORS' })
 

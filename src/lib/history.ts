@@ -105,6 +105,7 @@ export const TABLE_NAMES: Record<string, [string, string]> = {
   buyer_log: ['BUYER CONTACT', 'BUYER CONTACTS'],
   market_days: ['MARKET DAY', 'MARKET DAYS'],
   incidents: ['INCIDENT', 'INCIDENTS'],
+  pest_log: ['PEST ENTRY', 'PEST ENTRIES'],
   power_cuts: ['POWER CUT', 'POWER CUTS'],
   water_tests: ['WATER TEST', 'WATER TESTS'],
   maint_items: ['MAINTENANCE ITEM', 'MAINTENANCE ITEMS'],
@@ -143,6 +144,7 @@ export const TABLE_SCREEN: Record<string, string> = {
   buyer_log: 'TRADE',
   market_days: 'TRADE',
   incidents: 'FACILITY LOGS',
+  pest_log: 'FACILITY LOGS',
   power_cuts: 'FACILITY LOGS',
   sensors: 'ATMOSPHERICS',
   sensor_readings: 'ATMOSPHERICS',
@@ -225,6 +227,7 @@ export function rowName(table: string, r: Row | null | undefined): string {
   if (table === 'buyer_log') return `${String(r.kind ?? '').toUpperCase()} ${String(r.day ?? '')}`
   if (table === 'market_days') return `MARKET ${String(r.day ?? '')}`
   if (table === 'incidents') return `${String(r.kind ?? '').toUpperCase().replace('_', ' ')} ${String(r.day ?? '')}`
+  if (table === 'pest_log') return `${String(r.pest ?? '').toUpperCase().replace('_', ' ')} ${String(r.room ?? '').toUpperCase()} ${String(r.day ?? '')}`.replace(/\s+/g, ' ')
   if (table === 'power_cuts') return `${r.kind === 'test' ? 'TEST RUN' : 'CUT'} ${Number.isFinite(Date.parse(String(r.down_at))) ? new Date(Date.parse(String(r.down_at)) - 6 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : ''}`
   if (table === 'water_tests') return `WATER ${String(r.tested_on ?? '')} ${String(r.point ?? '').toUpperCase()}`
   if (table === 'maint_items') return String(r.name ?? '')

@@ -524,6 +524,12 @@ The SPAWN SPLIT CALCULATOR: you set the cart load and the blocks of each species
 7. Press INITIATE PRODUCTION SEQUENCE to run the animation of the plan (optional).
 8. Press COMMIT RUN TO CARGO to book the stock out of the SUPPLY MANIFEST (4.1). The manifest lists the run and can undo it. If it has no counts yet the stock will show as negative: count it first with STOCK TAKE.
 
+### WILL THE BLOCKS FIT?
+
+ROOM SPACE compares the blocks in incubation and fruiting with the block spaces on your racks. IN IT NOW counts the live blocks today. THIS PLAN EVERY WEEK is the fullest the room gets once this run is knocked week after week.
+
+Press CHANGE ROOM SPACES and type how many blocks your racks hold in each room. Fruiting starts at 650, the textbook figure for a 40 foot container. Incubation starts empty, so it has no check until you count your racks. NEW BLOCK LOT (2.2) also warns when a lot would not fit in incubation.
+
 ## YIELD RECORDS (2.6)
 
 *How well each lot, strain and room is doing, and strain trials. The screen is called PRODUCTION RECORDS.*
@@ -867,8 +873,8 @@ Every buyer pays cash on delivery. A sale marked NOT PAID YET goes onto MONEY OW
 
 - **STANDING ORDERS**: Each buyer's regular order: kg a week, price, delivery day. A buyer who would take more than the cap of the crop (30%) is flagged.
 - **HARVEST FORECAST**: What each lot should give and when, week by week, against the orders.
-- **PICK + PACK LIST**: For a delivery day: what to pick and pack for each buyer, and whether there is enough. COPY PICK SHEET copies it as text.
-- **PRICE LIST (WHATSAPP)**: What is available this week and at what price, as a message. OPEN WHATSAPP sends it from your phone.
+- **PICK + PACK LIST**: For a delivery day: what to pick and pack for each buyer, and whether there is enough. A restaurant, hotel or shop pays the order price plus IVA, and the last figure on its line is the cash to collect. COPY PICK SHEET copies it as text.
+- **PRICE LIST (WHATSAPP)**: What is available this week and at what price, as a message. Each price also shows with the IVA on top. OPEN WHATSAPP sends it from your phone.
 - **GUESSES**: The rules the app guessed: the buyer cap, pick days, default delivery day.
 
 ### ADD A STANDING ORDER
@@ -944,7 +950,7 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **BUDGET**: The monthly lines you plan. PUT THESE IN ALL 12 MONTHS copies one month across.
 - **SALES TRENDS**: Which species and buyers are rising or falling.
 - **WASTE LOG**: Mushrooms dried, donated, composted or thrown out, and free SAMPLES given to win a buyer. Samples are counted on their own, not against the waste line.
-- **TRACE + RECALL**: Type a lot to see every buyer who got it, or a buyer to see their lots.
+- **TRACE + RECALL**: Type a lot to see its whole chain and every buyer who got it. Type a supplier batch number (from a sack of pellets or grain, or a box of bags) to see every lot it went into and every buyer.
 - **WHAT-IF PLANNER**: Change bags, price, blocks lost or costs and see profit and the break-even point. The INCOME GOAL box works back from what you want in hand to bags a week.
 - **HOUSEHOLD BUDGET**: What your household needs each month, in three scenarios side by side. The app adds your CCSS and income tax and shows the bags a week, kilos to sell and steam carts for each one.
 - **TAX CALENDAR**: Every return due to Hacienda and every permit or renewal you add, with the due day. Tap a line to see what to have ready, what filing late costs, and to mark it filed. A return is due even when there is nothing to pay. The IVA box shows the IVA charged on sales, the IVA paid on purchases and what to set aside for the four-month return.
@@ -1003,10 +1009,29 @@ Set the colones per kilometre once. The books still use the real fuel invoices y
 
 IVA only counts against what you owe when the supplier gave an e-invoice in your name. The cost in PROFIT AND LOSS is the amount less that IVA.
 
+Supply bills are typed here too. A delivery booked in the SUPPLY MANIFEST (4.1) only moves stock. After BOOK DELIVERY the manifest offers TYPE THE BILL NOW, which opens this form filled in.
+
 1. Open CASH FLOW (6.2) and pick SPENDING + CASH IN.
 2. Type the day, the line and the whole amount you paid.
 3. Under IVA ON THE INVOICE press WORK OUT 13%, or WORK OUT 1% for a farm input bought at the reduced rate, or type the IVA shown on the invoice.
 4. Type the e-invoice number and press SAVE.
+
+### KEEP A PHOTO OF A RECEIPT
+
+The picture is shrunk and kept with the entry, in the backup too. Deleting the entry deletes its photos. A photo does not replace the e-invoice files, which you still keep for 5 years.
+
+1. Open SPENDING + CASH IN and find the entry under TYPED ENTRIES.
+2. Press RECEIPT on its line.
+3. Press ADD RECEIPT PHOTO and take the picture, or pick one from the computer.
+
+### RECALL A SUPPLIER BATCH
+
+A lot only shows when the batch number was typed: on the delivery, on the substrate mix in RUN TRENDS (2.7), on the block lot for the box of grow bags, or on the grain run for the grain sack.
+
+1. Open TRACE + RECALL (5.8).
+2. Under SUPPLIER BATCH type the number from the sack or box, or tap a batch on record.
+3. Read the lots it went into and the buyers who got product from them.
+4. Press COPY RECALL LIST.
 
 ### CLOSE THE MONTH
 
@@ -1118,7 +1143,7 @@ Six stations on ENGINEERING open this screen. Each one shows only its own tabs.
 - **7.6 UPKEEP**: The MAINTENANCE and CLEANING tabs.
 - **7.7 CHECKLISTS**: The CHECKLISTS tab.
 - **7.8 REMINDERS**: The STATUS, REMINDERS and GUESSES tabs.
-- **7.9 SAFETY**: The INCIDENTS and EMERGENCY tabs.
+- **7.9 SAFETY**: The INCIDENTS, PESTS and EMERGENCY tabs.
 
 ### THE TABS
 
@@ -1129,6 +1154,7 @@ Six stations on ENGINEERING open this screen. Each one shows only its own tabs.
 - **MAINTENANCE**: The upkeep jobs with their intervals and what is overdue.
 - **CLEANING**: The cleaning log with targets per room.
 - **INCIDENTS**: The log of injuries, near misses, equipment failures, food safety problems and theft. Each one stays open until its cause is fixed.
+- **PESTS**: Sticky trap counts, sightings and damage, room by room. It shows each room's newest count beside the one before, so you can see a rise.
 - **EMERGENCY**: The emergency sheet: who to call, the facts about the farm that matter in a crisis, and what to do in a power cut, a cooling failure, a flood or an injury.
 - **REMINDERS**: Everything due now or soon. You can snooze or download a phone calendar file.
 
@@ -1149,6 +1175,16 @@ Log a near miss even when nobody was hurt. An incident still open after 7 days s
 2. Pick the kind, the day and the room.
 3. Write what happened, what you did, and what changes so it does not happen again.
 4. Press SAVE. When the cause is fixed press MARK FIXED TODAY.
+
+### LOG A STICKY TRAP COUNT
+
+Count on the same day each week, then change the traps. A count that rises by more than a quarter shows in REMINDERS. So do traps that have not been counted for 7 days. For a rat, a chewed sack or bugs in a grain sack, pick SEEN or DAMAGE FOUND instead.
+
+1. Open SAFETY (7.9) and pick PESTS.
+2. Pick what it was and STICKY TRAP COUNT.
+3. Pick the day and the room.
+4. Type how many were on the traps, all added up, and how many traps you counted.
+5. Write what you did about it and press SAVE.
 
 ### FILL IN THE EMERGENCY SHEET
 
