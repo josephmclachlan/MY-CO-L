@@ -1,6 +1,7 @@
 // Writes for PRODUCTION RECORDS (build G4). Each function is ONE user action: the screens call them inside
 // store.action(label, ...) so a whole cart or harvest session is a single UNDO step and one history label.
 
+import { cleanBatch } from './runsActions'
 import { uuid, type Store } from './store'
 import type { Harvest } from './ledger'
 import type { LotLoss } from './hazard'
@@ -192,7 +193,11 @@ export async function bulkLots(store: Store, lots: BlockLot[], ch: BulkChange, l
 
 /** The day pins showed for a flush. Logging the same flush again replaces the date. */
 /** Edit the place and people fields of a lot (cart, room, who knocked it, dry weight). */
-export async function setLotPlace(store: Store, lot: BlockLot, p: { cart?: string | null; room?: string | null; knocked_by?: string | null; dry_kg_per_block?: number | null }): Promise<void> {
+export async function setLotPlace(
+  store: Store,
+  lot: BlockLot,
+  p: { cart?: string | null; room?: string | null; knocked_by?: string | null; dry_kg_per_block?: number | null; knock_core_c?: number | null; bag_batch?: string | null },
+): Promise<void> {
   const next: BlockLot = { ...lot }
   if (p.cart !== undefined) next.cart = cleanCart(p.cart)
   if (p.room !== undefined) next.room = p.room || null
@@ -201,6 +206,11 @@ export async function setLotPlace(store: Store, lot: BlockLot, p: { cart?: strin
     if (p.dry_kg_per_block !== null && !(p.dry_kg_per_block > 0 && p.dry_kg_per_block < 20)) throw new Error('DRY WEIGHT PER BLOCK MUST BE BETWEEN 0 AND 20 KG.')
     next.dry_kg_per_block = p.dry_kg_per_block
   }
+  if (p.knock_core_c !== undefined) {
+    if (p.knock_core_c !== null && !(p.knock_core_c >= 5 && p.knock_core_c <= 60)) throw new Error('CORE TEMPERATURE AT THE KNOCK MUST BE 5 TO 60 °C.')
+    next.knock_core_c = p.knock_core_c === null ? null : Math.round(p.knock_core_c * 10) / 10
+  }
+  if (p.bag_batch !== undefined) next.bag_batch = cleanBatch(p.bag_batch)
   await store.put('block_lots', next)
 }
 

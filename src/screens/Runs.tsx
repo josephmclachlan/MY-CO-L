@@ -15,7 +15,7 @@ import { addDays, daysBetween } from '../lib/xeno'
 import { salePrice } from '../lib/rates'
 import { MIN_GROUP, MIN_RUNS, bandOf, groupMeans, linFit, linkOf, oddsText, type Link } from '../lib/runstats'
 import {
-  MIX_METHODS, RECIPE_DEFAULT, RUN_DIM, RUN_DIMS, RUN_GUESSES, RUN_VAR, RUN_VARS, SQUEEZES, TARGET_HYDRATION_PCT, VAR_GROUPS,
+  KNOCK_CORE_MAX_C, KNOCK_CORE_NEVER_C, MIX_METHODS, RECIPE_DEFAULT, RUN_DIM, RUN_DIMS, RUN_GUESSES, RUN_VAR, RUN_VARS, SQUEEZES, TARGET_HYDRATION_PCT, VAR_GROUPS,
   fmtVar, mixHydration, runSheetRows, runValue, runValueSoFar,
   type MixMethod, type Run, type RunVar, type Squeeze, type SubstrateMix, type VarGroup,
 } from '../lib/runs'
@@ -265,6 +265,11 @@ function RunCard({ r, set }: { r: Run; set: SetRuns }) {
     )
   }
   const hydNote = r.hyd.pct === null ? (r.hyd.link === 'NONE' ? 'NO MIX LOGGED FOR THIS COOK OR KNOCK DAY' : 'MIX LOGGED, NO WEIGHTS OR MEASURED FIGURE') : `${r.hyd.basis === 'MEASURED' ? 'MEASURED' : r.hyd.basis === 'WEIGHTS' ? 'FROM THE WEIGHTS' : 'MEASURED AND FROM WEIGHTS'}, ${r.hyd.mixes.length} MIX${r.hyd.mixes.length > 1 ? 'ES' : ''}${r.hyd.link === 'BY DAY' ? ', MATCHED BY DAY (NO COOK RUN ON THE MIX)' : ''}`
+  const batches = (['subBatch', 'bagBatch', 'grainBatch'] as const)
+    .map((k) => { const v = RUN_DIM.get(k)!.get(r); return v ? `${RUN_DIM.get(k)!.label.replace(' BATCH NUMBER', '')} ${v}` : null })
+    .filter(Boolean)
+    .join(' // ')
+  const core = r.lot.knock_core_c ?? null
   return (
     <div className="ck-box">
       <div className="section-title">RUN {r.code} // {speciesName(r.species)} // {r.startDay} TO {r.endDay}</div>
@@ -272,6 +277,8 @@ function RunCard({ r, set }: { r: Run; set: SetRuns }) {
         {stateOf(r)} // STRAIN {r.strain?.code ?? 'NOT SET'} // SPAWN {RUN_DIM.get('spawn')!.get(r) ?? 'NOT SET'} // GRAIN {RUN_DIM.get('grain')!.get(r) ?? 'NOT SET'} // COOK {RUN_DIM.get('cook')!.get(r) ?? 'NOT LINKED'}
       </div>
       <div className="dim tiny">HYDRATION: {hydNote}{r.hyd.squeeze ? ` // SQUEEZE TEST ${r.hyd.squeeze.toUpperCase()}` : ''}</div>
+      {batches && <div className="dim tiny">BATCH NUMBERS: {batches}</div>}
+      {core !== null && core > KNOCK_CORE_MAX_C && <div className="lg-warn-text tiny">BLOCK CORE WAS {core.toFixed(1)} °C AT THE KNOCK. THE CHECKLIST SAYS BELOW {KNOCK_CORE_MAX_C} °C, NEVER ABOVE {KNOCK_CORE_NEVER_C} °C.</div>}
       {!r.moveDay && r.lot.status !== 'incubating' && r.lot.status !== 'lost' && <div className="lg-warn-text tiny">NO MOVE-TO-FRUITING DAY LOGGED, SO THE ROOM COLUMNS STAY BLANK FOR THIS RUN.</div>}
       {r.cost === null && <div className="dim tiny">NO COST ON FILE FOR THIS LOT IN COST OF GOODS, SO PROFIT STAYS BLANK.</div>}
       <div className="rt-card">
@@ -569,13 +576,14 @@ interface MixDraft {
   measured: string
   method: string
   squeeze: string
+  batch: string
   who: string
   notes: string
 }
-const emptyDraft = (today: string): MixDraft => ({ mixed_on: today, cook: '', recipe: RECIPE_DEFAULT, dry: '', water: '', measured: '', method: '', squeeze: '', who: '', notes: '' })
+const emptyDraft = (today: string): MixDraft => ({ mixed_on: today, cook: '', recipe: RECIPE_DEFAULT, dry: '', water: '', measured: '', method: '', squeeze: '', batch: '', who: '', notes: '' })
 const draftOf = (m: SubstrateMix): MixDraft => ({
   mixed_on: m.mixed_on, cook: m.cook_run_id ?? '', recipe: m.recipe ?? '', dry: m.dry_kg === null ? '' : String(m.dry_kg), water: m.water_l === null ? '' : String(m.water_l),
-  measured: m.measured_pct === null ? '' : String(m.measured_pct), method: m.method ?? '', squeeze: m.squeeze ?? '', who: m.who ?? '', notes: m.notes ?? '',
+  measured: m.measured_pct === null ? '' : String(m.measured_pct), method: m.method ?? '', squeeze: m.squeeze ?? '', batch: m.batch_no ?? '', who: m.who ?? '', notes: m.notes ?? '',
 })
 
 function Mixes({ d, x, set, say }: { d: RunsData; x: RunsState; set: SetRuns; say: Say }) {
@@ -598,7 +606,7 @@ function Mixes({ d, x, set, say }: { d: RunsData; x: RunsState; set: SetRuns; sa
     const ok = await run(
       () => saveMix(store, {
         id: editing?.id ?? null, mixed_on: draft.mixed_on, cook_run_id: draft.cook || null, recipe: draft.recipe, dry_kg: num(draft.dry), water_l: num(draft.water),
-        measured_pct: num(draft.measured), method: (draft.method || null) as MixMethod | null, squeeze: (draft.squeeze || null) as Squeeze | null, who: draft.who, notes: draft.notes,
+        measured_pct: num(draft.measured), method: (draft.method || null) as MixMethod | null, squeeze: (draft.squeeze || null) as Squeeze | null, batch_no: draft.batch, who: draft.who, notes: draft.notes,
       }, d.today),
       editing ? `MIX ${draft.mixed_on} CHANGED` : `MIX ${draft.mixed_on} SAVED`,
     )
@@ -644,6 +652,7 @@ function Mixes({ d, x, set, say }: { d: RunsData; x: RunsState; set: SetRuns; sa
               {SQUEEZES.map((s) => <option key={s.id} value={s.id}>{s.label}: {s.what}</option>)}
             </Select>
           </label>
+          <label className="ck-field"><span>SUBSTRATE BATCH NUMBER</span><input value={draft.batch} maxLength={40} placeholder="AS PRINTED ON THE SACK" onChange={(e) => up({ batch: e.target.value })} /></label>
           <label className="ck-field"><span>WHO</span><input value={draft.who} maxLength={4} placeholder="INITIALS" onChange={(e) => up({ who: e.target.value })} /></label>
           <label className="ck-field wide"><span>NOTES</span><input value={draft.notes} maxLength={300} placeholder="OPTIONAL" onChange={(e) => up({ notes: e.target.value })} /></label>
         </div>

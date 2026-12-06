@@ -110,6 +110,7 @@ export const DECK_PAGES: GSection[] = [
           ['2.4 STEAM COOKS', 'The steam and cook log, with temperature curves and a verdict for each run.'],
           ['2.5 RUN PLANNER', 'This week\'s bag run and what it needs.'],
           ['2.6 YIELD RECORDS', 'BE% by lot and flush, the scorecard and strain trials.'],
+          ['2.7 RUN TRENDS', 'Every run (one block lot) on one line: cook, hydration, rooms, yield, BE, cost, sales and profit, with trends, comparisons and projections.'],
         ],
       },
     ],

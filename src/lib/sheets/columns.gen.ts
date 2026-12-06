@@ -66,6 +66,8 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
     trial_id: { kind: 'text' },
     dry_kg_per_block: { kind: 'number' },
     spawn_source: { kind: 'text' },
+    knock_core_c: { kind: 'number' },
+    bag_batch: { kind: 'text' },
   },
   budget_lines: {
     id: { kind: 'text' },
@@ -270,6 +272,9 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
     bags_lost: { kind: 'number' },
     parent_bags_used: { kind: 'number' },
     grain_mix: { kind: 'text' },
+    soak_hours: { kind: 'number' },
+    simmer_min: { kind: 'number' },
+    grain_batch: { kind: 'text' },
   },
   harvests: {
     id: { kind: 'text' },
@@ -566,6 +571,7 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
     measured_pct: { kind: 'number' },
     method: { kind: 'text', choices: ['oven','meter'] },
     squeeze: { kind: 'text', choices: ['dry','right','wet'] },
+    batch_no: { kind: 'text' },
     who: { kind: 'text' },
     notes: { kind: 'text' },
     created_at: { kind: 'datetime' },

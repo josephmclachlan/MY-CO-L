@@ -67,6 +67,8 @@ export interface SubstrateMix extends Row {
   measured_pct: number | null
   method: MixMethod | null
   squeeze: Squeeze | null
+  /** The supplier's batch number on the substrate sacks (pellets, hulls, bran). */
+  batch_no?: string | null
   who: string | null
   notes: string | null
   created_at?: string
@@ -76,6 +78,9 @@ export interface SubstrateMix extends Row {
 /** The block recipe on file: 10 lb block = 4 lb dry + 6 lb water = 60% (YIELD RECORDS uses the same 4 lb). */
 export const RECIPE_DEFAULT = '60:40 SAWDUST:SOY HULL'
 export const TARGET_HYDRATION_PCT = 60
+/** The knock checklist: block core below 32 °C, never above 38 °C. */
+export const KNOCK_CORE_MAX_C = 32
+export const KNOCK_CORE_NEVER_C = 38
 
 export type HydBasis = 'MEASURED' | 'WEIGHTS' | 'MIXED' | 'NONE'
 
@@ -187,7 +192,7 @@ export interface LotMoney {
 
 const emptyMoney = (): LotMoney => ({
   soldKg: 0, freshCrc: 0, otherKg: 0, otherCrc: 0, salesCrc: 0, salesUsd: 0, writtenOffCrc: 0, owedCrc: 0, sales: 0,
-  wasteKg: 0, wasteBy: { unsold: 0, dried: 0, donated: 0, compost: 0 }, firstSale: null, lastSale: null,
+  wasteKg: 0, wasteBy: { unsold: 0, dried: 0, donated: 0, compost: 0, sample: 0 }, firstSale: null, lastSale: null,
 })
 
 export interface Attribution {
@@ -688,6 +693,9 @@ export const RUN_VARS: RunVar[] = [
   { id: 'hold200', label: 'COOK MINUTES AT 200 °F OR MORE', short: 'M200', group: 'INPUTS', unit: 'MIN', dp: 0, step: 60, when: 'any', raw: (r) => fin(r.cook?.hold_min_200f) },
   { id: 'comeUp', label: 'COOK COME-UP TIME', short: 'COMEUP', group: 'INPUTS', unit: 'MIN', dp: 0, step: 30, when: 'any', raw: (r) => fin(r.cook?.come_up_minutes) },
   { id: 'fValue', label: 'COOK F-VALUE', short: 'F-VAL', group: 'INPUTS', unit: '', dp: 1, step: 5, when: 'any', raw: (r) => fin(r.cook?.f_value) },
+  { id: 'knockCore', label: 'BLOCK CORE TEMPERATURE AT THE KNOCK', short: 'CORE C', group: 'INPUTS', unit: '°C', dp: 1, step: 2, when: 'any', raw: (r) => fin(r.lot.knock_core_c) },
+  { id: 'soakH', label: 'GRAIN SOAK HOURS (OWN SPAWN)', short: 'SOAK H', group: 'INPUTS', unit: 'H', dp: 1, step: 4, when: 'any', raw: (r) => fin(r.grain?.soak_hours) },
+  { id: 'simmerMin', label: 'GRAIN SIMMER MINUTES (OWN SPAWN)', short: 'SIMMER', group: 'INPUTS', unit: 'MIN', dp: 0, step: 5, when: 'any', raw: (r) => fin(r.grain?.simmer_min) },
   // ---- CONDITIONS ----
   { id: 'incDays', label: 'DAYS IN INCUBATION', short: 'INC D', group: 'CONDITIONS', unit: 'D', dp: 0, step: 2, when: 'any', raw: (r) => (r.moveDay ? fin(r.incDays) : null) },
   { id: 'incTemp', label: 'INCUBATION ROOM AVERAGE TEMPERATURE', short: 'INC C', group: 'CONDITIONS', unit: '°C', dp: 1, step: 1, when: 'any', raw: (r) => fin(r.inc?.temp.mean) },
@@ -717,7 +725,8 @@ export const RUN_VARS: RunVar[] = [
   { id: 'sales', label: 'SALES', short: 'SALES', group: 'MONEY', unit: '₡', dp: 0, step: 10000, when: 'settled', crc: true, good: 'high', raw: (r) => r.money.salesCrc },
   { id: 'pricePerKg', label: 'AVERAGE FRESH PRICE PER KG', short: '₡/KG', group: 'MONEY', unit: '₡', dp: 0, step: 500, when: 'settled', crc: true, good: 'high', raw: (r) => (r.money.soldKg > 0 ? r.money.freshCrc / r.money.soldKg : null) },
   { id: 'soldPct', label: 'SHARE OF THE PICK SOLD FRESH', short: 'SOLD%', group: 'MONEY', unit: '%', dp: 0, step: 10, when: 'settled', good: 'high', raw: (r) => share(r.money.soldKg, r.rec.kg) },
-  { id: 'wasteKg', label: 'KG NOT SOLD FRESH (DRIED, DONATED, COMPOSTED)', short: 'WASTE', group: 'MONEY', unit: 'KG', dp: 1, step: 1, when: 'settled', good: 'low', raw: (r) => r.money.wasteKg },
+  { id: 'wasteKg', label: 'KG NOT SOLD FRESH (UNSOLD, DRIED, DONATED, COMPOSTED)', short: 'WASTE', group: 'MONEY', unit: 'KG', dp: 1, step: 1, when: 'settled', good: 'low', raw: (r) => r.money.wasteKg - r.money.wasteBy.sample },
+  { id: 'sampleKg', label: 'KG GIVEN AS SAMPLES TO WIN A BUYER', short: 'SAMPLES', group: 'MONEY', unit: 'KG', dp: 1, step: 1, when: 'settled', raw: (r) => r.money.wasteBy.sample },
   { id: 'profit', label: 'RUN PROFIT (SALES LESS GROWING COST)', short: 'PROFIT', group: 'MONEY', unit: '₡', dp: 0, step: 10000, when: 'settled', crc: true, good: 'high', raw: (r) => fin(r.profit) },
   { id: 'profitPerBlock', label: 'RUN PROFIT PER BLOCK KNOCKED', short: 'PFT/BLK', group: 'MONEY', unit: '₡', dp: 0, step: 500, when: 'settled', crc: true, good: 'high', raw: (r) => (r.profit !== null && r.lot.bag_count > 0 ? r.profit / r.lot.bag_count : null) },
   { id: 'margin', label: 'RUN MARGIN (PROFIT AS A SHARE OF SALES)', short: 'MARGIN', group: 'MONEY', unit: '%', dp: 0, step: 10, when: 'settled', good: 'high', raw: (r) => (r.profit !== null && r.money.salesCrc > 0 ? (r.profit / r.money.salesCrc) * 100 : null) },
@@ -763,6 +772,9 @@ export const RUN_DIMS: RunDim[] = [
   { id: 'grain', label: 'GRAIN MIX', get: (r) => up(r.grain?.grain_mix) },
   { id: 'cook', label: 'COOK RUN', get: (r) => (r.cook ? `${(r.cook.started_at ?? '').slice(0, 10) || 'NO DAY'} ${(r.cook.unit_label ?? r.cook.kind).toUpperCase()}` : null) },
   { id: 'squeeze', label: 'SQUEEZE TEST', get: (r) => up(r.hyd.squeeze) },
+  { id: 'subBatch', label: 'SUBSTRATE BATCH NUMBER', get: (r) => up([...new Set(r.hyd.mixes.map((m) => up(m.batch_no)).filter(Boolean))].join(' + ')) },
+  { id: 'bagBatch', label: 'GROW BAG BATCH NUMBER', get: (r) => up(r.lot.bag_batch) },
+  { id: 'grainBatch', label: 'GRAIN BATCH NUMBER', get: (r) => up(r.grain?.grain_batch) },
   { id: 'worker', label: 'WHO KNOCKED', get: (r) => up(r.lot.knocked_by) },
   { id: 'month', label: 'KNOCK MONTH', get: (r) => r.month },
   { id: 'week', label: 'KNOCK WEEK', get: (r) => r.week },
@@ -812,5 +824,7 @@ export const RUN_GUESSES = [
   'INCUBATION = KNOCK DAY TO THE LOGGED MOVE DAY. FRUITING = MOVE DAY TO THE LAST PICK. NO MOVE DAY LOGGED = ROOM COLUMNS STAY BLANK.',
   `A RUN'S MONEY COUNTS ONCE ${100 - SETTLE_LEFT_PCT}% OF ITS KG IS SOLD OR WRITTEN OFF, OR ${SETTLE_DAYS} DAYS AFTER ITS LAST PICK.`,
   'RUN PROFIT = SALES LESS GROWING COST (SUPPLIES, COOK AND ROOM POWER, LABOUR). RENT, TRANSPORT AND OTHER FIXED COSTS ARE IN PROFIT + LOSS, NOT HERE.',
+  `CORE TEMPERATURE AT THE KNOCK: THE CHECKLIST SAYS BELOW ${KNOCK_CORE_MAX_C} °C, NEVER ABOVE ${KNOCK_CORE_NEVER_C} °C. THE RUN CARD MARKS A LOT OVER ${KNOCK_CORE_MAX_C} °C.`,
+  'BATCH NUMBERS ARE TYPED AS PRINTED ON THE SACK OR BOX. THEY ARE FOR COMPARING RUNS, NOT LINKED TO A CARGO DELIVERY.',
   'A LINK BETWEEN TWO COLUMNS IS SHOWN AS LIKELY ONLY WHEN CHANCE ALONE WOULD GIVE IT LESS THAN 1 TIME IN 20, AND NEVER WITH FEWER THAN 5 RUNS. A LINK IS NOT PROOF OF CAUSE.',
 ]

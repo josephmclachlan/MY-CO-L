@@ -1,4 +1,6 @@
 import { Select } from '../components/Select'
+import { cleanBatch } from '../lib/runsActions'
+import { KNOCK_CORE_MAX_C, KNOCK_CORE_NEVER_C } from '../lib/runs'
 import { useStationTabs } from '../nav/StationContext'
 import { HistoryButton } from './History'
 import { PickInput } from '../components/PickInput'
@@ -229,10 +231,14 @@ function LotMore({ l, m, say }: { l: BlockLot; m: M; say: Say }) {
   const [room, setRoom] = useState(l.room ?? '')
   const [by, setBy] = useState(l.knocked_by ?? '')
   const [dry, setDry] = useState(l.dry_kg_per_block ? String(l.dry_kg_per_block) : '')
+  const [core, setCore] = useState(l.knock_core_c != null ? String(l.knock_core_c) : '')
+  const [bagBatch, setBagBatch] = useState(l.bag_batch ?? '')
   const save = () => {
     const d = dry.trim() ? num(dry) : null
     if (dry.trim() && d === null) return say('DRY KG PER BLOCK MUST BE A NUMBER.', true)
-    return void run(() => setLotPlace(store, l, { cart: cart || null, room: room || null, knocked_by: by || null, dry_kg_per_block: d }), `${l.lot_code} PLACE SAVED`)
+    const c = core.trim() ? num(core) : null
+    if (core.trim() && c === null) return say('CORE TEMPERATURE MUST BE A NUMBER.', true)
+    return void run(() => setLotPlace(store, l, { cart: cart || null, room: room || null, knocked_by: by || null, dry_kg_per_block: d, knock_core_c: c, bag_batch: bagBatch }), `${l.lot_code} PLACE SAVED`)
   }
   return (
     <div className="rc-more">
@@ -247,6 +253,8 @@ function LotMore({ l, m, say }: { l: BlockLot; m: M; say: Say }) {
         </label>
         <label className="ck-field"><span>KNOCKED BY (INITIALS)</span><input value={by} maxLength={4} onChange={(e) => setBy(e.target.value.toUpperCase())} /></label>
         <label className="ck-field"><span>DRY KG PER BLOCK (BLANK = 4 LB)</span><input inputMode="decimal" value={dry} placeholder="1.81" onChange={(e) => setDry(e.target.value)} /></label>
+        <label className="ck-field"><span>BLOCK CORE AT THE KNOCK (°C)</span><input inputMode="decimal" value={core} placeholder="NOT TAKEN" onChange={(e) => setCore(e.target.value)} /></label>
+        <label className="ck-field"><span>GROW BAG BATCH NUMBER</span><input value={bagBatch} maxLength={40} placeholder="NOT SET" onChange={(e) => setBagBatch(e.target.value)} /></label>
       </div>
       <div className="lg-btns"><button type="button" className="btn on" onClick={save}>SAVE PLACE</button></div>
       <SplitForm m={m} lot={l} say={say} />
@@ -441,6 +449,8 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
   const [notes, setNotes] = useState('')
   const [cart, setCart] = useState('')
   const [by, setBy] = useState(getInitials)
+  const [core, setCore] = useState('')
+  const [bagBatch, setBagBatch] = useState('')
   const autoCode = suggestCode(sp, knock, m.lots)
   const n = num(blocks) ?? planned ?? 0
   const strains = m.strains.filter((s) => s.species_key === sp && s.active !== false)
@@ -454,6 +464,8 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
     if (!finalCode) return say('TYPE A LOT CODE.', true)
     if (dup) return say(`LOT ${finalCode} ALREADY EXISTS FOR ${knock}.`, true)
     if (!(n > 0)) return say('TYPE HOW MANY BLOCKS.', true)
+    const coreC = core.trim() ? num(core) : null
+    if (core.trim() && (coreC === null || coreC < 5 || coreC > 60)) return say('CORE TEMPERATURE AT THE KNOCK MUST BE 5 TO 60 °C.', true)
     const now = new Date().toISOString()
     const strain = m.strains.find((s) => s.id === (strainId || grain.find((g) => g.id === grainId)?.strain_id)) ?? null
     const row: BlockLot = {
@@ -472,6 +484,8 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
       room: 'incubation',
       knocked_by: by.trim() ? by.trim().toUpperCase().slice(0, 4) : null,
       spawn_source: source || null,
+      knock_core_c: coreC === null ? null : Math.round(coreC * 10) / 10,
+      bag_batch: cleanBatch(bagBatch),
       created_at: now,
       updated_at: now,
     }
@@ -481,6 +495,7 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
       setBlocks('')
       setCode('')
       setNotes('')
+      setCore('')
       done()
     } catch (e) {
       say(e instanceof Error ? e.message.toUpperCase() : 'SAVE FAILED', true)
@@ -545,6 +560,14 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
           <label className="ck-field"><span>CART (OPTIONAL)</span><input value={cart} maxLength={20} placeholder="C-07" onChange={(e) => setCart(e.target.value.toUpperCase())} /></label>
           <label className="ck-field"><span>KNOCKED BY (INITIALS)</span><input value={by} maxLength={4} onChange={(e) => setBy(e.target.value.toUpperCase())} /></label>
           <label className="ck-field"><span>NOTES</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        </div>
+        <div className="ck-fields">
+          <label className="ck-field">
+            <span>BLOCK CORE AT THE KNOCK (°C)</span>
+            <input inputMode="decimal" value={core} placeholder="INFRARED" onChange={(e) => setCore(e.target.value)} />
+            <em className={(num(core) ?? 0) > KNOCK_CORE_MAX_C ? 'lg-warn-text' : ''}>{(num(core) ?? 0) > KNOCK_CORE_NEVER_C ? `OVER ${KNOCK_CORE_NEVER_C} °C: TOO HOT TO KNOCK` : (num(core) ?? 0) > KNOCK_CORE_MAX_C ? `OVER ${KNOCK_CORE_MAX_C} °C: LET THEM COOL` : `BELOW ${KNOCK_CORE_MAX_C} °C, NEVER ABOVE ${KNOCK_CORE_NEVER_C} °C`}</em>
+          </label>
+          <label className="ck-field"><span>GROW BAG BATCH NUMBER</span><input value={bagBatch} maxLength={40} placeholder="AS PRINTED ON THE BOX" onChange={(e) => setBagBatch(e.target.value)} /></label>
         </div>
         <div className="dim">
           EXPECT MOVE FROM {addDays(knock, ex.moveOpen)}{ex.moveGuess ? ' (GUESS)' : ''}, FIRST HARVEST {ex.firstDays === null ? 'NO DATA' : addDays(knock, ex.firstDays)}.

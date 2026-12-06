@@ -58,6 +58,9 @@ export interface GrainRun extends Row {
   bags_lost: number
   cook_run_id?: string | null // the PROPULSION cook that sterilized this grain
   grain_mix?: string | null // what the bags are filled with: MILLET, OATS, SORGHUM (MILO), a mix ... (t09: changing grain changes everything downstream, so log it)
+  soak_hours?: number | null // grain hydration: hours the grain soaked before the simmer (RUN TRENDS)
+  simmer_min?: number | null // grain hydration: minutes simmered before draining (RUN TRENDS)
+  grain_batch?: string | null // the supplier's batch number on the grain sack (RUN TRENDS)
   inoculated_on: string
   status: GrainStatus
   cold_since: string | null
@@ -92,6 +95,8 @@ export interface BlockLot extends Row {
   trial_id?: string | null // strain trial this lot belongs to
   dry_kg_per_block?: number | null // overrides the 4 lb dry recipe for BE%
   spawn_source?: string | null // the spawn line the blocks were knocked with (src/data/spawnsources.ts), e.g. fl-white, bm-grey
+  knock_core_c?: number | null // block core temperature at the knock, °C (checklist: below 32, never above 38)
+  bag_batch?: string | null // the supplier's batch number on the box of grow bags (RUN TRENDS)
   created_at?: string
   updated_at?: string
 }

@@ -1,4 +1,5 @@
 import { Select } from '../components/Select'
+import { grainRunInputs } from '../lib/runsActions'
 import { useStationTabs } from '../nav/StationContext'
 import { HistoryButton } from './History'
 import { PickInput } from '../components/PickInput'
@@ -859,6 +860,9 @@ function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; s
         <div className="cg-fields">
           <Field label="LOCATION" value={g.location ?? ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', { ...g, location: v || null }), 'LOCATION SAVED')} />
           <Field label="GRAIN MIX" value={g.grain_mix ?? ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', { ...g, grain_mix: v.trim() ? v.trim().toUpperCase().slice(0, 60) : null }), 'GRAIN MIX SAVED')} />
+          <Field label="SOAK HOURS" value={g.soak_hours != null ? String(g.soak_hours) : ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', grainRunInputs(g, { soak_hours: v.trim() ? Number(v) : null })), 'SOAK HOURS SAVED')} />
+          <Field label="SIMMER MINUTES" value={g.simmer_min != null ? String(g.simmer_min) : ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', grainRunInputs(g, { simmer_min: v.trim() ? Number(v) : null })), 'SIMMER MINUTES SAVED')} />
+          <Field label="GRAIN BATCH NUMBER" value={g.grain_batch ?? ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', grainRunInputs(g, { grain_batch: v })), 'GRAIN BATCH SAVED')} />
           <Field label="RESULT / NOTES" value={g.result ?? ''} placeholder="NONE" onSave={(v) => void run(() => store.put('grain_runs', { ...g, result: v || null }), 'SAVED')} />
         </div>
         <PhotoStrip table="grain_runs" id={g.id} say={say} />

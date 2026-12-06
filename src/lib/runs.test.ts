@@ -18,7 +18,8 @@ import {
   HOLD_MIN, MIX_TABLE, RUN_DIM, RUN_GUESSES, RUN_VAR, RUN_VARS, SETTLE_DAYS, attributeSales, buildRuns, checkMix, fmtVar, gridDownHours, indexLotCodes, lotForCode,
   lotHydration, mixHydration, roomStat, runSheetRows, runValue, runValueSoFar, windowStat, type RunInput, type SubstrateMix,
 } from './runs'
-import { deleteMix, saveMix } from './runsActions'
+import { cleanBatch, deleteMix, grainRunInputs, saveMix } from './runsActions'
+import { setLotPlace } from './recordsActions'
 
 Store.GROUP_MS = 0
 
@@ -530,5 +531,70 @@ describe('the mix log through the store: history, undo, backup', () => {
     }
     expect(hyd(st2)).toEqual(hyd(st))
     expect(hyd(st2)).toEqual({ pct: 60, basis: 'WEIGHTS', link: 'COOK RUN', squeeze: 'right', n: 1 })
+  })
+})
+
+describe('inputs added from the gap check: core temperature at the knock, grain soak and simmer, batch numbers', () => {
+  const run = (o: Partial<RunInput>) => buildRuns(input(o)).runs.find((r) => r.id === 'A')!
+  it('they reach the run sheet as columns and groups, blank when not typed', () => {
+    const lots = LOTS.map((l) => (l.id === 'A' ? { ...l, knock_core_c: 29.5, bag_batch: 'UB-2211' } : l))
+    const g = { ...G1, soak_hours: 12, simmer_min: 15, grain_batch: 'MIJO 0425' } as GrainRun
+    const mixes = [mix('m1', { cook_run_id: 'c1', dry_kg: 40, water_l: 60, batch_no: 'PEL-88' }), mix('m2', { cook_run_id: 'c1', dry_kg: 20, water_l: 30, batch_no: 'PEL-88' })]
+    const A = run({ recs: allRecords(lots, LOSSES, HARV, PINS), grainRuns: [g], mixes })
+    expect(val(A, 'knockCore')).toBe(29.5)
+    expect(val(A, 'soakH')).toBe(12)
+    expect(val(A, 'simmerMin')).toBe(15)
+    expect(RUN_DIM.get('bagBatch')!.get(A)).toBe('UB-2211')
+    expect(RUN_DIM.get('grainBatch')!.get(A)).toBe('MIJO 0425')
+    expect(RUN_DIM.get('subBatch')!.get(A)).toBe('PEL-88') // two mixes, same batch: named once
+    const bare = run({})
+    for (const id of ['knockCore', 'soakH', 'simmerMin']) expect(val(bare, id)).toBeNull()
+    for (const id of ['bagBatch', 'grainBatch', 'subBatch']) expect(RUN_DIM.get(id)!.get(bare)).toBeNull()
+  })
+  it('samples are their own column, not waste, and still count as accounted for', () => {
+    const A = run({ waste: [{ ...WASTE[0], route: 'sample' } as WasteEntry] })
+    expect(val(A, 'sampleKg')).toBeCloseTo(3, 10)
+    expect(val(A, 'wasteKg')).toBeCloseTo(0, 10)
+    const B = run({})
+    expect(val(B, 'wasteKg')).toBeCloseTo(3, 10)
+    expect(val(B, 'sampleKg')).toBeCloseTo(0, 10)
+    expect(A.unsoldKg).toBeCloseTo(B.unsoldKg, 10)
+  })
+  it('batch numbers are cleaned: upper case, single spaces, 40 characters, blank = none', () => {
+    expect(cleanBatch('  ub   2211 ')).toBe('UB 2211')
+    expect(cleanBatch('')).toBeNull()
+    expect(cleanBatch(null)).toBeNull()
+    expect(cleanBatch('x'.repeat(60))!.length).toBe(40)
+  })
+  it('grain soak and simmer: refused out of range or not a number, rounded, blank clears', () => {
+    const g = G1
+    expect(grainRunInputs(g, { soak_hours: 11.96, simmer_min: 14.6, grain_batch: ' a1 ' })).toMatchObject({ soak_hours: 12, simmer_min: 15, grain_batch: 'A1', grain_mix: 'MILLET' })
+    expect(() => grainRunInputs(g, { soak_hours: 80 })).toThrow(/0 TO 72/)
+    expect(() => grainRunInputs(g, { soak_hours: Number('abc') })).toThrow(/0 TO 72/)
+    expect(() => grainRunInputs(g, { simmer_min: -1 })).toThrow(/0 TO 180/)
+    expect(grainRunInputs({ ...g, soak_hours: 8 } as GrainRun, { soak_hours: null }).soak_hours).toBeNull()
+    expect(grainRunInputs({ ...g, soak_hours: 8 } as GrainRun, {}).soak_hours).toBe(8) // untouched when not given
+  })
+  it('core temperature and bag batch on a lot: saved in one undo step, refused out of range, undo restores', async () => {
+    const st = new Store(new MemoryBackend())
+    await st.ensure(EDIT_LOG)
+    await st.put('block_lots', LOTS[0] as unknown as Row)
+    await st.action('LOT SAVED', () => setLotPlace(st, LOTS[0], { knock_core_c: 33.26, bag_batch: 'ub-1' }))
+    const after = st.rows<BlockLot>('block_lots')[0]
+    expect(after).toMatchObject({ knock_core_c: 33.3, bag_batch: 'UB-1', lot_code: 'B1020', bag_count: LOTS[0].bag_count })
+    await expect(st.action('BAD', () => setLotPlace(st, after, { knock_core_c: 70 }))).rejects.toThrow(/5 TO 60/)
+    expect(st.rows<BlockLot>('block_lots')[0].knock_core_c).toBe(33.3)
+    expect(await st.undo()).toBe('LOT SAVED')
+    expect(st.rows<BlockLot>('block_lots')[0].knock_core_c ?? null).toBeNull()
+    // and through a backup
+    await st.action('LOT SAVED', () => setLotPlace(st, st.rows<BlockLot>('block_lots')[0], { knock_core_c: 30 }))
+    const st2 = new Store(new MemoryBackend())
+    await st2.importJson(await st.exportJson())
+    expect(st2.rows<BlockLot>('block_lots')[0].knock_core_c).toBe(30)
+  })
+  it('the mix log keeps the substrate batch number', async () => {
+    const st = new Store(new MemoryBackend())
+    const m = await st.action('MIX SAVED', () => saveMix(st, { mixed_on: '2026-10-19', cook_run_id: null, recipe: null, dry_kg: null, water_l: null, measured_pct: null, method: null, squeeze: 'right', batch_no: ' pel 88 ', who: null, notes: null }, TODAY))
+    expect(m.batch_no).toBe('PEL 88')
   })
 })

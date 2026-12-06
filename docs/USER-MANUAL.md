@@ -34,6 +34,7 @@
 - [STEAM COOKS (2.4)](#steam-cooks-24)
 - [RUN PLANNER (2.5)](#run-planner-25)
 - [YIELD RECORDS (2.6)](#yield-records-26)
+- [RUN TRENDS (2.7)](#run-trends-27)
 
 **3 XENOLAB**
 
@@ -426,6 +427,7 @@ Type STOCKTAKE to count many stock items and save once.
 - **2.4 STEAM COOKS**: The steam and cook log, with temperature curves and a verdict for each run.
 - **2.5 RUN PLANNER**: This week's bag run and what it needs.
 - **2.6 YIELD RECORDS**: BE% by lot and flush, the scorecard and strain trials.
+- **2.7 RUN TRENDS**: Every run (one block lot) on one line: cook, hydration, rooms, yield, BE, cost, sales and profit, with trends, comparisons and projections.
 
 ## MISSION CONTROL (1.1, 2.1 TO 2.3)
 
@@ -545,6 +547,36 @@ The SPAWN SPLIT CALCULATOR: you set the cart load and the blocks of each species
 ### GOOD TO KNOW
 
 Only complete lots (spent, or all committed flushes picked; 4 while a crop is in test) count toward averages. Fading needs at least five finished lots of a strain.
+
+## RUN TRENDS (2.7)
+
+*Every production run on one line: what went in, what the rooms were like, what came out and what it earned. Then any of it over time, compared, and projected.*
+
+### WORDS TO KNOW
+
+- **RUN**: One block lot: one knock day, one species and strain, one set of blocks. Its cook, mix, rooms, picks and sales are joined up by the lot code.
+- **HYDRATION**: How wet the substrate was, as a share of its wet weight. Water / (dry + water). The block recipe is 60% (4 lb dry + 6 lb water in a 10 lb block).
+- **GROWING DONE**: All flushes picked, spent, or lost. Yield columns count only then.
+- **MONEY IN**: Growing done, and its kilos sold or written off (or 14 days since the last pick). Money columns count only then.
+- **LINK**: Two columns that move together. LIKELY means luck alone would do it less than 1 time in 20. It is never called with fewer than 5 runs, and a link is not proof of cause.
+
+### THE TABS
+
+- **RUN SHEET**: Every run, newest first. Pick the columns (INPUTS, CONDITIONS, RESULTS, MONEY) and a species. Tap a run to see all its figures. A figure with * is SO FAR: the run is still going. EXPORT RUN SHEET (CSV) saves every column for a spreadsheet.
+- **TRENDS**: One column over time, or one against another (for example HYDRATION against BE%), a dot per run with the best-fit line and a plain sentence about the link.
+- **COMPARE**: Runs grouped by spawn source, grain mix, strain, cook, month, or a number cut into bands (hydration 58-60, 60-62 ...), with the average result of each group.
+- **PROJECT**: The next 12 weeks of kilos, sales and growing profit, from the lots in the rooms and (switch) the crop plan's planned knocks. The table under it says where each species' figures come from.
+- **SUBSTRATE MIX LOG**: One line per batch of substrate: the day, the steam cook it went into, the dry weight and water, a measured moisture, the squeeze test and the batch number on the sacks. Every lot from that cook gets its hydration.
+- **OTHER INPUTS**: Type the block core temperature at the knock and the grow bag batch number on NEW BLOCK LOT (or later under the lot on the LOT BOARD). Type the grain soak hours, simmer minutes and grain batch number on the grain run in XENOGENETICS. A run with a core over 32 °C at the knock is marked.
+- **GUESSES**: The rules the app guessed, for you to check.
+
+### WHERE THE NUMBERS COME FROM
+
+Nothing new is typed except the mix log. Cook temperature and hold minutes come from STEAM COOKS. The spawn source and grain mix come from the lot and its grain run. Room averages come from LIFE SUPPORT readings between the knock day, the move day and the last pick. Hours without power come from POWER CUTS, yield and BE% from YIELD RECORDS, cost from COST OF GOODS, and sales from every sale that names the lot code.
+
+Put the lot code on every sale and log the move to fruiting: without them a run's money or room columns stay blank. A sale that names several lots is split by the kilos each still had on hand.
+
+PROJECT uses Catawba's figures for a species until it has 5 finished runs of your own, then your own averages (your rule, 6 Dec 2026). The STANDING ORDERS forecast uses the same rule.
 
 ## XENOLAB OVERVIEW (3)
 
