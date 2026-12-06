@@ -18,7 +18,7 @@ export const DELETE_WORDS = new Set(['DELETE', 'BORRAR', 'DEL'])
 const GROUPS: { name: string; color: string; tables: string[] }[] = [
   { name: 'GENETICS', color: '#2e7d32', tables: ['species', 'strains', 'cultures', 'bank_tests', 'viability_checks', 'strain_trials'] },
   { name: 'PRODUCTION', color: '#558b2f', tables: ['grain_runs', 'block_lots', 'flush_log', 'harvests', 'lot_losses', 'photos'] },
-  { name: 'COOK', color: '#c62828', tables: ['cook_runs', 'cook_readings'] },
+  { name: 'COOK', color: '#c62828', tables: ['cook_runs', 'cook_readings', 'substrate_mixes'] },
   { name: 'CONTAMINATION', color: '#f9a825', tables: ['contaminants', 'hazard_logs'] },
   { name: 'STOCK', color: '#6d4c41', tables: ['items', 'item_prices', 'stock_moves'] },
   { name: 'SALES AND MONEY', color: '#1565c0', tables: ['sales', 'sale_lots', 'standing_orders', 'order_weeks', 'cash_moves', 'budget_lines', 'waste_log', 'energy_bills', 'labour_entries', 'fx_rates', 'tax_filings', 'compliance_items', 'trips', 'buyers', 'buyer_log', 'market_days'] },

@@ -28,6 +28,7 @@ import {
   deliveredFor,
   deliveryDay,
   figuresFor,
+  OWN_MIN_LOTS,
   fillRate,
   forecastAll,
   forecastLot,
@@ -170,7 +171,7 @@ describe('buyer over-dependence (cap 30%)', () => {
 })
 
 describe('forecast from the lots in the rooms (hand-worked)', () => {
-  it('figures: Catawba until 3 finished own lots, then the farm\'s own average', () => {
+  it('figures: Catawba until 5 finished own lots (Joseph, 6 Dec 2026), then the farm\'s own average', () => {
     const f = figuresFor('blue-oyster', [])
     expect(f.src).toBe('CATAWBA')
     close(f.kgPerBlock as number, BLUE, 6)
@@ -178,14 +179,15 @@ describe('forecast from the lots in the rooms (hand-worked)', () => {
     expect(f.pickDays).toBe(7)
     expect(figuresFor('lions-mane', []).pickDays).toBe(21)
     expect(figuresFor('lions-mane', []).firstDays).toBe(24)
-    // three finished lots: 1.0 kg/block picked on day 20, 1.2 on day 22, 1.1 on day 24 -> own 1.1 kg/block, first pick day 22.
-    const fin = [['a', 40, 40, '2026-05-10'], ['b', 40, 48, '2026-05-12'], ['c', 40, 44, '2026-05-14']].map(([id, n, kg, day]) =>
+    // five finished lots: 1.0 kg/block picked on day 20, 1.2 on day 22, 1.1 on day 24, 1.1 on day 22 twice -> own 1.1 kg/block, first pick day 22.
+    const fin = [['a', 40, 40, '2026-05-10'], ['b', 40, 48, '2026-05-12'], ['c', 40, 44, '2026-05-14'], ['d', 40, 44, '2026-05-12'], ['e', 40, 44, '2026-05-12']].map(([id, n, kg, day]) =>
       allRecords([lot(id as string, `B${id}`, { bag_count: n as number, knock_date: '2026-04-20', status: 'spent' })], [], [harv(`h${id}`, id as string, day as string, kg as number)], [])[0])
     const own = figuresFor('blue-oyster', fin)
     expect(own.src).toBe('OWN')
     close(own.kgPerBlock as number, 1.1, 8)
     expect(own.firstDays).toBe(22)
-    expect(figuresFor('blue-oyster', fin.slice(0, 2)).src).toBe('CATAWBA')
+    expect(figuresFor('blue-oyster', fin.slice(0, 4)).src).toBe('CATAWBA')
+    expect(OWN_MIN_LOTS).toBe(5)
     expect(figuresFor('shiitake', []).src === 'NONE' || figuresFor('shiitake', []).kgPerBlock !== null).toBe(true)
   })
 

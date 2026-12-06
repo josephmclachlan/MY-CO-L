@@ -199,8 +199,9 @@ export const capReachable = (buyers: number, capPct: number) => buyers * capPct 
 
 // ---------- the harvest forecast ----------
 
-/** Finished lots of one species before the farm's own figures replace Catawba's. GUESS. */
-export const OWN_MIN_LOTS = 3
+/** Finished lots of one species before the farm's own figures replace Catawba's.
+ *  Joseph, 6 Dec 2026: 5 runs per species (was a guess of 3). RUN TRENDS > PROJECT uses the same number (runstats.ts MIN_RUNS). */
+export const OWN_MIN_LOTS = 5
 
 export interface Figures {
   kgPerBlock: number | null
