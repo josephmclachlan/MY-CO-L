@@ -16,9 +16,10 @@ import { fmtCrc, fmtUsd, today } from '../lib/cargo'
 import { uuid } from '../lib/store'
 import { Confirm, Field, Guess } from './CookParts'
 import { usePlan, weekLines, weekSplit } from '../data/cropplan'
-import { NOT_IN_SHEET, blockSheet, type SheetLine } from '../lib/blockcost'
+import { NOT_IN_SHEET, afterLosses, blockSheet, type SheetLine } from '../lib/blockcost'
 import { useCargoPrefs } from '../store/StoreContext'
 import { usePractice } from '../store/usePractice'
+import { useMoneySettings } from '../store/useMoney'
 import { useRates } from '../store/useRates'
 import { salePrice } from '../lib/rates'
 import { nextKnockDay, todayIso } from '../lib/xeno'
@@ -210,6 +211,8 @@ function BlockSheetBox({ d, onOpenCargo }: { d: LedgerData; onOpenCargo: () => v
   const lines = weekLines(nextKnockDay(todayIso()), crop)
   const sale = salePrice('blue-oyster', 'fresh', rt).price ?? 0
   const sh = blockSheet({ lines, items: d.items, prices: d.prices, plan: d.plan, form: prefs.form, soyShare: prefs.soyShare, spareMasters: practice.spareMasters, salePerKg: sale })
+  const { wasteLinePct } = useMoneySettings()
+  const al = afterLosses(sh, practice.contamTargetPct, wasteLinePct)
   const q = (l: SheetLine) => (l.qty === null ? '' : `${l.qty < 10 ? l.qty.toFixed(3) : l.qty.toFixed(1)} ${l.unit.toUpperCase()}`)
   return (
     <div className="ck-box">
@@ -231,6 +234,7 @@ function BlockSheetBox({ d, onOpenCargo }: { d: LedgerData; onOpenCargo: () => v
             <tr className="pl-total"><td>COST OF ONE BLOCK</td><td /><td /><td>{fmtCrc(sh.total)}</td><td className="hide-sm dim tiny">{sh.unpriced.length ? `LEAVES OUT ${sh.unpriced.length} LINE(S) WITH NO PRICE` : ''}</td></tr>
             <tr><td>PICKED FROM ONE BLOCK (CATAWBA)</td><td>{sh.kgPerBlock.toFixed(2)} KG</td><td>{fmtCrc(sh.salePerKg)}/KG</td><td>{fmtCrc(sh.salePerBlock)}</td><td className="hide-sm dim tiny">SALE VALUE IF EVERY KILO SELLS</td></tr>
             <tr><td>LEFT AFTER THE BLOCK'S COST</td><td /><td /><td>{fmtCrc(sh.netPerBlock)}</td><td className="hide-sm dim tiny">{sh.costPerKg === null ? '' : `THE BLOCK'S COST IS ${fmtCrc(sh.costPerKg)} A KILO PICKED`}</td></tr>
+            <tr className="pl-total"><td>AFTER LOSSES: {al.lostPct.toFixed(0)}% OF BLOCKS LOST, {al.unsoldPct.toFixed(0)}% OF THE PICK UNSOLD</td><td>{al.kgSoldPerBlock.toFixed(2)} KG SOLD</td><td>{al.costPerKgSold === null ? '--' : `${fmtCrc(al.costPerKgSold)}/KG SOLD`}</td><td className={al.netPerBlock < 0 ? 'lg-warn-text' : ''}>{fmtCrc(al.netPerBlock)}</td><td className="hide-sm dim tiny">LEFT PER BLOCK KNOCKED. THE TWO SHARES ARE YOUR CONTAMINATION TARGET AND WASTE LINE (GUESSES UNTIL YOUR OWN LOGS REPLACE THEM)</td></tr>
           </tbody>
         </table>
       </div>

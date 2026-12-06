@@ -76,8 +76,8 @@ export function newMove(itemId: string, qty: number, reason: string, extra: Part
 }
 
 /** A delivery adds stock. With a price it also adds a price-history row (price per item unit, in colones). */
-export async function receive(store: Store, itemId: string, qty: number, priceCrc: number | null, supplier: string | null, notes: string | null = null) {
-  await store.put('stock_moves', newMove(itemId, qty, 'delivery', { notes }))
+export async function receive(store: Store, itemId: string, qty: number, priceCrc: number | null, supplier: string | null, notes: string | null = null, batchNo: string | null = null) {
+  await store.put('stock_moves', newMove(itemId, qty, 'delivery', { notes, batch_no: batchNo ? batchNo.trim().toUpperCase().slice(0, 40) || null : null }))
   if (priceCrc !== null) await addPrice(store, itemId, priceCrc, supplier)
 }
 

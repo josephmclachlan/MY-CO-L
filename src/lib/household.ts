@@ -144,3 +144,30 @@ export function takeHomeFrom(profitPerMonth: number, ccssPct: number, tax: (prof
   const afterCcss = Math.max(0, profitPerMonth) * 12 * (1 - Math.min(60, Math.max(0, ccssPct)) / 100)
   return (afterCcss - tax(afterCcss)) / 12
 }
+
+/**
+ * What the owners really took out: the OWNER'S PAY line on SPENDING, as an average over the last `months`
+ * complete calendar months before `today` (the running month is left out: it is not over yet).
+ * `months` counts only months from the first draw on, so a new farm is not averaged over empty months.
+ */
+export function drawPerMonth(moves: { day: string; line: string; amount_crc: number }[], today: string, months = 3): { avg: number; months: number; total: number } | null {
+  const draws = moves.filter((m) => m.line === 'owner_draw' && Number(m.amount_crc) > 0)
+  if (!draws.length) return null
+  const ym = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`
+  let y = Number(today.slice(0, 4))
+  let m = Number(today.slice(5, 7))
+  const first = draws.reduce((a, d) => (d.day < a ? d.day : a), draws[0].day).slice(0, 7)
+  const keys: string[] = []
+  for (let i = 0; i < months; i++) {
+    m -= 1
+    if (m < 1) {
+      m = 12
+      y -= 1
+    }
+    const k = ym(y, m)
+    if (k >= first) keys.push(k)
+  }
+  if (!keys.length) return null
+  const total = draws.filter((d) => keys.includes(d.day.slice(0, 7))).reduce((t, d) => t + Number(d.amount_crc), 0)
+  return { avg: total / keys.length, months: keys.length, total }
+}

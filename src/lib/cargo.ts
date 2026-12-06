@@ -14,6 +14,8 @@ export interface Item extends Row {
   reorder_point: number | null
   lead_time_days: number | null
   supplier: string | null
+  /** A second place to buy it when the first cannot deliver (textbook t22: a second supplier for every input). */
+  backup_supplier?: string | null
   room: RoomId | null
   use_per_week: number | null
   notes: string | null
@@ -33,6 +35,8 @@ export interface Move extends Row {
   qty: number // + delivery, - use
   reason: string | null // delivery | use | count | run | waste
   run_ref: string | null
+  /** The supplier's batch or lot number printed on a delivery, so a bad lot of bags or grain can be traced. */
+  batch_no?: string | null
   notes: string | null
 }
 

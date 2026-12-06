@@ -985,6 +985,7 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
   const surplus = recent.reduce((t, w) => t + w.surplusKg, 0)
   const share = sold + surplus > 0 ? (surplus / (sold + surplus)) * 100 : null
   const lostValue = d.waste.filter((w) => w.logged_on >= recent[0].week && (w.route === 'unsold' || w.route === 'compost')).reduce((t, w) => t + Number(w.kg) * (salePrice(w.species_key, 'fresh', rt).price ?? 0), 0)
+  const sampleValue = d.waste.filter((w) => w.logged_on >= recent[0].week && w.route === 'sample').reduce((t, w) => t + Number(w.kg) * (salePrice(w.species_key, 'fresh', rt).price ?? 0), 0)
   const save = () =>
     void run(`WASTE LOGGED ${num(kg) ?? 0} KG ${sp(species)} // ${WASTE_ROUTES.find((r) => r.id === route)?.label}`, async () => {
       await addWaste(store, { day, species, kg: num(kg), route, lots: parseLots(lots), notes })
@@ -1009,7 +1010,7 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
         </div>
         <label className="ck-field"><span>NOTES</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <button type="button" className="btn on lg-save" onClick={save}>SAVE</button>
-        <div className="dim tiny">ORDER TO TRY: SELL FRESH, THEN DRY, THEN DONATE (ASK FOR A RECEIPT), COMPOST LAST. NEVER SELL CHEAP TO DUMP SURPLUS.</div>
+        <div className="dim tiny">ORDER TO TRY: SELL FRESH, THEN DRY, THEN DONATE (ASK FOR A RECEIPT), COMPOST LAST. NEVER SELL CHEAP TO DUMP SURPLUS. FREE SAMPLES FOR A CHEF OR SHOP GO HERE TOO: PICK SAMPLES AND TYPE WHO GOT THEM IN NOTES.</div>
       </div>
       <div className="ck-box">
         <div className="section-title">SURPLUS AGAINST THE {line}% WASTE LINE <Guess /></div>
@@ -1018,11 +1019,12 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
           <div><span>FRESH SOLD</span><b>{kgF(sold)} KG</b></div>
           <div><span>SURPLUS</span><b>{kgF(surplus)} KG</b></div>
           <div><span>THROWN OUT, AT LIST PRICE</span><b>{fmtCrc(lostValue)}</b></div>
+          <div><span>SAMPLES GIVEN, AT LIST PRICE</span><b>{fmtCrc(sampleValue)}</b></div>
         </div>
         {share !== null && share > line && <div className="lg-warn">MORE THAN {line}% OF THE CROP DID NOT SELL FRESH. FIND BUYERS OR GROW LESS UNTIL SALES CATCH UP.</div>}
         <div className="rc-wrap">
           <table className="lg-table rc-table mn-waste">
-            <thead><tr><th>WEEK</th><th>SOLD KG</th><th>UNSOLD</th><th>DRIED</th><th>DONATED</th><th>COMPOST</th><th>SURPLUS</th></tr></thead>
+            <thead><tr><th>WEEK</th><th>SOLD KG</th><th>UNSOLD</th><th>DRIED</th><th>DONATED</th><th>COMPOST</th><th>SURPLUS</th><th>SAMPLES</th></tr></thead>
             <tbody>
               {weeks.map((w) => (
                 <tr key={w.week} className={w.over ? 'od-row over' : ''}>
@@ -1033,12 +1035,13 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
                   <td>{kgF(w.byRoute.donated)}</td>
                   <td>{kgF(w.byRoute.compost)}</td>
                   <td>{w.surplusPct === null ? '--' : `${w.surplusPct.toFixed(0)}%${w.over ? ' OVER' : ''}`}</td>
+                  <td>{kgF(w.byRoute.sample)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <div className="dim tiny">SURPLUS = KG LOGGED HERE / (FRESH KG SOLD + KG LOGGED HERE). WEEKS START MONDAY. REPLACE THE {line}% LINE WITH YOUR REAL NUMBER AFTER A FEW MONTHS.</div>
+        <div className="dim tiny">SURPLUS = KG LOGGED HERE / (FRESH KG SOLD + KG LOGGED HERE). SAMPLES GIVEN TO WIN A BUYER ARE COUNTED ON THEIR OWN AND NEVER AGAINST THE LINE. WEEKS START MONDAY. REPLACE THE {line}% LINE WITH YOUR REAL NUMBER AFTER A FEW MONTHS.</div>
       </div>
       <div className="ck-box">
         <div className="section-title">WASTE ENTRIES // {list.length}</div>

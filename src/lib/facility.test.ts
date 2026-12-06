@@ -327,8 +327,8 @@ describe('maintenance and equipment register', () => {
     expect(b.map((x) => x.item.name)).toEqual(['A LATE', 'B OK'])
   })
   it('the standard schedule has 17 jobs, all with a name, an interval and unique names', () => {
-    expect(STANDARD_MAINT.length).toBe(22)
-    expect(new Set(STANDARD_MAINT.map((s) => s.name)).size).toBe(22)
+    expect(STANDARD_MAINT.length).toBe(23)
+    expect(new Set(STANDARD_MAINT.map((s) => s.name)).size).toBe(23)
     for (const s of STANDARD_MAINT) expect(s.days || s.hours).toBeTruthy()
   })
 })
@@ -540,7 +540,7 @@ describe('mock trial: November on the farm', () => {
 
     // 8. Upkeep: add the schedule, do the generator oil with 5.75 h of logged running before it.
     const added = await act('SEED', () => seedMaint(st, '2026-11-01'))
-    expect(added).toBe(22)
+    expect(added).toBe(23)
     expect(await act('SEED AGAIN', () => seedMaint(st, '2026-11-01'))).toBe(0)
     const oil = st.rows<MaintItem>('maint_items').find((m) => m.name === 'GENERATOR OIL CHANGE')!
     near(maintStatus(oil, st.rows<PowerCut>('power_cuts'), '2026-11-30', end).hoursSince as number, 2.25 + 25 / 60)
@@ -556,7 +556,7 @@ describe('mock trial: November on the farm', () => {
     await act('DEL DONE', () => deleteMaintLog(st, newest.id))
     expect(st.rows<MaintItem>('maint_items').find((m) => m.id === oil.id)!.last_done_on).toBe('2026-11-10')
     await act('REMOVE', () => setMaintActive(st, oil.id, false))
-    expect(maintBoard(st.rows<MaintItem>('maint_items'), [], '2026-11-30', end).length).toBe(21)
+    expect(maintBoard(st.rows<MaintItem>('maint_items'), [], '2026-11-30', end).length).toBe(22)
     await act('NEW ITEM', () => saveMaint(st, null, { name: 'walk-in door seal', category: 'cold', room: 'packing', make: 'FOGEL', serial: 'F-123', installed: '2026-10-01', everyDays: 90, everyHours: null, startedOn: '2026-11-01', notes: null }))
     await expect(saveMaint(st, null, { name: 'WALK-IN DOOR SEAL', category: 'cold', room: null, make: null, serial: null, installed: null, everyDays: 90, everyHours: null, startedOn: '2026-11-01' })).rejects.toThrow(/ALREADY ON THE LIST/)
     await expect(saveMaint(st, null, { name: 'X', category: 'cold', room: null, make: null, serial: null, installed: null, everyDays: 0, everyHours: null, startedOn: '2026-11-01' })).rejects.toThrow(/WHOLE NUMBER/)

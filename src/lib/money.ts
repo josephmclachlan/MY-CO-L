@@ -346,13 +346,16 @@ export function buyerGaps(sales: Sale[], today: string): BuyerGap[] {
 
 // ---------- the waste log ----------
 
-export type WasteRoute = 'unsold' | 'dried' | 'donated' | 'compost'
+export type WasteRoute = 'unsold' | 'dried' | 'donated' | 'compost' | 'sample'
 /** The surplus steps in order (textbook t22 Our farm surplus plan): sell, dry, donate, compost last. */
 export const WASTE_ROUTES: { id: WasteRoute; label: string }[] = [
   { id: 'unsold', label: 'UNSOLD (THROWN OUT)' },
   { id: 'dried', label: 'DRIED' },
   { id: 'donated', label: 'DONATED' },
   { id: 'compost', label: 'COMPOSTED' },
+  // Not surplus in the bad sense: free samples are how restaurant accounts are won (textbook t22 key rule 11).
+  // Logged here so the kilos are accounted for and the cost of winning buyers can be seen.
+  { id: 'sample', label: 'SAMPLES (GIVEN TO WIN A BUYER)' },
 ]
 export interface WasteEntry extends Row {
   logged_on: string
@@ -381,7 +384,7 @@ export interface WasteWeek {
 export function wasteWeeks(sales: Sale[], waste: WasteEntry[], endWeek: string, count: number, linePct: number): WasteWeek[] {
   const weeks = mondays(weekOf(endWeek), count)
   const idx = new Map(weeks.map((w, i) => [w, i]))
-  const rows: WasteWeek[] = weeks.map((week) => ({ week, soldKg: 0, byRoute: { unsold: 0, dried: 0, donated: 0, compost: 0 }, surplusKg: 0, surplusPct: null, lostKg: 0, over: false }))
+  const rows: WasteWeek[] = weeks.map((week) => ({ week, soldKg: 0, byRoute: { unsold: 0, dried: 0, donated: 0, compost: 0, sample: 0 }, surplusKg: 0, surplusPct: null, lostKg: 0, over: false }))
   for (const s of sales) {
     if (s.form !== 'fresh' || payStatus(s) === 'written_off') continue
     const i = idx.get(weekOf(s.sold_on))
@@ -395,6 +398,7 @@ export function wasteWeeks(sales: Sale[], waste: WasteEntry[], endWeek: string, 
     r.byRoute[route] += n(w.kg)
   }
   for (const r of rows) {
+    // Samples are given on purpose to win buyers: shown in their own column, never counted against the waste line.
     r.surplusKg = r.byRoute.unsold + r.byRoute.dried + r.byRoute.donated + r.byRoute.compost
     r.lostKg = r.byRoute.unsold + r.byRoute.compost
     const all = r.soldKg + r.surplusKg
@@ -557,6 +561,9 @@ export const LINES: MoneyLine[] = [
   { id: 'loan_pay', kind: 'out', label: 'LOAN PAYMENTS', pnl: false },
   // Income tax and IVA paid over to Hacienda: cash only. Profit and loss here is profit BEFORE income tax.
   { id: 'taxes', kind: 'out', label: 'TAXES PAID TO HACIENDA', pnl: false },
+  // What the owners take out of the business for the household. Not a cost of the farm: profit is what is left
+  // BEFORE it. Logging it keeps the cash figure true and shows if the farm really pays the HOUSEHOLD BUDGET.
+  { id: 'owner_draw', kind: 'out', label: "OWNER'S PAY TAKEN OUT (DRAW)", pnl: false },
 ]
 export const LINE = new Map(LINES.map((l) => [l.id, l]))
 export const lineLabel = (id: string) => LINE.get(id)?.label ?? id.toUpperCase()
@@ -861,7 +868,7 @@ export function cashFlow(cash: Book, budget: Book, start: string, today: string,
       } else {
         outLines.set(l.id, v)
         cashOut += v
-        if (l.id !== 'equipment' && l.id !== 'loan_pay') operating += v
+        if (l.id !== 'equipment' && l.id !== 'loan_pay' && l.id !== 'owner_draw') operating += v
       }
     }
     end += cashIn - cashOut

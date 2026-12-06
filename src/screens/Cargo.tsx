@@ -100,6 +100,7 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
   const [price, setPrice] = useState('')
   const [cur, setCur] = useState<'CRC' | 'USD'>('CRC')
   const [supplier, setSupplier] = useState('')
+  const [batch, setBatch] = useState('')
   const planned = !!r.plan
   const hist = priceHistory(item.id, prices)
   const mine = moves.filter((m) => m.item_id === item.id).sort((a, b) => b.moved_at.localeCompare(a.moved_at))
@@ -126,9 +127,10 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
     const p = crcFromInput()
     if (price.trim() && (p === null || p < 0)) return say('PRICE IS NOT A NUMBER.', true)
     void run(async () => {
-      await receive(store, item.id, q, p, supplier.trim() || item.supplier)
+      await receive(store, item.id, q, p, supplier.trim() || item.supplier, null, batch)
       setQty('')
       setPrice('')
+      setBatch('')
     }, `RECEIVED ${fmtQty(q)} ${item.unit.toUpperCase()}`)
   }
   const doUse = () => {
@@ -184,6 +186,7 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
             </span>
           )}
           <input aria-label="Supplier for this delivery" placeholder={item.supplier ? `SUPPLIER (${item.supplier})` : 'SUPPLIER'} value={supplier} onChange={(e) => setSupplier(e.target.value)} />
+          <input aria-label="Supplier batch or lot number" maxLength={40} placeholder="BATCH / LOT NO. ON THE SACK OR BOX" title="The number the supplier prints on the sack, box or invoice. If a lot of bags or grain turns out bad, this finds every delivery from it." value={batch} onChange={(e) => setBatch(e.target.value)} />
           <span className="cg-btns">
             <button type="button" className="btn" onClick={doReceive}>BOOK DELIVERY</button>
             {money && <button type="button" className="btn" onClick={doPrice} title="Log a price without a delivery">PRICE ONLY</button>}
@@ -207,6 +210,7 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
         <Field label="LEAD TIME (DAYS)" value={item.lead_time_days === null ? '' : String(item.lead_time_days)} inputMode="numeric" placeholder="NOT SET" onSave={(v) => void patch({ lead_time_days: num(v) === null ? null : Math.round(num(v)!) })} />
         <Field label={`WEEKLY USE (${item.unit}), OVERRIDES PLAN`} value={item.use_per_week === null ? '' : String(item.use_per_week)} inputMode="decimal" placeholder={r.plan ? 'FROM RUN PLAN' : 'FROM HISTORY'} onSave={(v) => void patch({ use_per_week: num(v.replace(',', '.')) })} />
         <Field label="SUPPLIER" value={item.supplier ?? ''} wide placeholder="NOT SET" onSave={(v) => void patch({ supplier: v || null })} />
+        <Field label="BACKUP SUPPLIER (IF THE FIRST FAILS)" value={item.backup_supplier ?? ''} wide placeholder="NOT SET" onSave={(v) => void patch({ backup_supplier: v || null })} />
         <label className="cg-field">
           <span>ROOM</span>
           <Select value={item.room ?? ''} onChange={(e) => void patch({ room: (e.target.value || null) as RoomId | null })}>
@@ -264,7 +268,7 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
               <tr key={m.id}>
                 <td>{m.moved_at.slice(0, 16).replace('T', ' ')}</td>
                 <td className={Number(m.qty) < 0 ? 'warn' : ''}>{Number(m.qty) > 0 ? '+' : ''}{fmtQty(Number(m.qty))}</td>
-                <td>{(m.reason ?? '').toUpperCase()}{m.run_ref ? ` ${m.run_ref}` : ''}</td>
+                <td>{(m.reason ?? '').toUpperCase()}{m.run_ref ? ` ${m.run_ref}` : ''}{m.batch_no ? ` // BATCH ${m.batch_no}` : ''}</td>
                 <td><Confirm label="DELETE" onYes={() => void run(() => store.del('stock_moves', m.id), 'MOVE DELETED')} /></td>
               </tr>
             ))}

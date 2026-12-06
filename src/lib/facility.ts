@@ -653,6 +653,7 @@ export interface StdMaint {
 export const STANDARD_MAINT: StdMaint[] = [
   { name: 'HEPA PRE-FILTERS CHECK', category: 'air', room: 'lab', days: 7, hours: null, note: 'Check weekly, change when grey. They pull from the packing plenum, a dirty space; clogged pre-filters kill positive pressure {F02-0161, F02-0162, F02-0165}.' },
   { name: 'HEPA PRESSURE + FILTER CHECK', category: 'air', room: 'lab', days: 90, hours: null, note: 'Read the pressure drop; replace the HEPA when it is past the maker limit. Interval not in your files (working number).' },
+  { name: 'PLATE TEST: HOOD, DOORWAYS, VENTS, CORNERS', category: 'air', room: 'lab', days: 180, hours: null, note: 'Open clean agar plates 30 s to 2 min across the hood face, and 15-20 min on tables, at doorways, vents and room corners, with nobody working. Seal, incubate, and map what grows. Plates are cheap and filters are not: test before you blame spawn or recipes {F02-0201, F02-0203}. Added in the 6 Dec 2026 review.' },
   { name: 'MINI-SPLIT FILTERS WASH (PACKING)', category: 'air', room: 'packing', days: 14, hours: null, note: 'Packing feeds the fruit room and the lab HEPA, so its filters load fast {F10-8010}.' },
   { name: 'MINI-SPLIT FILTERS WASH (INCUBATION)', category: 'air', room: 'incubation', days: 30, hours: null, note: 'Humid air loads filters fast.' },
   { name: 'MINI-SPLIT DRAIN LINES CHECK', category: 'air', room: null, days: 30, hours: null, note: 'Algae blocks drain lines in humid rooms.' },
