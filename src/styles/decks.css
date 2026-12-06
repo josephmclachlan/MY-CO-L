@@ -338,9 +338,14 @@ button.cx-bar-row:focus-visible {
 }
 .cx-bar-label {
   color: var(--fg-dim);
-  white-space: nowrap;
+  /* long item and buyer names take a second line instead of being cut */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
 }
 .cx-track {
   position: relative;
