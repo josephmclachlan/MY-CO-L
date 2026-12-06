@@ -576,6 +576,19 @@ export class Store {
           counts[t] = rows.length
         }
       }
+      if (!opts.exact && tables.items?.length) {
+        // Every device makes its own starter stock list, under its own ids. A backup from another device then
+        // brings the same items a second time. The twin that was never touched here (no delivery, no price, no
+        // reorder point) is dropped, so each item shows once and the restored counts stay.
+        for (const t of ['items', 'stock_moves', 'item_prices']) await this.ensure(t)
+        const inFile = new Set(tables.items.map((r) => r.id))
+        const codes = new Set(tables.items.map((r) => r.code).filter((c) => typeof c === 'string' && c))
+        const used = new Set([...this.rows('stock_moves'), ...this.rows('item_prices')].map((r) => r.item_id))
+        const twins = this.rows('items')
+          .filter((r) => !inFile.has(r.id) && codes.has(r.code) && !used.has(r.id) && r.reorder_point == null && r.use_per_week == null && r.lead_time_days == null)
+          .map((r) => r.id)
+        if (twins.length) await this.del('items', twins)
+      }
       if (opts.exact) {
         // Children go before parents (reverse of the backup order), so nothing is ever left pointing at a removed parent.
         for (const t of [...BACKUP_TABLES].reverse()) {

@@ -12,7 +12,7 @@ import {
   allRecords, BLOCK_DRY_KG, fadingStrains, flushTest, groupStats, isoWeek, lotRecord, nextPinFlush, pickerTotals, planSplit, scorecard, splitCode, survivors, trialArms, trialVerdict,
   type FlushLog, type StrainTrial,
 } from './records'
-import { bulkLots, createTrial, dropExtras, harvestSession, inoculateCart, logPins, setLotPlace, splitLot } from './recordsActions'
+import { bulkLots, checkPickKg, createTrial, dropExtras, harvestSession, inoculateCart, logPins, setLotPlace, splitLot } from './recordsActions'
 import { dataUrlBytes, fitSize, isImageDataUrl, addPhoto, photosOf, type Photo } from './photos'
 import { cartUrl, parseScan, resolveScan } from './scan'
 
@@ -285,6 +285,10 @@ describe('mock trial: a harvest session, a cart and bulk changes, all in the edi
     expect(st.rows<Harvest>('harvests').reduce((n, h) => n + Number(h.kg), 0)).toBeCloseTo(43.75, 6)
     expect(st.rows<Harvest>('harvests').every((h) => h.initials === 'CD' && h.harvested_on === '2026-11-14')).toBe(true)
     await expect(harvestSession(st, { day: '2026-11-14', initials: '', rows: [{ lot: B, kg: 1, flush: 1, grade: 'A' }] })).rejects.toThrow(/INITIALS/)
+    // a slipped decimal (900 for 9.00) cannot be true for the lot's size and is refused; 3 kg a block is the limit
+    await expect(harvestSession(st, { day: '2026-11-14', initials: 'cd', rows: [{ lot: { ...B, bag_count: 16 }, kg: 900, flush: 1, grade: 'A' }] })).rejects.toThrow('IS 56.3 KG A BLOCK')
+    expect(checkPickKg(48, { lot_code: 'G1103', bag_count: 16 })).toBeNull()
+    expect(checkPickKg(48.1, { lot_code: 'G1103', bag_count: 16 })).toContain('CHECK THE KILOS')
     await expect(harvestSession(st, { day: '2026-11-14', initials: 'x', rows: [{ lot: B, kg: 1, flush: 12, grade: 'A' }] })).rejects.toThrow(/FLUSH/)
     await expect(harvestSession(st, { day: '2026-11-14', initials: 'x', rows: [] })).rejects.toThrow(/AT LEAST ONE/)
     // BE% of the new lot: 24.5 kg over 52 blocks.

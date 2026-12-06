@@ -24,6 +24,7 @@ import {
   diagnose,
   hazardName,
   lossCounts,
+  unnamedLosses,
   noClues,
   type Clues,
   type HazardLog,
@@ -57,7 +58,8 @@ function useLosses() {
   const logs = useTable<HazardLog>('hazard_logs')
   const lots = useTable<LotLoss>('lot_losses')
   const counts = useMemo(() => lossCounts(logs, lots), [logs, lots])
-  return { logs, lots, counts }
+  const unnamed = useMemo(() => unnamedLosses(logs, lots), [logs, lots])
+  return { logs, lots, counts, unnamed }
 }
 
 // ---------- readouts ----------
@@ -217,7 +219,8 @@ export function Hazard({ x, set, onOpenSpecies, onGoLog }: { x: HazardState; set
 
 function Overview({ set, counts }: { set: SetHazard; counts: Map<string, { events: number; bags: number }> }) {
   const { sound } = useApp()
-  const total = [...counts.values()].reduce((a, c) => ({ events: a.events + c.events, bags: a.bags + c.bags }), { events: 0, bags: 0 })
+  const { unnamed } = useLosses()
+  const total = [...counts.values()].reduce((a, c) => ({ events: a.events + c.events, bags: a.bags + c.bags }), { events: unnamed.events, bags: unnamed.bags })
   const top = [...counts.entries()].sort((a, b) => b[1].bags - a[1].bags).slice(0, 5)
   return (
     <div className="hz">
@@ -241,7 +244,7 @@ function Overview({ set, counts }: { set: SetHazard; counts: Map<string, { event
         })}
       </div>
       <div className="section-title" style={{ marginTop: 12 }}>LOGGED LOSSES</div>
-      {top.length === 0 ? (
+      {top.length === 0 && unnamed.events === 0 ? (
         <div className="dim">NOTHING LOGGED YET. LOSSES LOGGED IN XENOGENETICS SHOW HERE AND ON EACH ENTRY.</div>
       ) : (
         <>
@@ -254,6 +257,11 @@ function Overview({ set, counts }: { set: SetHazard; counts: Map<string, { event
               </li>
             ))}
           </ul>
+          {unnamed.events > 0 && (
+            <div className="dim tiny">
+              {unnamed.events} OF THEM ({unnamed.bags} BAGS AND BLOCKS) WERE LOGGED AS NOT SURE WHAT IT WAS. NAMING THE CAUSE AT THE TIME IS WHAT SHOWS A PATTERN.
+            </div>
+          )}
         </>
       )}
       <ContamLive />

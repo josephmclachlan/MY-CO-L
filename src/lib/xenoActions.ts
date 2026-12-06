@@ -196,8 +196,11 @@ export async function contaminateCulture(store: Store, c: Culture, hazardKey: st
 }
 
 /** Set the grain run's bags lost; the extra bags since the last figure are logged against the entry. */
-export async function lossGrainRun(store: Store, g: GrainRun, bagsLost: number, hazardKey: string | null): Promise<void> {
-  const lost = Math.min(g.bag_count, Math.max(0, Math.floor(bagsLost)))
+export async function lossGrainRun(store: Store, g: GrainRun, bagsLost: number, hazardKey: string | null, used = 0): Promise<void> {
+  const lost = Math.max(0, Math.floor(bagsLost))
+  // A typing slip (99 for 9) must not end the run: more bags than the run has, or than are still on the shelf, is refused.
+  if (lost > g.bag_count) throw new Error(`THIS RUN HAS ${g.bag_count} BAGS. TYPE THE BAGS LOST IN TOTAL.`)
+  if (lost + Math.max(0, used) > g.bag_count) throw new Error(`${used} OF THE ${g.bag_count} BAGS WERE ALREADY USED, SO AT MOST ${g.bag_count - used} CAN BE LOST.`)
   const extra = lost - (g.bags_lost || 0)
   await setGrainStatus(store, g, g.status, lost)
   if (extra > 0) await logHazard(store, { hazard_key: hazardKey, source_kind: 'grain', source_id: g.id, strain_id: g.strain_id, bag_count: extra })

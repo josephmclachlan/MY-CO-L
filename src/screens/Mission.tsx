@@ -28,7 +28,7 @@ import { ScanTab } from './MissionScan'
 import { PhotoStrip } from '../components/PhotoStrip'
 import { SplitForm } from './MissionBulk'
 import { ROOM_CHOICES, roomName } from '../lib/records'
-import { setLotPlace } from '../lib/recordsActions'
+import { checkPickKg, setLotPlace } from '../lib/recordsActions'
 import { useRecords } from '../store/useRecords'
 import { useOrders } from '../store/useOrders'
 import { EPS } from '../lib/orders'
@@ -346,6 +346,8 @@ function HarvestForm({ m, say }: { m: M; say: Say }) {
     if (k === null || k <= 0) return say(tt('TYPE THE KG PICKED.'), true)
     if (!initials.trim()) return say(tt('TYPE YOUR INITIALS.'), true)
     if (fl < 1 || fl > 9) return say(tt('FLUSH MUST BE 1 TO 9.'), true)
+    const slip = checkPickKg(k, row.lot)
+    if (slip) return say(slip, true)
     try {
       notFuture(day, 'HARVEST')
       // One UNDO step and one history line, even when the pick also moves the lot to fruiting.

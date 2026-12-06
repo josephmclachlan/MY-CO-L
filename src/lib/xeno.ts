@@ -256,13 +256,16 @@ export const ACTIVE_CULTURE: CultureStatus[] = ['clean', 'cold_storage']
 export const isActiveCulture = (c: Culture) => ACTIVE_CULTURE.includes(c.status)
 
 /** Bags of a grain run still on the shelf: made, minus lost, minus used by its children. */
+/** Bags of a grain run already used: G1 masters into G2 runs, G2 bags into block lots. */
+export function grainUsed(g: GrainRun, runs: GrainRun[], lots: BlockLot[]): number {
+  return g.generation === 'G1'
+    ? runs.filter((r) => r.parent_grain_run_id === g.id).reduce((a, r) => a + (r.parent_bags_used ?? 1), 0)
+    : lots.filter((l) => l.grain_run_id === g.id).reduce((a, l) => a + (l.g2_bags_used ?? 0), 0)
+}
+
 export function grainRemaining(g: GrainRun, runs: GrainRun[], lots: BlockLot[]): number {
   if (g.status === 'used_up' || g.status === 'discarded' || g.status === 'contaminated') return 0
-  const used =
-    g.generation === 'G1'
-      ? runs.filter((r) => r.parent_grain_run_id === g.id).reduce((a, r) => a + (r.parent_bags_used ?? 1), 0)
-      : lots.filter((l) => l.grain_run_id === g.id).reduce((a, l) => a + (l.g2_bags_used ?? 0), 0)
-  return Math.max(0, g.bag_count - (g.bags_lost || 0) - used)
+  return Math.max(0, g.bag_count - (g.bags_lost || 0) - grainUsed(g, runs, lots))
 }
 
 export interface PCounts {

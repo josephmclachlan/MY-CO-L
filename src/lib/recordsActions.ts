@@ -66,6 +66,14 @@ export interface SessionIn {
   rows: SessionRow[]
 }
 
+/** One pick can never be more than this many kilos per block: a 10 lb block weighs 4.5 kg and gives about 1 kg at best. */
+export const MAX_PICK_KG_PER_BLOCK = 3
+/** A plain sentence when the kilos typed cannot be true for a lot of this size (a slipped decimal: 900 for 9.00). */
+export function checkPickKg(kg: number, lot: Pick<BlockLot, 'lot_code' | 'bag_count'>): string | null {
+  if (!(lot.bag_count > 0) || !(kg > lot.bag_count * MAX_PICK_KG_PER_BLOCK)) return null
+  return `${kg} KG FROM THE ${lot.bag_count} BLOCKS OF ${lot.lot_code} IS ${Math.round((kg / lot.bag_count) * 10) / 10} KG A BLOCK. A BLOCK GIVES ABOUT 1 KG AT BEST. CHECK THE KILOS.`
+}
+
 /** Log many picks at once. A lot still incubating moves to fruiting on the pick day, like the single form does. */
 export async function harvestSession(store: Store, o: SessionIn): Promise<Harvest[]> {
   const who = cleanInitials(o.initials)
@@ -75,6 +83,8 @@ export async function harvestSession(store: Store, o: SessionIn): Promise<Harves
   for (const r of rows) {
     if (!Number.isFinite(r.kg)) throw new Error(`BAD KG FOR ${r.lot.lot_code}.`)
     if (!Number.isInteger(r.flush) || r.flush < 1 || r.flush > 9) throw new Error(`FLUSH FOR ${r.lot.lot_code} MUST BE 1 TO 9.`)
+    const slip = checkPickKg(r.kg, r.lot)
+    if (slip) throw new Error(slip)
   }
   const out: Harvest[] = []
   const moved: BlockLot[] = []

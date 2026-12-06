@@ -37,6 +37,7 @@ import {
   flatten,
   grainAge,
   grainRemaining,
+  grainUsed,
   isActiveCulture,
   mmdd,
   nextKnockDay,
@@ -502,7 +503,7 @@ function StockTab({ d, x, set, say }: { d: XData; x: XenoState; set: SetXeno; sa
           <div className="xn-items">
             {d.cultures
               .filter((c) => c.strain_id === sel.id && isActiveCulture(c))
-              .sort((a, b) => (a.p_level ?? 0) - (b.p_level ?? 0) || a.made_on.localeCompare(b.made_on))
+              .sort((a, b) => (a.p_level ?? 0) - (b.p_level ?? 0) || a.made_on.localeCompare(b.made_on) || String(a.label ?? '').localeCompare(String(b.label ?? ''), undefined, { numeric: true }))
               .map((c) => {
                 const a = ageOf(c, d)
                 return (
@@ -852,7 +853,7 @@ function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; s
           <span className="dim tiny">CONTAMINATION: BAGS LOST IN TOTAL</span>
           <input aria-label="Bags lost" inputMode="numeric" placeholder={String(g.bags_lost || 0)} value={lost} onChange={(e) => setLost(e.target.value)} style={{ width: '4em' }} />
           <HazardPick value={haz} onChange={setHaz} />
-          <button type="button" className="btn hazard" onClick={() => void run(() => lossGrainRun(store, g, Number(lost) || 0, haz || null), `${Number(lost) || 0} BAGS MARKED LOST: ${hazardName(haz || null)}`).then(() => setLost(''))}>
+          <button type="button" className="btn hazard" onClick={() => void run(() => lossGrainRun(store, g, Number(lost) || 0, haz || null, grainUsed(g, d.runs, d.lots)), `${Number(lost) || 0} BAGS MARKED LOST: ${hazardName(haz || null)}`).then(() => setLost(''))}>
             LOG LOSS
           </button>
           {g.generation === 'G1' && <span className="dim tiny">STROMA MULTIPLIES ABOUT 10X PER EXPANSION; SCREEN MASTERS HARDEST (<RefText text="F05-0010" />).</span>}

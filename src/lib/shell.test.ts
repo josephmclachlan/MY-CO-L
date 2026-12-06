@@ -209,6 +209,35 @@ describe('restore', () => {
     const p = await dst.previewBackup(json)
     expect(data(p)).toMatchObject({ add: 0, change: 0, remove: 0, same: 21 })
   })
+  it('a backup from another device does not double the starter stock list', async () => {
+    // each device makes its own starter items under its own ids; the backup's items carry the counts
+    const a = new Store(new MemoryBackend())
+    await a.action('A', async () => {
+      await a.put('items', [
+        { id: 'a-bags', code: 'BAGS', name: 'Grow bags', category: 'SUBSTRATE', unit: 'bags', reorder_point: 200, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+        { id: 'a-soy', code: 'SOY-HULL', name: 'Soy hulls', category: 'SUBSTRATE', unit: 'kg', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+      ])
+      await a.put('stock_moves', { id: 'm1', item_id: 'a-bags', moved_at: '2026-12-01T10:00:00Z', qty: 500, reason: 'delivery', run_ref: null })
+    })
+    const file = await a.exportJson()
+    const b = new Store(new MemoryBackend())
+    await b.action('B', async () => {
+      await b.put('items', [
+        { id: 'b-bags', code: 'BAGS', name: 'Grow bags', category: 'SUBSTRATE', unit: 'bags', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+        { id: 'b-soy', code: 'SOY-HULL', name: 'Soy hulls', category: 'SUBSTRATE', unit: 'kg', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+        // touched on this device (a delivery was logged), so it is kept beside the restored one
+        { id: 'b-grain', code: 'GRAIN', name: 'Grain', category: 'GRAIN AND SPAWN', unit: 'kg', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+        { id: 'b-mine', code: null, name: 'My own item', category: 'SUBSTRATE', unit: 'kg', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+      ])
+      await b.put('stock_moves', { id: 'm2', item_id: 'b-grain', moved_at: '2026-12-02T10:00:00Z', qty: 25, reason: 'delivery', run_ref: null })
+    })
+    const mine = await dump(b)
+    await b.importJson(file)
+    expect(b.rows('items').map((r) => r.id).sort()).toEqual(['a-bags', 'a-soy', 'b-grain', 'b-mine'])
+    expect(b.rows('stock_moves').map((r) => r.id).sort()).toEqual(['m1', 'm2'])
+    await b.undo() // one step puts the device back as it was
+    expect(await dump(b)).toBe(mine)
+  })
   it('merge keeps records that are only on this device; exact removes them; undo brings them back', async () => {
     const dst = new Store(new MemoryBackend())
     await dst.importJson(json)
