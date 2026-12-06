@@ -19,12 +19,13 @@ import { useFx, useFxSync } from '../store/useFx'
 import { useRates } from '../store/useRates'
 import { holdFor, nextReceiptNo, owed, PAYMENT_RULE, payStatus, paidDay } from '../lib/money'
 import { todayIso } from '../lib/xeno'
+import { BuyersTab, MarketTab } from './TradeBuyers'
 
 // TRADE: sales. Quick entry on a phone, totals and charts by channel and product, margin against LEDGER.
 
-export type TradeTab = 'SALE' | 'TOTALS' | 'BUYERS' | 'LOG' | 'GUESSES'
-export const TRADE_TABS: TradeTab[] = ['SALE', 'TOTALS', 'BUYERS', 'LOG', 'GUESSES']
-const TAB_LABEL: Record<TradeTab, string> = { SALE: 'NEW SALE', TOTALS: 'TOTALS + MARGIN', BUYERS: 'BUYERS', LOG: 'SALES LOG', GUESSES: 'GUESSES' }
+export type TradeTab = 'SALE' | 'TOTALS' | 'BUYERS' | 'MARKET' | 'LOG' | 'GUESSES'
+export const TRADE_TABS: TradeTab[] = ['SALE', 'TOTALS', 'BUYERS', 'MARKET', 'LOG', 'GUESSES']
+const TAB_LABEL: Record<TradeTab, string> = { SALE: 'NEW SALE', TOTALS: 'TOTALS + MARGIN', BUYERS: 'BUYER LIST', MARKET: 'MARKET DAYS', LOG: 'SALES LOG', GUESSES: 'GUESSES' }
 export interface TradeState {
   tab: TradeTab
 }
@@ -91,7 +92,13 @@ export function Trade({ x, set, say, onOpenLedger, onOpenPrices, onOpenOrders }:
       </label>}
       {x.tab === 'SALE' && <SaleForm sales={sales} fx={fxd.today.rate} rate={fxd.rate} say={say} cost={cost} lotCodes={d.lots.map((l) => l.lot_code)} onOpenPrices={onOpenPrices} />}
       {x.tab === 'TOTALS' && <Totals sales={sales} fx={fxd.today.rate} rate={fxd.rate} cost={cost} noPrices={d.plan.all.parts.consumables.basis === 'NONE'} onOpenLedger={onOpenLedger} />}
-      {x.tab === 'BUYERS' && <Buyers sales={sales} fx={fxd.today.rate} rate={fxd.rate} onOpenOrders={onOpenOrders} />}
+      {x.tab === 'BUYERS' && (
+        <div className="lg-stack">
+          <BuyersTab sales={sales} say={say} onOpenOrders={onOpenOrders} />
+          <Buyers sales={sales} fx={fxd.today.rate} rate={fxd.rate} />
+        </div>
+      )}
+      {x.tab === 'MARKET' && <MarketTab sales={sales} say={say} />}
       {x.tab === 'LOG' && <Log sales={sales} rate={fxd.rate} say={say} />}
       {x.tab === 'GUESSES' && (
         <div className="ck-box">
@@ -375,12 +382,11 @@ function Totals({ sales, fx, rate, cost, noPrices, onOpenLedger }: { sales: Sale
 
 // ---------- buyers and the log ----------
 
-function Buyers({ sales, fx, rate, onOpenOrders }: { sales: Sale[]; fx: number; rate: Rate; onOpenOrders?: () => void }) {
+function Buyers({ sales, fx, rate }: { sales: Sale[]; fx: number; rate: Rate }) {
   const list = buyers(sales, rate)
   return (
     <div className="ck-box">
-      <div className="section-title">BUYERS</div>
-      {onOpenOrders && <div className="dim tiny">BUYERS WHO TAKE THE SAME EVERY WEEK? <button type="button" className="ck-link" onClick={onOpenOrders}>OPEN STANDING ORDERS</button> (CASH ON DELIVERY).</div>}
+      <div className="section-title">ALL SALES BY BUYER</div>
       {list.length === 0 ? <div className="dim">NO NAMED BUYERS YET. TYPE A BUYER ON A SALE AND THEY APPEAR HERE.</div> : (
         <div className="ck-scroll">
           <table className="lg-table">

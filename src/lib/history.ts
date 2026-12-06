@@ -100,6 +100,10 @@ export const TABLE_NAMES: Record<string, [string, string]> = {
   tax_filings: ['TAX FILING', 'TAX FILINGS'],
   compliance_items: ['COMPLIANCE DATE', 'COMPLIANCE DATES'],
   trips: ['TRIP', 'TRIPS'],
+  buyers: ['BUYER', 'BUYERS'],
+  buyer_log: ['BUYER CONTACT', 'BUYER CONTACTS'],
+  market_days: ['MARKET DAY', 'MARKET DAYS'],
+  incidents: ['INCIDENT', 'INCIDENTS'],
   power_cuts: ['POWER CUT', 'POWER CUTS'],
   water_tests: ['WATER TEST', 'WATER TESTS'],
   maint_items: ['MAINTENANCE ITEM', 'MAINTENANCE ITEMS'],
@@ -133,6 +137,10 @@ export const TABLE_SCREEN: Record<string, string> = {
   tax_filings: 'MONEY',
   compliance_items: 'MONEY',
   trips: 'MONEY',
+  buyers: 'TRADE',
+  buyer_log: 'TRADE',
+  market_days: 'TRADE',
+  incidents: 'FACILITY LOGS',
   power_cuts: 'FACILITY LOGS',
   sensors: 'ATMOSPHERICS',
   sensor_readings: 'ATMOSPHERICS',
@@ -210,6 +218,10 @@ export function rowName(table: string, r: Row | null | undefined): string {
   if (table === 'waste_log') return `WASTE ${String(r.logged_on ?? '')}`
   if (table === 'tax_filings') return `${String(r.obligation ?? '').toUpperCase()} ${String(r.period ?? '')}`
   if (table === 'trips') return `TRIP ${String(r.day ?? '')} ${String(r.km ?? '')} KM`
+  if (table === 'buyers') return String(r.name ?? '').toUpperCase()
+  if (table === 'buyer_log') return `${String(r.kind ?? '').toUpperCase()} ${String(r.day ?? '')}`
+  if (table === 'market_days') return `MARKET ${String(r.day ?? '')}`
+  if (table === 'incidents') return `${String(r.kind ?? '').toUpperCase().replace('_', ' ')} ${String(r.day ?? '')}`
   if (table === 'power_cuts') return `${r.kind === 'test' ? 'TEST RUN' : 'CUT'} ${Number.isFinite(Date.parse(String(r.down_at))) ? new Date(Date.parse(String(r.down_at)) - 6 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : ''}`
   if (table === 'water_tests') return `WATER ${String(r.tested_on ?? '')} ${String(r.point ?? '').toUpperCase()}`
   if (table === 'maint_items') return String(r.name ?? '')

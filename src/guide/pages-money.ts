@@ -35,7 +35,7 @@ export const MONEY: GSection[] = [
   },
   {
     key: 'TRADE',
-    title: 'TRADE (5.1 TO 5.3)',
+    title: 'TRADE (5.1 TO 5.3, 5.9)',
     group: '5 TRADE DOCK',
     module: 'TRADE',
     what: 'Record sales and see totals and margin.',
@@ -45,7 +45,8 @@ export const MONEY: GSection[] = [
         items: [
           ['5.1 NEW SALE', 'The NEW SALE tab.'],
           ['5.2 SALES LOG', 'The SALES LOG, TOTALS + MARGIN and GUESSES tabs.'],
-          ['5.3 BUYERS', 'The BUYERS tab.'],
+          ['5.3 BUYER LIST', 'The BUYER LIST tab (BUYERS).'],
+          ['5.9 MARKET DAYS', 'The MARKET DAYS tab.'],
         ],
       },
       {
@@ -64,10 +65,25 @@ export const MONEY: GSection[] = [
         items: [
           ['NEW SALE', 'The form above.'],
           ['TOTALS + MARGIN', 'Sales by species and channel and the margin against cost.'],
-          ['BUYERS', 'Every buyer with what they bought and owe.'],
+          ['BUYER LIST', 'One row per buyer or prospect: contact, delivery day, stage, last sale, kilos a week and share of sales. Tap a name to open it. Below it, ALL SALES BY BUYER totals every name in the sales log.'],
+          ['MARKET DAYS', 'One line per market: hours, kilos taken and brought back, and the stall fee. It shows what the market paid for each hour of the day.'],
           ['SALES LOG', 'Every sale, newest first.'],
           ['GUESSES', 'Things the app guessed.'],
         ],
+      },
+      {
+        h: 'ADD A BUYER OR A PROSPECT',
+        steps: ['Open BUYER LIST (5.3).', 'Type the name, pick the type and the stage (PROSPECT, BUYING, PAUSED or LOST), and press ADD TO THE LIST.', 'Tap the name to type the person to ask for, the phone, the delivery day and what they want. Each box saves when you leave it.', 'A name typed on a sale that is not on the list yet shows ADD TO LIST.'],
+      },
+      {
+        h: 'LOG A SAMPLE, A VISIT OR A COMPLAINT',
+        steps: ['Open the buyer on BUYER LIST (5.3).', 'Under LOG A CONTACT pick what happened.', 'For a sample, type the species and the fresh kilos. The kilos also go in the WASTE LOG as samples, so the COLD STORE stays right.', 'Pick a FOLLOW UP ON day if there is a next step.', 'Press SAVE CONTACT.'],
+        text: ['A follow-up shows at the top of the list and in REMINDERS on its day. Press DONE when you have made the call. For a complaint, write what was wrong and what you did, then use TRACE + RECALL (5.8) to see who else got that lot.'],
+      },
+      {
+        h: 'LOG A MARKET DAY',
+        steps: ['Log the day\'s sales first in NEW SALE (5.1) with the channel MARKET.', 'Open MARKET DAYS (5.9).', 'Type the hours for the whole day, the kilos taken, the kilos brought back and the stall fee.', 'Press SAVE MARKET DAY.'],
+        text: ['The table shows colones for each hour and the share that came home unsold. Count loading, driving, setting up and packing down in the hours.'],
       },
       { h: 'GOOD TO KNOW', text: ['Every buyer pays cash on delivery. A sale marked NOT PAID YET goes onto MONEY OWED (5.6) and puts that buyer on hold: the app warns you on the next sale and on the pick list, it does not block.'] },
     ],

@@ -175,6 +175,8 @@ export function buildIndex(inp: IndexInput): Doc[] {
   for (const r of rows('standing_orders')) add('order', 'standing_orders', r, `${str(r.buyer)} ${spName(r.species_key)}`, dash(`${str(r.kg)} KG/WEEK`, str(r.channel), r.end_on ? `ENDED ${str(r.end_on)}` : 'RUNNING'), { screen: 'ORDERS', tab: 'ORDERS' })
   for (const r of rows('cash_moves')) add('money', 'cash_moves', r, rowName('cash_moves', r), dash(`₡${Math.round(Number(r.amount_crc) || 0).toLocaleString('en-US')}`, str(r.who), str(r.notes)), { screen: 'MONEY', tab: 'SPEND' })
   for (const r of rows('waste_log')) add('money', 'waste_log', r, rowName('waste_log', r), dash(`${str(r.kg)} KG`, spName(r.species_key), str(r.route), str(r.notes)), { screen: 'MONEY', tab: 'WASTE' })
+  for (const r of rows('buyers')) add('money', 'buyers', r, str(r.name).toUpperCase(), dash('BUYER LIST', str(r.stage).toUpperCase(), str(r.contact), str(r.place), str(r.wants)), { screen: 'TRADE', tab: 'BUYERS' })
+  for (const r of rows('incidents')) add('money', 'incidents', r, rowName('incidents', r), dash(str(r.what), str(r.action), r.fixed_on ? `FIXED ${str(r.fixed_on)}` : 'OPEN'), { screen: 'FACILITY', tab: 'INCIDENTS' })
   for (const r of rows('energy_bills')) add('bill', 'energy_bills', r, `POWER BILL ${str(r.month).slice(0, 7)}`, dash(`${str(r.kwh)} KWH`, `₡${Math.round(Number(r.total_crc) || 0).toLocaleString('en-US')}`, str(r.notes)), { screen: 'LEDGER' })
   for (const r of rows('labour_entries')) add('labour', 'labour_entries', r, dash(str(r.person), str(r.worked_on)).replace(' // ', ' '), dash(`${str(r.hours)} H`, str(r.task), str(r.notes)), { screen: 'LEDGER' })
   return docs

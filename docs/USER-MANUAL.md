@@ -51,7 +51,7 @@
 **5 TRADE DOCK**
 
 - [TRADE DOCK OVERVIEW (5)](#trade-dock-overview-5)
-- [TRADE (5.1 TO 5.3)](#trade-51-to-53)
+- [TRADE (5.1 TO 5.3, 5.9)](#trade-51-to-53-59)
 - [STANDING ORDERS (5.4, 5.5)](#standing-orders-54-55)
 
 **6 BURSAR**
@@ -64,7 +64,7 @@
 
 - [ENGINEERING OVERVIEW (7)](#engineering-overview-7)
 - [POWER GRID (7.1)](#power-grid-71)
-- [FACILITY LOGS (7.2, 7.5 TO 7.8)](#facility-logs-72-75-to-78)
+- [FACILITY LOGS (7.2, 7.5 TO 7.9)](#facility-logs-72-75-to-79)
 - [DECK PLAN (7.3)](#deck-plan-73)
 - [LIFE SUPPORT (7.4)](#life-support-74)
 
@@ -750,14 +750,15 @@ MONEY OWED, SALES TRENDS and TRACE + RECALL are tabs of the MONEY screen. Its pa
 
 - **5.1 NEW SALE**: Log a sale: kilos, buyer and price.
 - **5.2 SALES LOG**: Every sale, and totals by week, species and buyer.
-- **5.3 BUYERS**: Who buys, how much and how often.
+- **5.3 BUYER LIST**: Contacts, prospects, samples, complaints and follow-ups for every buyer.
 - **5.4 STANDING ORDERS**: Weekly orders, the harvest forecast and the pick list.
 - **5.5 PRICE LIST**: The WhatsApp list of what is for sale.
 - **5.6 MONEY OWED**: Who owes what, and receipts.
 - **5.7 SALES TRENDS**: Sales by week, species, channel and buyer.
 - **5.8 TRACE + RECALL**: From a sale back to its lot, cook and strain, and from a lot to every buyer.
+- **5.9 MARKET DAYS**: Kilos taken and brought back, hours, and what a market pays for the day.
 
-## TRADE (5.1 TO 5.3)
+## TRADE (5.1 TO 5.3, 5.9)
 
 *Record sales and see totals and margin.*
 
@@ -765,7 +766,8 @@ MONEY OWED, SALES TRENDS and TRACE + RECALL are tabs of the MONEY screen. Its pa
 
 - **5.1 NEW SALE**: The NEW SALE tab.
 - **5.2 SALES LOG**: The SALES LOG, TOTALS + MARGIN and GUESSES tabs.
-- **5.3 BUYERS**: The BUYERS tab.
+- **5.3 BUYER LIST**: The BUYER LIST tab (BUYERS).
+- **5.9 MARKET DAYS**: The MARKET DAYS tab.
 
 ### RECORD A SALE
 
@@ -780,9 +782,36 @@ MONEY OWED, SALES TRENDS and TRACE + RECALL are tabs of the MONEY screen. Its pa
 
 - **NEW SALE**: The form above.
 - **TOTALS + MARGIN**: Sales by species and channel and the margin against cost.
-- **BUYERS**: Every buyer with what they bought and owe.
+- **BUYER LIST**: One row per buyer or prospect: contact, delivery day, stage, last sale, kilos a week and share of sales. Tap a name to open it. Below it, ALL SALES BY BUYER totals every name in the sales log.
+- **MARKET DAYS**: One line per market: hours, kilos taken and brought back, and the stall fee. It shows what the market paid for each hour of the day.
 - **SALES LOG**: Every sale, newest first.
 - **GUESSES**: Things the app guessed.
+
+### ADD A BUYER OR A PROSPECT
+
+1. Open BUYER LIST (5.3).
+2. Type the name, pick the type and the stage (PROSPECT, BUYING, PAUSED or LOST), and press ADD TO THE LIST.
+3. Tap the name to type the person to ask for, the phone, the delivery day and what they want. Each box saves when you leave it.
+4. A name typed on a sale that is not on the list yet shows ADD TO LIST.
+
+### LOG A SAMPLE, A VISIT OR A COMPLAINT
+
+A follow-up shows at the top of the list and in REMINDERS on its day. Press DONE when you have made the call. For a complaint, write what was wrong and what you did, then use TRACE + RECALL (5.8) to see who else got that lot.
+
+1. Open the buyer on BUYER LIST (5.3).
+2. Under LOG A CONTACT pick what happened.
+3. For a sample, type the species and the fresh kilos. The kilos also go in the WASTE LOG as samples, so the COLD STORE stays right.
+4. Pick a FOLLOW UP ON day if there is a next step.
+5. Press SAVE CONTACT.
+
+### LOG A MARKET DAY
+
+The table shows colones for each hour and the share that came home unsold. Count loading, driving, setting up and packing down in the hours.
+
+1. Log the day's sales first in NEW SALE (5.1) with the channel MARKET.
+2. Open MARKET DAYS (5.9).
+3. Type the hours for the whole day, the kilos taken, the kilos brought back and the stall fee.
+4. Press SAVE MARKET DAY.
 
 ### GOOD TO KNOW
 
@@ -1002,6 +1031,7 @@ Owner only.
 - **7.6 UPKEEP**: Maintenance and cleaning logs.
 - **7.7 CHECKLISTS**: Daily and weekly sign-offs.
 - **7.8 REMINDERS**: The status board and everything due.
+- **7.9 SAFETY**: The incident log and the emergency sheet.
 
 ## POWER GRID (7.1)
 
@@ -1029,19 +1059,20 @@ Owner only.
 
 This board is a planning tool. Flipping a breaker here does not switch real power. Some room placements are guesses until confirmed.
 
-## FACILITY LOGS (7.2, 7.5 TO 7.8)
+## FACILITY LOGS (7.2, 7.5 TO 7.9)
 
 *Power cuts, water tests, upkeep, cleaning, checklists and reminders.*
 
 ### ITS STATIONS
 
-Five stations on ENGINEERING open this screen. Each one shows only its own tabs.
+Six stations on ENGINEERING open this screen. Each one shows only its own tabs.
 
 - **7.2 POWER CUTS**: The POWER CUTS tab.
 - **7.5 WATER**: The WATER tab.
 - **7.6 UPKEEP**: The MAINTENANCE and CLEANING tabs.
 - **7.7 CHECKLISTS**: The CHECKLISTS tab.
 - **7.8 REMINDERS**: The STATUS, REMINDERS and GUESSES tabs.
+- **7.9 SAFETY**: The INCIDENTS and EMERGENCY tabs.
 
 ### THE TABS
 
@@ -1051,6 +1082,8 @@ Five stations on ENGINEERING open this screen. Each one shows only its own tabs.
 - **CHECKLISTS**: Daily or weekly checklists to sign off.
 - **MAINTENANCE**: The upkeep jobs with their intervals and what is overdue.
 - **CLEANING**: The cleaning log with targets per room.
+- **INCIDENTS**: The log of injuries, near misses, equipment failures, food safety problems and theft. Each one stays open until its cause is fixed.
+- **EMERGENCY**: The emergency sheet: who to call, the facts about the farm that matter in a crisis, and what to do in a power cut, a cooling failure, a flood or an injury.
 - **REMINDERS**: Everything due now or soon. You can snooze or download a phone calendar file.
 
 ### WHEN THE POWER GOES OUT
@@ -1061,6 +1094,22 @@ Five stations on ENGINEERING open this screen. Each one shows only its own tabs.
 4. Add fuel used, what was affected, and any losses.
 5. If you forgot to press the button, use LOG A PAST CUT and type the start and end times.
 6. The log counts hours with no grid, hours on the generator and hours fully dark for each month.
+
+### LOG AN INCIDENT OR A NEAR MISS
+
+Log a near miss even when nobody was hurt. An incident still open after 7 days shows in REMINDERS.
+
+1. Open SAFETY (7.9). It opens on INCIDENTS.
+2. Pick the kind, the day and the room.
+3. Write what happened, what you did, and what changes so it does not happen again.
+4. Press SAVE. When the cause is fixed press MARK FIXED TODAY.
+
+### FILL IN THE EMERGENCY SHEET
+
+1. Open SAFETY (7.9) and pick EMERGENCY.
+2. Type a name and a phone number on each line under WHO TO CALL.
+3. Fill in THE FARM: fuel on hand, who holds a key, where the backup cultures are, what to save first.
+4. Press COPY THE SHEET TO PRINT, paste it into a note, print it and post it in the lab and by the generator.
 
 ### GOOD TO KNOW
 

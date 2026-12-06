@@ -197,20 +197,21 @@ export const FARM: GSection[] = [
   },
   {
     key: 'FACILITY',
-    title: 'FACILITY LOGS (7.2, 7.5 TO 7.8)',
+    title: 'FACILITY LOGS (7.2, 7.5 TO 7.9)',
     group: '7 ENGINEERING',
     module: 'FACILITY',
     what: 'Power cuts, water tests, upkeep, cleaning, checklists and reminders.',
     blocks: [
       {
         h: 'ITS STATIONS',
-        text: ['Five stations on ENGINEERING open this screen. Each one shows only its own tabs.'],
+        text: ['Six stations on ENGINEERING open this screen. Each one shows only its own tabs.'],
         items: [
           ['7.2 POWER CUTS', 'The POWER CUTS tab.'],
           ['7.5 WATER', 'The WATER tab.'],
           ['7.6 UPKEEP', 'The MAINTENANCE and CLEANING tabs.'],
           ['7.7 CHECKLISTS', 'The CHECKLISTS tab.'],
           ['7.8 REMINDERS', 'The STATUS, REMINDERS and GUESSES tabs.'],
+          ['7.9 SAFETY', 'The INCIDENTS and EMERGENCY tabs.'],
         ],
       },
       {
@@ -222,6 +223,8 @@ export const FARM: GSection[] = [
           ['CHECKLISTS', 'Daily or weekly checklists to sign off.'],
           ['MAINTENANCE', 'The upkeep jobs with their intervals and what is overdue.'],
           ['CLEANING', 'The cleaning log with targets per room.'],
+          ['INCIDENTS', 'The log of injuries, near misses, equipment failures, food safety problems and theft. Each one stays open until its cause is fixed.'],
+          ['EMERGENCY', 'The emergency sheet: who to call, the facts about the farm that matter in a crisis, and what to do in a power cut, a cooling failure, a flood or an injury.'],
           ['REMINDERS', 'Everything due now or soon. You can snooze or download a phone calendar file.'],
         ],
       },
@@ -235,6 +238,15 @@ export const FARM: GSection[] = [
           'If you forgot to press the button, use LOG A PAST CUT and type the start and end times.',
           'The log counts hours with no grid, hours on the generator and hours fully dark for each month.',
         ],
+      },
+      {
+        h: 'LOG AN INCIDENT OR A NEAR MISS',
+        steps: ['Open SAFETY (7.9). It opens on INCIDENTS.', 'Pick the kind, the day and the room.', 'Write what happened, what you did, and what changes so it does not happen again.', 'Press SAVE. When the cause is fixed press MARK FIXED TODAY.'],
+        text: ['Log a near miss even when nobody was hurt. An incident still open after 7 days shows in REMINDERS.'],
+      },
+      {
+        h: 'FILL IN THE EMERGENCY SHEET',
+        steps: ['Open SAFETY (7.9) and pick EMERGENCY.', 'Type a name and a phone number on each line under WHO TO CALL.', 'Fill in THE FARM: fuel on hand, who holds a key, where the backup cultures are, what to save first.', 'Press COPY THE SHEET TO PRINT, paste it into a note, print it and post it in the lab and by the generator.'],
       },
       {
         h: 'GOOD TO KNOW',

@@ -125,7 +125,7 @@ export async function unlockWithPin(pin: string, now = Date.now(), kv: KV | null
 export const STAFF_DENIED_TABLES: readonly string[] = [
   'sales', 'sale_lots', 'item_prices', 'energy_bills', 'labour_entries', 'standing_orders', 'order_weeks',
   'cash_moves', 'budget_lines', 'waste_log', 'fx_rates', 'edit_log',
-  'tax_filings', 'compliance_items', 'trips',
+  'tax_filings', 'compliance_items', 'trips', 'buyers', 'buyer_log', 'market_days', 'incidents',
 ]
 /** app_settings rows staff may not read: the money plan, the price tables, the household budget and the replacement fund.
  *  Practice, facility and sensor settings stay. */

@@ -81,3 +81,74 @@ alter table public.waste_log add constraint waste_log_route_check check (route i
 
 alter table public.stock_moves add column if not exists batch_no text;
 alter table public.items add column if not exists backup_supplier text;
+
+-- Gap check, bigger builds (6 Dec 2026):
+-- 11. buyers: the buyer list (one row per buyer or prospect: contact, delivery day, stage). Cash on delivery for
+--     everyone, so there is no payment terms column.
+-- 12. buyer_log: samples, visits, complaints, returns and notes for a buyer, with a follow-up day.
+-- 13. market_days: one row per market day (hours, kg taken, kg brought back, stall fee).
+-- 14. incidents: injuries, near misses, equipment failures, food safety, theft.
+-- The emergency sheet is one app_settings row (id 'emergency'): staff may read it.
+create table if not exists public.buyers (
+  id uuid primary key,
+  name text not null,
+  channel text,
+  contact text,
+  phone text,
+  place text,
+  delivery_day integer check (delivery_day is null or (delivery_day >= 1 and delivery_day <= 7)),
+  stage text not null default 'active' check (stage in ('prospect', 'active', 'paused', 'lost')),
+  wants text,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.buyer_log (
+  id uuid primary key,
+  buyer_id uuid not null references public.buyers (id) on delete cascade,
+  day date not null,
+  kind text not null check (kind in ('sample', 'visit', 'complaint', 'return', 'note')),
+  species_key text,
+  kg numeric check (kg is null or kg > 0),
+  lot_codes text[],
+  text text,
+  follow_up_on date,
+  done boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists buyer_log_buyer on public.buyer_log (buyer_id, day);
+
+create table if not exists public.market_days (
+  id uuid primary key,
+  day date not null,
+  place text,
+  hours numeric check (hours is null or (hours > 0 and hours <= 24)),
+  kg_taken numeric check (kg_taken is null or kg_taken > 0),
+  kg_back numeric check (kg_back is null or kg_back >= 0),
+  fee_crc numeric check (fee_crc is null or fee_crc >= 0),
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists market_days_day on public.market_days (day);
+
+create table if not exists public.incidents (
+  id uuid primary key,
+  day date not null,
+  kind text not null check (kind in ('injury', 'near_miss', 'equipment', 'food_safety', 'security', 'other')),
+  room text,
+  what text not null,
+  action text,
+  fixed_on date,
+  who text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists incidents_day on public.incidents (day);
+
+select public.owner_only('public.buyers');
+select public.owner_only('public.buyer_log');
+select public.owner_only('public.market_days');
+select public.owner_only('public.incidents');

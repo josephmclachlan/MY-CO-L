@@ -95,12 +95,13 @@ export const DECKS: readonly Deck[] = [
     stations: [
       { id: 'sale', name: 'NEW SALE', sub: 'LOG A SALE: KG, BUYER, PRICE', screen: 'TRADE', tabs: ['SALE'], related: ['cold', 'pricebook', 'owed', 'buyers'], words: ['NEWSALE'] },
       { id: 'saleslog', name: 'SALES LOG', sub: 'EVERY SALE, AND TOTALS BY WEEK, SPECIES AND BUYER', screen: 'TRADE', tabs: ['LOG', 'TOTALS', 'GUESSES'], related: ['owed', 'trends', 'pnl'], words: ['SALESLOG'] },
-      { id: 'buyers', name: 'BUYERS', sub: 'WHO BUYS, HOW MUCH AND HOW OFTEN', screen: 'TRADE', tabs: ['BUYERS'], related: ['orders', 'owed', 'trends'] },
+      { id: 'buyers', name: 'BUYER LIST', sub: 'CONTACTS, PROSPECTS, SAMPLES, COMPLAINTS AND FOLLOW-UPS', screen: 'TRADE', tabs: ['BUYERS'], related: ['orders', 'owed', 'trends', 'market'], words: ['BUYERS', 'CLIENTS', 'CUSTOMERS', 'PROSPECTS'] },
       { id: 'orders', name: 'STANDING ORDERS', sub: 'WEEKLY ORDERS, FORECAST AND PICK LIST', screen: 'ORDERS', tabs: ['ORDERS', 'FORECAST', 'PICK', 'GUESSES'], related: ['cold', 'harvest', 'runplan', 'pricelist'], words: ['STANDINGORDERS'] },
       { id: 'pricelist', name: 'PRICE LIST', sub: 'THE WHATSAPP LIST OF WHAT IS FOR SALE', screen: 'ORDERS', tabs: ['LIST'], related: ['pricebook', 'buyers'] },
       { id: 'owed', name: 'MONEY OWED', sub: 'WHO OWES WHAT, AND RECEIPTS', screen: 'MONEY', tabs: ['OWED', 'RECEIPTS'], related: ['saleslog', 'buyers', 'cash'], words: ['MONEYOWED'] },
       { id: 'trends', name: 'SALES TRENDS', sub: 'SALES BY WEEK, SPECIES, CHANNEL AND BUYER', screen: 'MONEY', tabs: ['TRENDS'], related: ['saleslog', 'pnl'], words: ['SALESTRENDS'] },
       { id: 'trace', name: 'TRACE + RECALL', sub: 'FROM A SALE BACK TO ITS LOT, COOK AND STRAIN', screen: 'MONEY', tabs: ['TRACE'], related: ['lots', 'cooks', 'stock', 'buyers'], words: ['TRACE AND RECALL', 'TRACERECALL'] },
+      { id: 'market', name: 'MARKET DAYS', sub: 'KILOS TAKEN, BROUGHT BACK, HOURS AND WHAT A MARKET PAYS', screen: 'TRADE', tabs: ['MARKET'], related: ['sale', 'waste', 'trips', 'buyers'], words: ['MARKET', 'FERIA', 'MARKETDAYS'] },
     ],
   },
   {
@@ -139,6 +140,7 @@ export const DECKS: readonly Deck[] = [
       { id: 'upkeep', name: 'UPKEEP', sub: 'MAINTENANCE AND CLEANING LOGS', screen: 'FACILITY', tabs: ['MAINTENANCE', 'CLEANING'], related: ['checklists', 'reminders'] },
       { id: 'checklists', name: 'CHECKLISTS', sub: 'DAILY AND WEEKLY SIGN-OFFS', screen: 'FACILITY', tabs: ['CHECKLISTS'], related: ['today', 'reminders'] },
       { id: 'reminders', name: 'REMINDERS', sub: 'THE STATUS BOARD AND EVERYTHING DUE', screen: 'FACILITY', tabs: ['STATUS', 'REMINDERS', 'GUESSES'], related: ['today', 'upkeep'] },
+      { id: 'safety', name: 'SAFETY', sub: 'INCIDENT LOG AND THE EMERGENCY SHEET', screen: 'FACILITY', tabs: ['INCIDENTS', 'EMERGENCY'], related: ['cuts', 'checklists', 'upkeep'], words: ['INCIDENTS', 'EMERGENCY', 'ACCIDENT', 'NEARMISS'] },
     ],
   },
   {
