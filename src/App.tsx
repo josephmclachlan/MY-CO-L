@@ -1213,7 +1213,7 @@ export default function App() {
   if (view.name === 'module' && view.idx === SPEC_IDX)
     hints.module = 'TAP A SPECIES IN THE LIST // LEFT/RIGHT ARROWS OR TYPE A TAB (CLIMATE) // WHY? SHOWS THE SOURCE // F2 MENU'
   if (view.name === 'module' && view.idx === SEQ_IDX)
-    hints.module = 'SET BAGS, PICK SPECIES, THEN INITIATE OR COMMIT RUN TO CARGO // F2 MENU'
+    hints.module = 'SET CART LOAD AND SPECIES, SAVE THE PLAN, THEN INITIATE OR COMMIT RUN TO CARGO // F2 MENU'
   if (view.name === 'module' && view.idx === CARGO_IDX)
     hints.module = 'TAP AN ITEM TO RECEIVE, USE OR COUNT IT // TYPE REORDER OR CARGO // F2 MENU'
 

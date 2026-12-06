@@ -177,15 +177,17 @@ export const FARM: GSection[] = [
     blocks: [
       {
         h: 'WHAT IT DOES',
-        text: ['You say how many bags and which species. The planner shows how the steam box cart fills, how many bags each species gets, and what stock the run uses.'],
+        text: ['The SPAWN SPLIT CALCULATOR: you set the cart load and the blocks of each species. It works out the spawn to order from each supplier, the cost, the cart levels (6 levels of 25) and the expected harvest and sales. It also shows what stock the run uses.'],
       },
       {
         h: 'MAKE A PLAN',
         steps: [
-          'Type the number of bags under BAGS THIS RUN, or tap 130 STANDARD.',
-          'Pick SINGLE (one species) or MULTI (a mix) under SUGGESTED RUNS.',
-          'For a mix, tick the species under SPECIES IN THIS RUN. The ALLOTMENT list shows each share.',
-          'The second slot is a small fixed run (16 bags a week) of one extra species of your pick.',
+          'Type the CART LOAD in blocks, or tap a preset: 30, 60, 130 STANDARD, 132 or 150 FULL CART. Every species keeps its share.',
+          'Change any species with - and + (one bag at a time) or type its blocks. The load follows.',
+          'ADD SPECIES puts another species or supplier in. REMOVE takes one out. SOURCE changes the supplier.',
+          'WHOLE BAGS ONLY keeps each species a whole number of 500 g bags, so no spawn is left over. BLOCKS PER 500 G BAG is 3 (about 167 g a block); change it if you spawn heavier or lighter.',
+          'SPAWN ORDER BY SUPPLIER lists the bags or kg and the cost for each supplier. FungusLab prices add 13% IVA; shipping is extra.',
+          'Press SAVE AS WEEKLY PLAN to make every screen use the split, or SAVE FOR THIS KNOCK for one week only. DECIDED 130 SPLIT puts back 26 white, 26 grey, 46 lion\'s mane, 16 golden, 16 pink.',
           'Press INITIATE PRODUCTION SEQUENCE to run the animation of the plan (optional).',
           'Press COMMIT RUN TO CARGO to book the stock out of the SUPPLY MANIFEST (4.1). The manifest lists the run and can undo it. If it has no counts yet the stock will show as negative: count it first with STOCK TAKE.',
         ],
