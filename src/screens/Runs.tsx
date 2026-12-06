@@ -324,7 +324,8 @@ function Trends({ d, x, set }: { d: RunsData; x: RunsState; set: SetRuns }) {
   for (const r of runs) {
     const yf = runValue(r, yv)
     const xf = xOf(r, true)
-    if (yf !== null && xf !== null) {
+    // Only a run whose growing is over goes into the line, even when both figures are already known.
+    if (r.final && yf !== null && xf !== null) {
       done.push({ key: r.id, x: xf, y: yf, title: `${r.code} ${speciesName(r.species)}` })
       continue
     }
@@ -409,7 +410,7 @@ function Compare({ d, x, set }: { d: RunsData; x: RunsState; set: SetRuns }) {
     return k && dim!.id === 'species' ? speciesName(k) : k
   }
   const sortKey = (k: string) => (band ? Number(k.split(' ')[0]) : 0)
-  const groups = groupMeans(runs, keyOf, (r) => runValue(r, mv)).sort((a, b) => (band ? sortKey(a.key) - sortKey(b.key) : (b.mean ?? 0) - (a.mean ?? 0)))
+  const groups = groupMeans(runs, keyOf, (r) => (r.final ? runValue(r, mv) : null)).sort((a, b) => (band ? sortKey(a.key) - sortKey(b.key) : (b.mean ?? 0) - (a.mean ?? 0)))
   const best = groups.filter((g) => !g.few && g.mean !== null)
   const top = best.length >= 2 ? (mv.good === 'low' ? [...best].sort((a, b) => (a.mean as number) - (b.mean as number))[0] : [...best].sort((a, b) => (b.mean as number) - (a.mean as number))[0]) : null
   const label = band ? `${band.label} (BANDS OF ${band.step} ${band.unit})` : dim!.label

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { niceTicks, shortNum, useWidth } from './Charts'
 import type { Fit } from '../lib/runstats'
 
@@ -40,6 +40,8 @@ export function ScatterFit({
 }) {
   const [box, w] = useWidth(220)
   const [hover, setHover] = useState<number | null>(null)
+  // On a touch screen the first tap on a dot reads it and the second tap opens it. A mouse click opens at once.
+  const tap = useRef<{ touch: boolean; was: number | null }>({ touch: false, was: null })
   const narrow = w < 420
   const H = narrow ? Math.max(170, height - 30) : height
   const padL = narrow ? 40 : 50
@@ -87,9 +89,11 @@ export function ScatterFit({
     })
     return best >= 0 && bd < 40 * 40 ? best : null
   }
-  const at = (e: { clientX: number; clientY: number; currentTarget: SVGSVGElement }) => {
+  const at = (e: { clientX: number; clientY: number; currentTarget: SVGSVGElement }): number | null => {
     const r = e.currentTarget.getBoundingClientRect()
-    setHover(nearest(e.clientX - r.left, e.clientY - r.top))
+    const i = nearest(e.clientX - r.left, e.clientY - r.top)
+    setHover(i)
+    return i
   }
   const line =
     fit && fit.slope !== null && fit.intercept !== null && dots.length >= 2
@@ -111,7 +115,7 @@ export function ScatterFit({
             {cur.open ? ' // STILL GROWING' : ''}
           </>
         ) : (
-          <span className="dim">{narrow ? 'TOUCH' : 'POINT AT'} A DOT TO READ IT{onPick ? ', TAP TO OPEN THE RUN' : ''}.</span>
+          <span className="dim">{narrow ? 'TOUCH' : 'POINT AT'} A DOT TO READ IT{onPick ? (narrow ? ', TOUCH IT AGAIN TO OPEN THE RUN' : ', CLICK TO OPEN THE RUN') : ''}.</span>
         )}
       </div>
       <svg
@@ -121,9 +125,17 @@ export function ScatterFit({
         role="img"
         aria-label={`${label}: ${dots.length} runs`}
         onPointerMove={at}
-        onPointerDown={at}
+        onPointerDown={(e) => {
+          tap.current = { touch: e.pointerType !== 'mouse', was: hover }
+          at(e)
+        }}
         onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(null)}
-        onClick={() => hover !== null && onPick?.(dots[hover].key)}
+        onClick={(e) => {
+          const i = at(e)
+          if (i === null) return
+          if (tap.current.touch && tap.current.was !== i) return
+          onPick?.(dots[i].key)
+        }}
         className={onPick ? 'cx-pickable' : ''}
       >
         {yt.map((t) => (
