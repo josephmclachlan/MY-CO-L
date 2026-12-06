@@ -774,9 +774,10 @@ MONEY OWED, SALES TRENDS and TRACE + RECALL are tabs of the MONEY screen. Its pa
 1. Open NEW SALE (5.1).
 2. Pick or type the BUYER, the channel (MARKET, RESTAURANT, SHOP, DIRECT, DELIVERY, OTHER), the species and FRESH or DRIED. Turkey tail is sold dried, so picking it switches to DRIED.
 3. Type the weight in KG and the grade. The price per kg box may be empty and show BUILT-IN with a price: leave it for that price, or type your own if this sale differs. Set the built-in prices in PRICE BOOK.
-4. Optionally type the lot codes (B1020 L1022). They are what lets TRACE find who got a lot.
-5. Choose PAID ON DELIVERY or NOT PAID YET.
-6. Press SAVE SALE. UNDO reverses it.
+4. Check the IVA line. A restaurant or shop is set to PRICE + IVA: at 13,000 a kilo the buyer pays 14,690 and you keep 13,000. The market and private buyers are set to IVA INSIDE THE PRICE: one final price. The line shows what the buyer pays, the IVA for Hacienda and what you keep.
+5. Optionally type the e-invoice number and the lot codes (B1020 L1022). Lot codes are what lets TRACE find who got a lot.
+6. Choose PAID ON DELIVERY or NOT PAID YET.
+7. Press SAVE SALE. UNDO reverses it.
 
 ### THE TABS
 
@@ -812,6 +813,10 @@ The table shows colones for each hour and the share that came home unsold. Count
 2. Open MARKET DAYS (5.9).
 3. Type the hours for the whole day, the kilos taken, the kilos brought back and the stall fee.
 4. Press SAVE MARKET DAY.
+
+### IVA IN THE NUMBERS
+
+The amount on a sale is always the total the buyer pays. Totals, trends, margins and PROFIT AND LOSS count what you keep, with the IVA left out. MONEY OWED, receipts and CASH FLOW show the whole amount. TAX CALENDAR (6.10) shows the IVA you are holding for Hacienda.
 
 ### GOOD TO KNOW
 
@@ -910,7 +915,7 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **TRACE + RECALL**: Type a lot to see every buyer who got it, or a buyer to see their lots.
 - **WHAT-IF PLANNER**: Change bags, price, blocks lost or costs and see profit and the break-even point. The INCOME GOAL box works back from what you want in hand to bags a week.
 - **HOUSEHOLD BUDGET**: What your household needs each month, in three scenarios side by side. The app adds your CCSS and income tax and shows the bags a week, kilos to sell and steam carts for each one.
-- **TAX CALENDAR**: Every return due to Hacienda and every permit or renewal you add, with the due day. Tap a line to see what to have ready and to mark it filed.
+- **TAX CALENDAR**: Every return due to Hacienda and every permit or renewal you add, with the due day. Tap a line to see what to have ready, what filing late costs, and to mark it filed. A return is due even when there is nothing to pay. The IVA box shows the IVA charged on sales, the IVA paid on purchases and what to set aside for the four-month return.
 - **REPLACEMENT FUND**: Your equipment, what each item costs to replace and how long it lasts. It shows what to set aside each month and for each block.
 - **TRIP LOG (KM)**: Kilometres driven for the farm. It shows what delivery costs for each kilo sold.
 - **GUESSES**: The figures the app guessed (age bands, how much power grows with bags, and so on) for you to check.
@@ -961,6 +966,15 @@ Set the colones per kilometre once. The books still use the real fuel invoices y
 1. Open TRIP LOG (6.12).
 2. Type the day, the kilometres there and back, and what the trip was for.
 3. Press SAVE TRIP.
+
+### LOG A PURCHASE WITH ITS IVA
+
+IVA only counts against what you owe when the supplier gave an e-invoice in your name. The cost in PROFIT AND LOSS is the amount less that IVA.
+
+1. Open CASH FLOW (6.2) and pick SPENDING + CASH IN.
+2. Type the day, the line and the whole amount you paid.
+3. Under IVA ON THE INVOICE press WORK OUT 13%, or WORK OUT 1% for a farm input bought at the reduced rate, or type the IVA shown on the invoice.
+4. Type the e-invoice number and press SAVE.
 
 ### CLOSE THE MONTH
 

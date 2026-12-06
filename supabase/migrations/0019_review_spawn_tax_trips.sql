@@ -152,3 +152,11 @@ select public.owner_only('public.buyers');
 select public.owner_only('public.buyer_log');
 select public.owner_only('public.market_days');
 select public.owner_only('public.incidents');
+
+-- IVA (6 Dec 2026): mushrooms carry 13%. amount_crc stays the TOTAL paid; iva_crc is the IVA inside it.
+-- 15. sales.iva_crc and sales.invoice_no (the electronic invoice number).
+-- 16. cash_moves.iva_crc and cash_moves.invoice_no (IVA on a supplier's e-invoice, which comes off what is owed).
+alter table public.sales add column if not exists iva_crc numeric check (iva_crc is null or iva_crc >= 0);
+alter table public.sales add column if not exists invoice_no text;
+alter table public.cash_moves add column if not exists iva_crc numeric check (iva_crc is null or iva_crc >= 0);
+alter table public.cash_moves add column if not exists invoice_no text;

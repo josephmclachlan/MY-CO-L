@@ -22,6 +22,7 @@ import { addDays, type BlockLot, type Culture, type GrainRun, type Strain } from
 import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
 import { goalTax } from '../lib/crtax'
 import { houseTotals } from '../lib/household'
+import { ivaOf, withIva } from '../lib/iva'
 import { HouseholdTab, useHousehold } from './MoneyHome'
 import { ReserveTab, TaxTab, TripsTab } from './MoneyTax'
 import { CART_BLOCKS } from '../lib/spawncalc'
@@ -465,18 +466,25 @@ function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedg
   const [amt, setAmt] = useState('')
   const [who, setWho] = useState('')
   const [notes, setNotes] = useState('')
+  const [iva, setIva] = useState('')
+  const [invoice, setInvoice] = useState('')
   const [all, setAll] = useState(false)
   const lines = TYPED_LINES.filter((l) => l.kind === kind)
+  // IVA can only be claimed on a real cost of the farm: not on tax paid, owner's pay or loan payments.
+  const canIva = kind === 'out' && (!!LINES.find((l) => l.id === line)?.pnl || line === 'equipment')
+  const ivaAt = (pct: number) => { const a = num(amt); if (a !== null && a > 0) setIva(String(withIva(a, 'inside', pct).iva)) }
   const list = useMemo(() => [...d.moves].sort((a, b) => b.day.localeCompare(a.day) || (b.created_at ?? '').localeCompare(a.created_at ?? '')), [d.moves])
   const m = monthOf(d.today)
   const thisMonth = LINES.filter((l) => bookGet(d.cash, m, l.id)).map((l) => ({ l, v: bookGet(d.cash, m, l.id) }))
   const save = () =>
     void run(`${kind === 'out' ? 'SPENT' : 'CASH IN'} ${fmtCrc(num(amt) ?? 0)} // ${lineLabel(line)}`, async () => {
-      await addMove(store, { day, line, amount: num(amt), who, notes })
+      await addMove(store, { day, line, amount: num(amt), who, notes, iva: canIva ? num(iva) : null, invoice: canIva ? invoice : null })
     }).then((ok) => {
       if (ok) {
         setAmt('')
         setNotes('')
+        setIva('')
+        setInvoice('')
       }
     })
   return (
@@ -497,6 +505,18 @@ function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedg
           <label className="ck-field"><span>₡ AMOUNT</span><input inputMode="decimal" value={amt} placeholder="0" onChange={(e) => setAmt(e.target.value)} />{num(amt) !== null && <em>{fmtUsd(num(amt) as number, d.fx.rate(day))} AT ₡{d.fx.rate(day)} ON {day}</em>}</label>
           <label className="ck-field"><span>{kind === 'out' ? 'PAID TO' : 'FROM'}</span><input value={who} placeholder="OPTIONAL" onChange={(e) => setWho(e.target.value)} /></label>
         </div>
+        {canIva && (
+          <div className="ck-fields ck-quick">
+            <label className="ck-field">
+              <span>IVA ON THE INVOICE ₡ (INSIDE THE AMOUNT)</span>
+              <input inputMode="decimal" aria-label="IVA on the invoice" value={iva} placeholder="0 IF NONE OR NO E-INVOICE" onChange={(e) => setIva(e.target.value)} />
+              <em>
+                <button type="button" className="ck-link" onClick={() => ivaAt(13)}>WORK OUT 13%</button> // <button type="button" className="ck-link" onClick={() => ivaAt(1)}>WORK OUT 1% (FARM INPUT)</button> // <button type="button" className="ck-link" onClick={() => setIva('')}>NONE</button>
+              </em>
+            </label>
+            <label className="ck-field"><span>E-INVOICE NUMBER</span><input value={invoice} maxLength={60} placeholder="OPTIONAL" onChange={(e) => setInvoice(e.target.value)} /><em>IVA ONLY COUNTS AGAINST WHAT YOU OWE HACIENDA WITH AN E-INVOICE IN YOUR NAME.</em></label>
+          </div>
+        )}
         <label className="ck-field"><span>NOTES</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <button type="button" className="btn on lg-save" onClick={save}>SAVE</button>
         <div className="dim tiny">
@@ -548,7 +568,7 @@ function MoveRow({ m, say }: { m: CashMove; say: Say }) {
     <tr>
       <td>{m.day}</td>
       <td>{l?.kind === 'in' ? 'IN: ' : ''}{lineLabel(m.line)}</td>
-      <td>{fmtCrc(Number(m.amount_crc))}</td>
+      <td>{fmtCrc(Number(m.amount_crc))}{ivaOf(m) > 0 ? <small className="dim"> IVA {fmtCrc(ivaOf(m))}</small> : null}</td>
       <td className="hide-sm">{m.who ?? '--'}</td>
       <td className="hide-sm">{m.notes ?? '--'}</td>
       <td className="mn-act">

@@ -1,6 +1,6 @@
 // Tax calendar: every date below was checked by hand against a calendar.
 import { describe, expect, it } from 'vitest'
-import { addMonthsIso, alerts, calendar, checkItem, completeItem, duesBetween, duesOfYear, easter, isWorkingDay, roll, stateOf, type ComplianceItem, type Filing } from './compliance'
+import { addMonthsIso, alerts, calendar, checkItem, completeItem, duesBetween, duesOfYear, easter, isWorkingDay, LATE_FINE_CRC, LATE_FINE_SELF_CRC, LATE_TEXT, OB, roll, stateOf, type ComplianceItem, type Filing } from './compliance'
 
 const filing = (obligation: string, period: string, filed_on = '2027-01-10'): Filing => ({ id: `${obligation}-${period}`, obligation, period, due_on: null, filed_on, amount_crc: null, reference: null, notes: null, who: null })
 const item = (p: Partial<ComplianceItem> & { id: string; due_on: string }): ComplianceItem => ({ name: 'Patente', authority: 'Muni', repeat_months: 3, notes: null, active: true, ...p })
@@ -31,7 +31,6 @@ describe('built-in due dates', () => {
   it('the first returns after the general regime began on 1 Sep 2026', () => {
     const d = duesBetween('2026-12-06', '2027-12-31').filter((x) => !x.obligation.habit)
     expect(d.map((x) => [x.key, x.due])).toEqual([
-      ['parciales:2026-P3', '2026-12-31'], // Thursday
       ['iva-rea:2026-C3', '2027-01-15'], // Sep-Dec 2026, Friday
       ['renta:2026', '2027-03-15'], // Monday
       ['iva-rea:2027-C1', '2027-05-17'], // 15 May is a Saturday
@@ -40,6 +39,22 @@ describe('built-in due dates', () => {
       ['parciales:2027-P2', '2027-09-30'], // Thursday
       ['parciales:2027-P3', '2027-12-31'], // Friday
     ])
+  })
+  it('advance payments start in the second tax year; the first income tax return starts on the regime day', () => {
+    expect(duesOfYear(2026).some((x) => x.obligation.id === 'parciales')).toBe(false)
+    expect(duesOfYear(2027).filter((x) => x.obligation.id === 'parciales')).toHaveLength(3)
+    expect(duesBetween('2027-01-01', '2027-12-31').find((x) => x.key === 'renta:2026')).toMatchObject({ from: '2026-09-01', to: '2026-12-31', due: '2027-03-15' })
+    expect(duesBetween('2028-01-01', '2028-12-31').find((x) => x.key === 'renta:2027')).toMatchObject({ from: '2027-01-01', to: '2027-12-31', due: '2028-03-15' })
+    // Sep-Dec 2027: 15 Jan 2028 is a Saturday
+    expect(duesBetween('2028-01-01', '2028-12-31').find((x) => x.key === 'iva-rea:2027-C3')!.due).toBe('2028-01-17')
+  })
+  it('the late-filing fine: half a base salary, a fifth of that when filed and paid before Hacienda acts', () => {
+    expect(LATE_FINE_CRC).toBe(231100)
+    expect(LATE_FINE_SELF_CRC).toBe(46220)
+    expect(LATE_TEXT).toContain('₡231,100')
+    expect(LATE_TEXT).toContain('₡46,220')
+    expect(OB.get('iva-rea')).toMatchObject({ sure: 'OK', late: LATE_TEXT })
+    expect(OB.get('parciales')!.sure).toBe('CHECK')
   })
   it('periods that ended before the regime started are left out', () => {
     expect(duesBetween('2026-01-01', '2026-12-05').some((x) => x.obligation.id === 'iva-rea')).toBe(false)
@@ -76,7 +91,7 @@ describe('status and the calendar', () => {
     const c = calendar({ today: '2026-12-28', filings: [], items: [item({ id: 'a', due_on: '2027-01-10' })] })
     const a = alerts(c).map((r) => r.key)
     expect(a).toContain('iva-rea:2026-C3') // 18 days
-    expect(a).toContain('parciales:2026-P3') // 3 days
+    expect(a).not.toContain('parciales:2026-P3') // no advance payments in the first tax year
     expect(a).toContain('item:a:2027-01-10')
     expect(a).not.toContain('books:2026-12') // 8 days away, a habit
     expect(alerts(calendar({ today: '2027-01-03', filings: [], items: [] })).map((r) => r.key)).toContain('books:2026-12')

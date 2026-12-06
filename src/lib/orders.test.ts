@@ -544,20 +544,23 @@ describe('mock trial: deliveries become sales paid on the day', () => {
     const lines = () => orderLines(od(st), wk(st), '2026-11-09')
     const L = (id: string) => lines().find((l) => l.order.id === id)!
     expect(fillRate(lines(), sales(st))).toMatchObject({ orderedKg: 17, deliveredKg: 0, pct: 0, lines: 3, done: 0 })
-    // Casa: 9.5 kg delivered instead of 10 -> 9.5 x 11,500 = 109,250
+    // Casa (a restaurant, quoted plus IVA): 9.5 kg delivered instead of 10 -> 9.5 x 11,500 = 109,250, + 13% IVA 14,203 = 123,453 to collect
     const s = await st.action('DELIVER CASA', () => deliverLine(st, L(casa.id), sales(st), 9.5, '2026-11-13', ['B1020']))
-    expect(s).toMatchObject({ order_id: casa.id, buyer: 'Casa Verde', kg: 9.5, amount_crc: 109250, sold_on: '2026-11-13', species_key: 'blue-oyster', channel: 'restaurant', lot_codes: ['B1020'] })
+    expect(s).toMatchObject({ order_id: casa.id, buyer: 'Casa Verde', kg: 9.5, amount_crc: 123453, iva_crc: 14203, sold_on: '2026-11-13', species_key: 'blue-oyster', channel: 'restaurant', lot_codes: ['B1020'] })
     expect(deliveredFor(L(casa.id), sales(st))).toHaveLength(1)
     await expect(st.action('AGAIN', () => deliverLine(st, L(casa.id), sales(st)))).rejects.toThrow('ALREADY HAS A DELIVERY')
     await expect(st.action('ZERO', () => deliverLine(st, L(brisa.id), sales(st), 0))).rejects.toThrow('KG DELIVERED')
-    // all the rest for Friday + Saturday in ONE undo step: Brisa 4 x 13,800 = 55,200; Mar 3 x 11,500 = 34,500
+    // all the rest for Friday + Saturday in ONE undo step: Brisa (a shop, plus IVA) 4 x 13,800 = 55,200 + 7,176 = 62,376;
+    // Mar (the market, one final price with the IVA inside) 3 x 11,500 = 34,500, of which 3,969 is IVA
     const n = await st.action('DELIVER ALL', () => deliverAll(st, lines(), sales(st)))
     expect(n).toBe(2)
     expect(sales(st)).toHaveLength(3)
     const f = fillRate(lines(), sales(st))
     expect(f.done).toBe(3)
     close(f.deliveredKg, 9.5 + 4 + 3, 8)
-    expect(f.deliveredCrc).toBe(109250 + 55200 + 34500)
+    expect(sales(st).find((x) => x.buyer === 'Brisa')).toMatchObject({ amount_crc: 62376, iva_crc: 7176 })
+    expect(sales(st).find((x) => x.buyer === 'Mar')).toMatchObject({ amount_crc: 34500, iva_crc: 3969 })
+    expect(f.deliveredCrc).toBe(123453 + 62376 + 34500)
     close(f.pct as number, (16.5 / 17) * 100, 6)
     await expect(st.action('NONE', () => deliverAll(st, lines(), sales(st)))).rejects.toThrow('NOTHING LEFT')
     expect(await st.undo()).toBe('DELIVER ALL')

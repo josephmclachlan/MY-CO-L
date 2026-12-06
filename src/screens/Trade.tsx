@@ -20,6 +20,8 @@ import { useRates } from '../store/useRates'
 import { holdFor, nextReceiptNo, owed, PAYMENT_RULE, payStatus, paidDay } from '../lib/money'
 import { todayIso } from '../lib/xeno'
 import { BuyersTab, MarketTab } from './TradeBuyers'
+import { IVA_MODES, ivaModeFor, ivaOf, netOf, withIva, type IvaMode } from '../lib/iva'
+import { useMoneySettings } from '../store/useMoney'
 
 // TRADE: sales. Quick entry on a phone, totals and charts by channel and product, margin against LEDGER.
 
@@ -139,17 +141,24 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
   const [lots, setLots] = useState('')
   const [notes, setNotes] = useState('')
   const [unpaid, setUnpaid] = useState(false)
+  const [invoice, setInvoice] = useState('')
+  // IVA: businesses are quoted plus IVA, the feria and private buyers pay a final price. null = follow the channel.
+  const [ivaPick, setIvaPick] = useState<IvaMode | null>(null)
+  const { ivaPct } = useMoneySettings()
+  const ivaMode: IvaMode = ivaPct > 0 ? ivaPick ?? ivaModeFor(channel, ivaPct) : 'none'
   const rt = useRates()
   const def = salePrice(sp, form, rt)
   const k = num(kg)
   const pr = num(price) ?? def.price
   const auto = k !== null && pr !== null ? Math.round(k * pr) : null
-  const amt = num(amount) ?? auto
+  const base = num(amount) ?? auto
+  const split = base === null ? null : withIva(base, ivaMode, ivaPct)
+  const amt = split ? split.total : null
   const codes = parseLots(lots)
   const known = new Set(lotCodes.map((c) => c.toUpperCase()))
   const odd = codes.filter((c) => !lotLooksRight(c) || (known.size > 0 && !known.has(c)))
   const c = cost(sp)
-  const mg = form === 'fresh' && c.perKg !== null && k && amt ? amt - c.perKg * k : null
+  const mg = form === 'fresh' && c.perKg !== null && k && split && split.net ? split.net - c.perKg * k : null
   const names = useMemo(() => buyers(sales).map((b) => b.name), [sales])
   const ow = useMemo(() => owed(sales, todayIso()), [sales])
   const hold = holdFor(ow, buyer)
@@ -161,7 +170,10 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
     if (last.species_key) setSp(last.species_key)
     setForm(last.form)
     if (last.grade) setGrade(last.grade)
-    if (Number(last.kg) > 0 && last.form === 'fresh') setPrice(String(Math.round(Number(last.amount_crc) / Number(last.kg))))
+    // The price box holds the price as quoted: before IVA for a business, final for anyone else.
+    const lastMode = ivaModeFor(last.channel, ivaPct)
+    if (Number(last.kg) > 0 && last.form === 'fresh') setPrice(String(Math.round((lastMode === 'top' ? netOf(last) : Number(last.amount_crc)) / Number(last.kg))))
+    setIvaPick(null)
   }
 
   const save = async () => {
@@ -177,6 +189,8 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
       grade,
       kg: k,
       amount_crc: amt,
+      iva_crc: split && split.iva > 0 ? split.iva : null,
+      invoice_no: invoice.trim().slice(0, 60) || null,
       lot_codes: codes.length ? codes : null,
       notes: notes.trim() || null,
       pay_status: unpaid ? 'owed' : 'paid',
@@ -192,6 +206,7 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
       setAmount('')
       setLots('')
       setNotes('')
+      setInvoice('')
     } catch (e) {
       say(e instanceof Error ? e.message.toUpperCase() : 'SAVE FAILED', true)
     }
@@ -214,7 +229,7 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
           </div>
         )}
         <datalist id="tr-buyers">{names.map((n) => <option key={n} value={n} />)}</datalist>
-        <div className="ck-field"><span>CHANNEL <Guess /></span><Buttons value={channel} options={CHANNELS} onPick={setChannel} /></div>
+        <div className="ck-field"><span>CHANNEL <Guess /></span><Buttons value={channel} options={CHANNELS} onPick={(c2) => (setChannel(c2), setIvaPick(null))} /></div>
         <label className="ck-field">
           <span>SPECIES</span>
           <Select value={sp} onChange={(e) => (setForm(formAfterPick(sp, e.target.value, form)), setSp(e.target.value), setPrice(''))}>
@@ -233,11 +248,27 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
             <em>{def.price ? `${def.mine ? 'YOUR PRICE' : 'BUILT-IN'} ${fmtCrc(def.price)}. ` : 'NO PRICE SET. '}<button type="button" className="ck-link" onClick={onOpenPrices}>SET PRICES</button></em>
           </label>
           <label className="ck-field">
-            <span>₡ AMOUNT</span>
+            <span>{ivaMode === 'top' ? '₡ AMOUNT BEFORE IVA' : '₡ AMOUNT'}</span>
             <input inputMode="decimal" value={amount} placeholder={auto !== null ? String(auto) : ''} onChange={(e) => setAmount(e.target.value)} />
             {amt !== null && <em>{fmtUsd(amt, rate(day))} AT ₡{rate(day)}{!amount && auto !== null ? ' // KG X PRICE' : ''}</em>}
           </label>
         </div>
+        {ivaPct > 0 && (
+          <div className="ck-field">
+            <span>IVA {ivaPct}%</span>
+            <Buttons value={ivaMode} options={IVA_MODES} onPick={setIvaPick} />
+            {split && (
+              <em data-testid="iva-split">
+                {ivaMode === 'none' ? `BUYER PAYS ${fmtCrc(split.total)}. NO IVA ON THIS SALE.` : `BUYER PAYS ${fmtCrc(split.total)} // IVA FOR HACIENDA ${fmtCrc(split.iva)} // YOU KEEP ${fmtCrc(split.net)}`}
+              </em>
+            )}
+            <em>{ivaMode === 'top' ? 'RESTAURANTS, HOTELS AND SHOPS: THE PRICE IS QUOTED PLUS IVA. THEY CLAIM IT BACK.' : ivaMode === 'inside' ? 'FERIA AND PRIVATE BUYERS: ONE FINAL PRICE WITH THE IVA INSIDE IT.' : 'ONLY FOR A SALE THAT TRULY CARRIES NO IVA.'}</em>
+          </div>
+        )}
+        <label className="ck-field">
+          <span>E-INVOICE NUMBER (OPTIONAL)</span>
+          <input value={invoice} maxLength={60} placeholder="THE NUMBER ON THE FACTURA ELECTRONICA" onChange={(e) => setInvoice(e.target.value)} />
+        </label>
         <label className="ck-field">
           <span>LOT CODES (E.G. B1020 L1022) // NEEDED FOR TRACE AND RECALL</span>
           <input list="tr-lots" value={lots} onChange={(e) => setLots(e.target.value)} />
@@ -247,7 +278,7 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
         <label className="ck-field"><span>NOTES</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         {mg !== null && amt && (
           <div className={`lg-check ${mg < 0 ? 'warn' : ''}`}>
-            MARGIN {fmtCrc(mg)} ({((mg / amt) * 100).toFixed(0)}%) AT LEDGER COST {fmtCrc(c.perKg as number)}/KG <Tag b={c.basis} />
+            MARGIN {fmtCrc(mg)} ({((mg / (split?.net || amt)) * 100).toFixed(0)}%) AT LEDGER COST {fmtCrc(c.perKg as number)}/KG <Tag b={c.basis} />
           </div>
         )}
         <div className="ck-field">
@@ -420,7 +451,7 @@ function Log({ sales, rate, say }: { sales: Sale[]; rate: Rate; say: Say }) {
       {sales.length === 0 ? <div className="dim">NO SALES YET.</div> : (
         <div className="ck-scroll">
           <table className="lg-table">
-            <thead><tr><th>DAY</th><th>BUYER</th><th>CHANNEL</th><th>PRODUCT</th><th>GRADE</th><th>KG</th><th>₡</th><th>₡/KG</th><th>PAID</th><th>LOTS</th><th /></tr></thead>
+            <thead><tr><th>DAY</th><th>BUYER</th><th>CHANNEL</th><th>PRODUCT</th><th>GRADE</th><th>KG</th><th>₡ PAID</th><th>IVA</th><th>₡/KG KEPT</th><th>PAID</th><th>LOTS</th><th /></tr></thead>
             <tbody>
               {sales.slice(0, 200).map((s) => (
                 <tr key={s.id}>
@@ -431,7 +462,8 @@ function Log({ sales, rate, say }: { sales: Sale[]; rate: Rate; say: Say }) {
                   <td>{s.grade ?? '--'}</td>
                   <td>{Number(s.kg).toFixed(2)}</td>
                   <td>{fmtCrc(Number(s.amount_crc))} <small className="dim">{fmtUsd(Number(s.amount_crc), rate(s.sold_on))}</small></td>
-                  <td>{Number(s.kg) > 0 ? fmtCrc(Number(s.amount_crc) / Number(s.kg)) : '--'}</td>
+                  <td>{ivaOf(s) > 0 ? fmtCrc(ivaOf(s)) : '--'}</td>
+                  <td>{Number(s.kg) > 0 ? fmtCrc(netOf(s) / Number(s.kg)) : '--'}</td>
                   <td>{payStatus(s) === 'paid' ? paidDay(s) : payStatus(s) === 'owed' ? <span className="lg-warn-text">OWED</span> : 'WRITTEN OFF'}</td>
                   <td>{(s.lot_codes ?? []).join(' ') || '--'}</td>
                   <td><Confirm label="DELETE" onYes={() => void store.del('sales', s.id).then(() => say('SALE DELETED'), (e: Error) => say(e.message.toUpperCase(), true))} /></td>

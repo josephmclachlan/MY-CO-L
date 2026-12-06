@@ -137,7 +137,9 @@ These are places where the videos disagree with themselves, with common practice
 | Lion's mane picking | 4 days | 21 days | Open since the 9 Nov backcheck | QUESTION FOR JOSEPH |
 | Pink oyster fruiting temperature | Farm set point 13 to 18 °C (one shared room at 16 °C) | Pink oyster is a warm-weather species in the sources | Farm set point, because the room is shared | QUESTION FOR JOSEPH: expect slower, smaller pink flushes at 16 °C |
 | Golden and pink harvest day against Friday delivery | Tuesday knock gives pink on day 18 (Saturday) and golden on day 26.5 | Deliveries on Friday and Saturday | Not changed | QUESTION FOR JOSEPH |
-| Due day of the four-monthly IVA return (form 151) | 15th of the month after the four months | A Hacienda notice of September 2026 showed 15 October for form 151 | The calendar uses the 15th after the period and marks it to confirm | ACCOUNTANT |
+| Due day of the four-monthly IVA return (form 151) | 15th of the month after the four months (Decreto 41943-H-MAG, article 26: 15 January, 15 May, 15 September) | A Hacienda notice of September 2026 showed 15 October for form 151 | SETTLED 6 Dec 2026: the decree gives the 15th, and Joseph's registration paper names form 151, CUATRIMESTRE. The calendar uses the 15th. Hacienda can still move a date by notice, so the inbox is checked each month | SETTLED |
+| IVA rate on farm produce | Mushrooms carry 13% (Joseph, 6 Dec 2026) | A second calendar (another assistant, 6 Dec 2026) said "typically 1%, or 0.5% or 13%" | 13% kept. 1% is for the basic food basket list, 0.5% is only for certified organic produce (Ley 10256) | ACCOUNTANT (a quick yes) |
+| Income tax advance payments | Due June, September and December from the second tax year | Ley 7092 article 22: farming-only income may pay the year's tax once, with the return | The calendar lists them from 2027, marked to confirm; none in 2026 | ACCOUNTANT |
 
 ## 5. How this file is kept
 

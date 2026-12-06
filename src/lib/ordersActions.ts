@@ -5,6 +5,8 @@ import { uuid, type Store } from './store'
 import { addDays, parseDay } from './xeno'
 import type { Channel } from '../data/ledger'
 import { newSale, type Sale } from './trade'
+import { MONEY_ID, mergeMoney } from './money'
+import { ivaModeFor, withIva } from './iva'
 import {
   EPS,
   activeIn,
@@ -167,6 +169,10 @@ export async function deliverLine(store: Store, l: OrderLine, sales: Sale[], kg:
   if (deliveredFor(l, sales).length) throw new Error(`${l.order.buyer.toUpperCase()} ALREADY HAS A DELIVERY THIS WEEK.`)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || !Number.isFinite(parseDay(on).getTime())) throw new Error('PICK THE DELIVERY DAY.')
   const o = l.order
+  // The order's price is per kilo before IVA for a business, final for anyone else (src/lib/iva.ts).
+  await store.ensure('app_settings')
+  const pct = mergeMoney(store.rows<{ id: string; value?: unknown }>('app_settings').find((r) => r.id === MONEY_ID)?.value).ivaPct
+  const v = withIva(Math.round(kg * Number(o.price_crc_per_kg)), ivaModeFor(o.channel, pct), pct)
   const sale: Sale = {
     ...newSale({
       sold_on: on,
@@ -175,7 +181,8 @@ export async function deliverLine(store: Store, l: OrderLine, sales: Sale[], kg:
       species_key: o.species_key,
       form: o.form,
       kg,
-      amount_crc: Math.round(kg * Number(o.price_crc_per_kg)),
+      amount_crc: v.total,
+      iva_crc: v.iva || null,
       lot_codes: lots && lots.length ? lots : null,
       notes: 'STANDING ORDER',
     }),

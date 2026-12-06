@@ -3,6 +3,7 @@
 
 import { uuid, type Store } from './store'
 import type { Sale } from './trade'
+import { checkIva } from './iva'
 import {
   LINE,
   MONEY_ID,
@@ -83,21 +84,24 @@ export interface MoveIn {
   amount: number | null
   who?: string | null
   notes?: string | null
+  /** IVA on the supplier's e-invoice, inside the amount. */
+  iva?: number | null
+  invoice?: string | null
 }
 
 export async function addMove(store: Store, i: MoveIn): Promise<CashMove> {
-  const bad = checkMove(i)
+  const bad = checkMove(i) ?? checkIva(i.amount, i.iva ?? null)
   if (bad) throw new Error(bad)
   const now = nowIso()
-  const row: CashMove = { id: uuid(), day: i.day, line: i.line, amount_crc: Math.round((i.amount as number) * 100) / 100, who: clean(i.who, 60), notes: clean(i.notes), created_at: now, updated_at: now }
+  const row: CashMove = { id: uuid(), day: i.day, line: i.line, amount_crc: Math.round((i.amount as number) * 100) / 100, iva_crc: i.iva ? Math.round(i.iva * 100) / 100 : null, invoice_no: clean(i.invoice, 60), who: clean(i.who, 60), notes: clean(i.notes), created_at: now, updated_at: now }
   await store.put('cash_moves', row)
   return row
 }
 
 export async function editMove(store: Store, m: CashMove, i: MoveIn): Promise<void> {
-  const bad = checkMove(i)
+  const bad = checkMove(i) ?? checkIva(i.amount, i.iva === undefined ? m.iva_crc ?? null : i.iva)
   if (bad) throw new Error(bad)
-  await store.put('cash_moves', { ...m, day: i.day, line: i.line, amount_crc: Math.round((i.amount as number) * 100) / 100, who: clean(i.who, 60), notes: clean(i.notes) })
+  await store.put('cash_moves', { ...m, day: i.day, line: i.line, amount_crc: Math.round((i.amount as number) * 100) / 100, ...(i.iva !== undefined ? { iva_crc: i.iva ? Math.round(i.iva * 100) / 100 : null } : {}), ...(i.invoice !== undefined ? { invoice_no: clean(i.invoice, 60) } : {}), who: clean(i.who, 60), notes: clean(i.notes) })
 }
 
 export async function deleteMoves(store: Store, ids: string[]): Promise<void> {

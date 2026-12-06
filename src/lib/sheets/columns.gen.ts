@@ -111,6 +111,8 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
     notes: { kind: 'text' },
     created_at: { kind: 'datetime' },
     updated_at: { kind: 'datetime' },
+    iva_crc: { kind: 'number' },
+    invoice_no: { kind: 'text' },
   },
   checklist_runs: {
     id: { kind: 'text' },
@@ -509,6 +511,8 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
     pay_status: { kind: 'text', choices: ['paid','owed','written_off'] },
     paid_on: { kind: 'date' },
     receipt_no: { kind: 'text' },
+    iva_crc: { kind: 'number' },
+    invoice_no: { kind: 'text' },
   },
   sensor_readings: {
     id: { kind: 'text' },

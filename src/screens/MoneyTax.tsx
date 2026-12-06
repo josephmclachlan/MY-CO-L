@@ -14,6 +14,7 @@ import { incomeTax } from '../lib/crtax'
 import { addMonths, bookMonth, monthLabel, monthOf } from '../lib/money'
 import { addMove } from '../lib/moneyActions'
 import { uuid } from '../lib/store'
+import { ivaPeriod } from '../lib/iva'
 import {
   LEAD_DAYS,
   REGIME_START,
@@ -106,7 +107,10 @@ function PeriodFigures({ r, d }: { r: CalendarRow; d: MoneyData }) {
     <div className="tiny">
       FROM THE BOOKS, {span}{r.to > d.today ? ' SO FAR' : ''}: INCOME <b>{fmtCrc(sales)}</b> // COSTS <b>{fmtCrc(costs)}</b> // PROFIT <b className={profit < 0 ? 'lg-warn-text' : ''}>{fmtCrc(profit)}</b>
       {r.obligation === 'renta' && <> // INCOME TAX ON THAT PROFIT, ABOUT <b>{fmtCrc(incomeTax(Math.max(0, profit), year))}</b> (BEFORE YOUR CCSS COMES OFF; AN ESTIMATE)</>}
-      {r.obligation === 'iva-rea' && <> // THE IVA ITSELF DEPENDS ON THE RATE YOUR ACCOUNTANT CONFIRMS</>}
+      {r.obligation === 'iva-rea' && (() => {
+        const v = ivaPeriod(d.sales, d.moves, from, r.to)
+        return <> // IVA CHARGED ON SALES <b>{fmtCrc(v.charged)}</b> // IVA PAID ON PURCHASES LOGGED WITH IVA <b>{fmtCrc(v.paid)}</b> // ABOUT <b className={v.due > 0 ? 'lg-warn-text' : ''}>{fmtCrc(Math.abs(v.due))}</b> {v.due >= 0 ? 'TO PAY' : 'IN YOUR FAVOUR'}{v.salesNoIva > 0 ? ` // ${v.salesNoIva} SALE${v.salesNoIva > 1 ? 'S' : ''} WITH NO IVA: CHECK THEM` : ''}</>
+      })()}
     </div>
   )
 }
@@ -156,6 +160,7 @@ function DueRow({ r, d, open, onToggle, say }: { r: CalendarRow; d: MoneyData; o
               {r.moved && <div className="tiny">THE RULE GIVES {r.moved}; THAT IS NOT A WORKING DAY, SO IT MOVES TO {r.due}.</div>}
               {r.prepare && <div className="tiny">HAVE READY: {r.prepare}</div>}
               {r.check && <div className="tiny lg-warn-text">CONFIRM WITH YOUR ACCOUNTANT: {r.check}</div>}
+              {r.late && r.state !== 'FILED' && <div className="tiny dim">{r.late}</div>}
               <PeriodFigures r={r} d={d} />
               {r.filing ? (
                 <div className="tiny">
@@ -186,6 +191,43 @@ function DueRow({ r, d, open, onToggle, say }: { r: CalendarRow; d: MoneyData; o
         </tr>
       )}
     </>
+  )
+}
+
+/** IVA held for Hacienda in the four-month period that is running now, and the rate. */
+function IvaBox({ d, say }: { d: MoneyData; say: Say }) {
+  const [settings, saveSettings] = useMoneyEditor()
+  const y = Number(d.today.slice(0, 4))
+  const mth = Number(d.today.slice(5, 7))
+  const first = mth <= 4 ? 1 : mth <= 8 ? 5 : 9
+  const pad = (v: number) => String(v).padStart(2, '0')
+  const start = `${y}-${pad(first)}-01`
+  const from = start < REGIME_START ? REGIME_START : start
+  const to = `${y}-${pad(first + 3)}-31`
+  const v = ivaPeriod(d.sales, d.moves, from, to)
+  const dueDay = first === 9 ? `15 JANUARY ${y + 1}` : first === 1 ? `15 MAY ${y}` : `15 SEPTEMBER ${y}`
+  return (
+    <div className="ck-box">
+      <div className="section-title">IVA YOU ARE HOLDING FOR HACIENDA // {monthLabel(`${y}-${pad(first)}`)} TO {monthLabel(`${y}-${pad(first + 3)}`)}</div>
+      <div className="lg-big">
+        <div><span>IVA CHARGED ON SALES</span><b>{fmtCrc(v.charged)}</b></div>
+        <div><span>IVA PAID ON PURCHASES</span><b>{fmtCrc(v.paid)}</b></div>
+        <div><span>{v.due >= 0 ? 'SET ASIDE FOR THE RETURN' : 'BALANCE IN YOUR FAVOUR'}</span><b className={v.due > 0 ? 'lg-warn-text' : ''}>{fmtCrc(Math.abs(v.due))}</b></div>
+        <div><span>RETURN DUE ABOUT</span><b>{dueDay}</b></div>
+      </div>
+      {v.salesNoIva > 0 && <div className="lg-warn">{v.salesNoIva} SALE{v.salesNoIva > 1 ? 'S' : ''} IN THIS PERIOD CARRY NO IVA. IF THEY WERE INVOICED WITH IVA, DELETE AND TYPE THEM AGAIN SO THE FIGURE IS RIGHT.</div>}
+      <div className="ck-fields ck-quick">
+        <label className="ck-field">
+          <span>IVA ON MUSHROOM SALES, %</span>
+          <Cell value={String(settings.ivaPct)} label="IVA percent on sales" onSave={(x) => void saveSettings({ ivaPct: num(x) ?? 13 }, 'IVA RATE SAVED').catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true))} />
+          <em>13% (YOUR ANSWER, 6 DEC 2026). 0 SWITCHES IVA OFF ON NEW SALES.</em>
+        </label>
+      </div>
+      <div className="dim tiny">
+        THIS MONEY IS NOT YOURS: KEEP IT IN ITS OWN ACCOUNT FROM THE DAY OF EACH SALE. RESTAURANTS, HOTELS AND SHOPS ARE QUOTED THE PRICE PLUS IVA; THE FERIA AND PRIVATE BUYERS PAY ONE FINAL PRICE WITH THE IVA INSIDE. PROFIT AND LOSS LEAVES IVA OUT; CASH FLOW SHOWS THE WHOLE AMOUNT, AND THE PAYMENT TO HACIENDA GOES OUT ON THE TAXES LINE.
+        IVA PAID ONLY COUNTS FOR PURCHASES TYPED ON SPENDING WITH THEIR IVA AND AN E-INVOICE IN YOUR NAME. THE ICE BILL AND CARGO DELIVERIES ARE NOT IN THIS FIGURE: YOUR ACCOUNTANT ADDS THEM FROM THE INVOICES.
+      </div>
+    </div>
   )
 }
 
@@ -250,12 +292,15 @@ export function TaxTab({ d, say }: { d: MoneyData; say: Say }) {
         {showDone && table(done)}
       </div>
 
+      <IvaBox d={d} say={say} />
+
       <div className="ck-box">
         <div className="section-title">HOW THE BUSINESS IS REGISTERED</div>
         <ul className="ck-guesses">
           <li>ONE PERSON WITH A BUSINESS ACTIVITY (PERSONA FISICA CON ACTIVIDAD LUCRATIVA), REGISTERED ON TRIBU-CR.</li>
           <li>INCOME TAX: GENERAL REGIME, ONE RETURN A YEAR (FORM 101), TAX YEAR JANUARY TO DECEMBER.</li>
-          <li>IVA: SPECIAL FARM REGIME (REGIMEN ESPECIAL AGROPECUARIO), ONE RETURN EVERY FOUR MONTHS (FORM 151).</li>
+          <li>IVA: SPECIAL FARM REGIME (REGIMEN ESPECIAL AGROPECUARIO), ONE RETURN EVERY FOUR MONTHS (FORM 151). MUSHROOMS CARRY 13%.</li>
+          <li>MAG SMALL PRODUCER REGISTER (PYMPA): LISTED FARM INPUTS CAN BE BOUGHT AT 1% IVA. ADD ITS EXPIRY DAY UNDER YOUR OWN DATES.</li>
           <li>ELECTRONIC INVOICES FOR EVERY SALE, SINCE {REGIME_START}.</li>
           <li>NO EMPLOYEES: NO PAYROLL RETURNS AND NO WORK-RISK POLICY. YOUR OWN CCSS ONLY. ADD THEM HERE THE DAY YOU HIRE.</li>
         </ul>

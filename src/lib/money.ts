@@ -19,6 +19,7 @@ import type { CookRun } from './cook'
 import { addDays, parseDay } from './xeno'
 import { weekOf } from './ledger'
 import { buyerKey, EPS, NEAR_OF_CAP } from './orders'
+import { DEFAULT_IVA_PCT, ivaOf, netOf } from './iva'
 
 // ---------- small helpers ----------
 
@@ -83,8 +84,10 @@ export function receiptText({ sale: s, farm, place, speciesName, fx }: ReceiptIn
     '',
     `${speciesName(s.species_key ?? 'unknown')} ${s.form.toUpperCase()}${s.grade ? ` GRADE ${s.grade}` : ''}`,
     `${kg.toFixed(2)} KG x ₡${(kg > 0 ? Math.round(crc / kg) : 0).toLocaleString('en-US')}/KG`,
+    ...(ivaOf(s) > 0 ? [`PRICE ₡${Math.round(crc - ivaOf(s)).toLocaleString('en-US')} + IVA ₡${Math.round(ivaOf(s)).toLocaleString('en-US')}`] : []),
     `TOTAL ₡${Math.round(crc).toLocaleString('en-US')} (ABOUT US$${(crc / fx).toFixed(2)} AT ₡${fx}/US$ ON ${s.sold_on})`,
   ]
+  if (s.invoice_no) lines.push(`E-INVOICE ${s.invoice_no}`)
   if (s.lot_codes?.length) lines.push(`LOTS ${s.lot_codes.join(' ')}`)
   lines.push('')
   if (st === 'paid') lines.push(`PAID IN FULL ${paidDay(s)}. ${PAYMENT_RULE}`)
@@ -179,7 +182,7 @@ export function buyerShare(sales: Sale[], from: string, to: string, capPct: numb
   let unnamed = 0
   for (const s of sales) {
     if (s.sold_on < from || s.sold_on > to || payStatus(s) === 'written_off') continue
-    const c = n(s.amount_crc)
+    const c = netOf(s)
     total += c
     const name = (s.buyer ?? '').trim()
     if (!name) {
@@ -259,7 +262,7 @@ export function trends(sales: Sale[], by: TrendBy, endWeek: string, count = 12):
     if (i === undefined) continue
     const k = trendKey(s, by)
     const t = m.get(k) ?? { crc: weeks.map(() => 0), kg: weeks.map(() => 0), name: by === 'buyer' && (s.buyer ?? '').trim() ? (s.buyer as string).trim() : k }
-    t.crc[i] += n(s.amount_crc)
+    t.crc[i] += netOf(s)
     t.kg[i] += n(s.kg)
     m.set(k, t)
   }
@@ -324,7 +327,7 @@ export function buyerGaps(sales: Sale[], today: string): BuyerGap[] {
     const k = buyerKey(name)
     const b = m.get(k) ?? { name, days: [], crc: 0 }
     b.days.push(s.sold_on)
-    b.crc += n(s.amount_crc)
+    b.crc += netOf(s)
     m.set(k, b)
   }
   const out: BuyerGap[] = []
@@ -573,7 +576,12 @@ export const TYPED_LINES = LINES.filter((l) => !l.auto)
 export interface CashMove extends Row {
   day: string
   line: string
+  /** What was paid, IVA included. */
   amount_crc: number
+  /** The IVA on the supplier's e-invoice, inside amount_crc: it comes off the IVA owed to Hacienda. Missing = none. */
+  iva_crc?: number | null
+  /** The supplier's e-invoice number. */
+  invoice_no?: string | null
   who: string | null // supplier or source
   notes: string | null
   created_at?: string
@@ -615,9 +623,11 @@ export interface MoneySettings {
   hoursAsSpend: boolean
   /** What a kilometre costs to drive (fuel, tyres, repairs, wear), ₡. null = not typed: the trip log shows km only. */
   crcPerKm: number | null
+  /** IVA on mushroom sales, %. 13 (Joseph, 6 Dec 2026). 0 = the farm charges no IVA. */
+  ivaPct: number
 }
 export const MONEY_ID = 'money'
-export const DEFAULT_MONEY: MoneySettings = { openingCash: 0, startMonth: null, floorMonths: 3, wasteLinePct: 25, cargoAsSpend: true, hoursAsSpend: true, crcPerKm: null }
+export const DEFAULT_MONEY: MoneySettings = { openingCash: 0, startMonth: null, floorMonths: 3, wasteLinePct: 25, cargoAsSpend: true, hoursAsSpend: true, crcPerKm: null, ivaPct: DEFAULT_IVA_PCT }
 
 export function mergeMoney(saved: unknown): MoneySettings {
   const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<Record<keyof MoneySettings, unknown>>
@@ -630,6 +640,7 @@ export function mergeMoney(saved: unknown): MoneySettings {
     cargoAsSpend: typeof s.cargoAsSpend === 'boolean' ? s.cargoAsSpend : DEFAULT_MONEY.cargoAsSpend,
     hoursAsSpend: typeof s.hoursAsSpend === 'boolean' ? s.hoursAsSpend : DEFAULT_MONEY.hoursAsSpend,
     crcPerKm: typeof s.crcPerKm === 'number' && Number.isFinite(s.crcPerKm) && s.crcPerKm > 0 ? Math.min(100000, s.crcPerKm) : null,
+    ivaPct: num(s.ivaPct, DEFAULT_MONEY.ivaPct, 0, 100),
   }
 }
 
@@ -710,16 +721,21 @@ export function books(db: MoneyDb, rate: Rate = () => 510): { pnl: Book; cash: B
   for (const s of db.sales) {
     const line = s.form === 'fresh' ? 'sales_fresh' : 'sales_other'
     const c = n(s.amount_crc)
+    // Profit and loss counts what the farm keeps: the IVA inside a sale was never its money (src/lib/iva.ts).
+    const net = netOf(s)
     const st = payStatus(s)
     // Earned when sold; cash when paid. US$ at the sale day either way (the price was agreed that day).
-    both(monthOf(s.sold_on), line, c, s.sold_on, true, st === 'paid', st === 'paid' ? monthOf(paidDay(s) as string) : undefined)
+    both(monthOf(s.sold_on), line, net, s.sold_on, true, false)
+    if (st === 'paid') both(monthOf(s.sold_on), line, c, s.sold_on, false, true, monthOf(paidDay(s) as string))
     // A write-off is a cost in the month it was written off (paid_on holds that day), never cash.
-    if (st === 'written_off') both(monthOf(s.paid_on || s.sold_on), 'bad_debt', c, s.sold_on, true, false)
+    if (st === 'written_off') both(monthOf(s.paid_on || s.sold_on), 'bad_debt', net, s.sold_on, true, false)
   }
   for (const m of db.moves) {
     const l = LINE.get(m.line)
     if (!l || l.auto) continue
-    both(monthOf(m.day), m.line, n(m.amount_crc), m.day, l.pnl, true)
+    // The cost is the amount less the IVA that can be claimed back; the cash that left is the whole amount.
+    if (l.pnl) both(monthOf(m.day), m.line, netOf(m), m.day, true, false)
+    both(monthOf(m.day), m.line, n(m.amount_crc), m.day, false, true)
   }
   for (const b of db.bills) {
     const month = monthOf(b.month)

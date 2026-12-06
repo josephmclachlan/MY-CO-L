@@ -10,6 +10,7 @@
 // is three or four hours of selling inside a twelve-hour day: is this market worth the day?
 
 import type { Row } from './store'
+import { netOf } from './iva'
 import type { Channel } from '../data/ledger'
 import { buyerKey } from './orders'
 import type { Sale } from './trade'
@@ -136,18 +137,18 @@ export function buyerBook(buyers: Buyer[], log: BuyerLog[], sales: Sale[], today
   const recent = new Map<string, number>()
   for (const s of sales) {
     if (!sold(s)) continue
-    if (s.sold_on >= recentFrom && s.sold_on <= today) recentAll += n(s.amount_crc)
+    if (s.sold_on >= recentFrom && s.sold_on <= today) recentAll += netOf(s)
     const name = (s.buyer ?? '').trim()
     if (!name) continue
     const k = buyerKey(name)
     const l = lines.get(k) ?? blank(k, name, null)
     l.sales++
     l.kg += n(s.kg)
-    l.crc += n(s.amount_crc)
+    l.crc += netOf(s)
     if (!l.first || s.sold_on < l.first) l.first = s.sold_on
     if (!l.last || s.sold_on > l.last) l.last = s.sold_on
     if (s.sold_on >= rateFrom && s.sold_on <= today) l.kgPerWeek += n(s.kg) / RATE_WEEKS
-    if (s.sold_on >= recentFrom && s.sold_on <= today) recent.set(k, (recent.get(k) ?? 0) + n(s.amount_crc))
+    if (s.sold_on >= recentFrom && s.sold_on <= today) recent.set(k, (recent.get(k) ?? 0) + netOf(s))
     lines.set(k, l)
   }
   const byId = new Map(buyers.map((b) => [b.id, buyerKey(b.name)]))
@@ -272,7 +273,7 @@ export function marketLines(days: MarketDay[], sales: Sale[]): MarketLine[] {
     .sort((a, b) => b.day.localeCompare(a.day))
     .map((m) => {
       const mine = sales.filter((s) => s.sold_on === m.day && s.channel === 'market' && sold(s))
-      const salesCrc = mine.reduce((t, s) => t + n(s.amount_crc), 0)
+      const salesCrc = mine.reduce((t, s) => t + netOf(s), 0)
       const salesKg = mine.filter((s) => s.form === 'fresh').reduce((t, s) => t + n(s.kg), 0)
       const goneKg = m.kg_taken !== null && m.kg_back !== null ? n(m.kg_taken) - n(m.kg_back) : null
       const netCrc = salesCrc - n(m.fee_crc)

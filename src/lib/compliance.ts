@@ -9,10 +9,17 @@
 // No tax id, address or phone is kept in the code or the database: only the regime and its dates.
 //
 // Due dates (sources checked 6 Dec 2026: Hacienda notices and Costa Rican tax firms; see docs/REVIEW-2026-12-06.md):
-//   - IVA agropecuario: periods Jan-Apr, May-Aug, Sep-Dec; due within the first 15 days of the next month.
-//   - Utilidades (101): due 15 March of the next year.
-//   - Pagos parciales (advance payments of income tax): last working day of June, September and December.
-//     They may not apply to a first year or to farming only: marked CHECK.
+//   - IVA agropecuario: periods Jan-Apr, May-Aug, Sep-Dec; due by the 15th of the next month
+//     (Decreto 41943-H-MAG, articles 24 and 26). The registration paper names it form 151, CUATRIMESTRE.
+//   - Utilidades (101): due 15 March of the next year (Ley 7092, article 20: two months and fifteen days).
+//   - Pagos parciales (advance payments of income tax): last working day of June, September and December,
+//     only from the SECOND tax year (so none in 2026). Ley 7092 article 22 lets a taxpayer whose income is
+//     farming only pay the year's tax in one payment with the return: marked CHECK.
+//   - Late filing: half a base salary (CNPT article 79), cut by 80% when filed and paid before Hacienda acts
+//     (article 88). Base salary 2026 = 462,200 colones, unchanged since 2021.
+// A second check on 6 Dec 2026 compared a calendar Joseph had from another assistant against these sources:
+// its dates matched; what it left out (farming-only rule for advance payments, 2026 months of form 270 due
+// together on 25 Jan 2027) is added here.
 // A date on a weekend or public holiday moves to the next working day ("last working day" moves back instead).
 // Hacienda publishes the exact dates each year, so every rule that is not certain is marked CHECK and the screen
 // says to confirm it with the accountant. This is a calendar, not tax advice.
@@ -37,7 +44,18 @@ export interface Obligation {
   check?: string
   /** A habit, not a legal filing: shown lighter and never "overdue" in red. */
   habit?: boolean
+  /** What filing late costs. */
+  late?: string
 }
+
+/** Base salary used for tax fines (unchanged 2021-2026). Hacienda confirms it each January. */
+export const BASE_SALARY_CRC = 462200
+/** Not filing a return on time: half a base salary (CNPT art. 79), even when the tax due is zero. */
+export const LATE_FINE_CRC = BASE_SALARY_CRC / 2
+/** Filed and paid by yourself before Hacienda acts: 80% off the fine (CNPT art. 88). */
+export const LATE_FINE_SELF_CRC = Math.round(LATE_FINE_CRC * 0.2)
+const crc = (n: number) => `₡${n.toLocaleString('en-US')}`
+export const LATE_TEXT = `FILING LATE COSTS ${crc(LATE_FINE_CRC)} (HALF A BASE SALARY), EVEN WITH NOTHING TO PAY. FILE AND PAY THE FINE YOURSELF BEFORE HACIENDA WRITES TO YOU AND IT DROPS TO ${crc(LATE_FINE_SELF_CRC)}.`
 
 export const OBLIGATIONS: Obligation[] = [
   {
@@ -46,9 +64,9 @@ export const OBLIGATIONS: Obligation[] = [
     es: 'IVA REGIMEN ESPECIAL AGROPECUARIO, FORM 151, CUATRIMESTRAL',
     authority: 'HACIENDA (TRIBU-CR)',
     every: 'EVERY 4 MONTHS',
-    prepare: 'SALES OF THE FOUR MONTHS (E-INVOICES), PURCHASES WITH IVA. FILE IT EVEN WITH NO SALES.',
-    sure: 'CHECK',
-    check: 'THE DUE DAY (15TH OF THE MONTH AFTER THE FOUR MONTHS) AND THE IVA RATE ON FRESH MUSHROOMS.',
+    prepare: 'SALES OF THE FOUR MONTHS (E-INVOICES) WITH THEIR 13% IVA, PURCHASES WITH IVA AND THEIR E-INVOICES. YOU PAY THE IVA CHARGED LESS THE IVA PAID. FILE IT EVEN WITH NO SALES AND NO PURCHASES (A RETURN IN ZERO). FROM 1 FEBRUARY 2027 THE FORM ASKS WHO PREPARED IT: MARK NO IF YOU DID IT YOURSELF, OR GIVE YOUR ACCOUNTANT\'S NAME, ID AND LICENCE NUMBER.',
+    sure: 'OK',
+    late: LATE_TEXT,
   },
   {
     id: 'renta',
@@ -56,8 +74,9 @@ export const OBLIGATIONS: Obligation[] = [
     es: 'IMPUESTO SOBRE LAS UTILIDADES, FORM 101, ANUAL',
     authority: 'HACIENDA (TRIBU-CR)',
     every: 'ONCE A YEAR',
-    prepare: 'THE YEAR\'S SALES, COSTS WITH E-INVOICES, THE PROFIT AND LOSS FOR JAN-DEC.',
+    prepare: 'THE YEAR\'S SALES, COSTS WITH E-INVOICES, THE PROFIT AND LOSS. THE FIRST RETURN (2026) STARTS ON 1 SEPTEMBER 2026, THE DAY THE GENERAL REGIME BEGAN. FILE IT EVEN WITH NO PROFIT. THE FORM ASKS WHO PREPARED IT: MARK NO IF YOU DID IT YOURSELF, OR GIVE YOUR ACCOUNTANT\'S NAME, ID AND LICENCE NUMBER.',
     sure: 'OK',
+    late: LATE_TEXT,
   },
   {
     id: 'parciales',
@@ -65,9 +84,9 @@ export const OBLIGATIONS: Obligation[] = [
     es: 'PAGOS PARCIALES DEL IMPUESTO SOBRE LAS UTILIDADES',
     authority: 'HACIENDA (TRIBU-CR)',
     every: 'JUNE, SEPTEMBER, DECEMBER',
-    prepare: 'THE AMOUNT HACIENDA SETS FROM LAST YEAR\'S TAX.',
+    prepare: 'EACH PAYMENT IS A QUARTER OF LAST YEAR\'S INCOME TAX (OR OF THE THREE-YEAR AVERAGE, IF HIGHER). NOTHING IS DUE IF LAST YEAR\'S RETURN SHOWED NO TAX.',
     sure: 'CHECK',
-    check: 'WHETHER ADVANCE PAYMENTS APPLY AT ALL: A FIRST YEAR AND FARMING-ONLY ACTIVITY CAN BE EXEMPT.',
+    check: 'WHETHER THEY APPLY TO YOU AT ALL. THE LAW LETS A TAXPAYER WHOSE INCOME IS FARMING ONLY PAY THE YEAR\'S TAX IN ONE PAYMENT WITH THE RETURN (LEY 7092, ARTICLE 22). THERE ARE NONE IN THE FIRST YEAR (2026).',
   },
   {
     id: 'books',
@@ -75,7 +94,7 @@ export const OBLIGATIONS: Obligation[] = [
     es: 'CIERRE MENSUAL: FACTURAS ELECTRONICAS',
     authority: 'YOUR OWN BOOKS',
     every: 'EVERY MONTH',
-    prepare: 'MATCH THE MONTH\'S E-INVOICES TO THE SALES LOG, FILE SUPPLIER INVOICES, TYPE THE ICE BILL, CHECK MONEY OWED. COUNT THE CASH AND CHECK THE BANK BALANCE AGAINST CASH FLOW (6.2): IF THEY DIFFER, SOMETHING WAS NOT LOGGED. LOG WHAT YOU TOOK OUT FOR THE HOUSE AS OWNER\'S PAY IN SPENDING. MOVE THE MONTH\'S AMOUNT INTO THE REPLACEMENT FUND (6.11). MAKE A BACKUP (DATA VAULT 8.4).',
+    prepare: 'MATCH THE MONTH\'S E-INVOICES TO THE SALES LOG, FILE SUPPLIER INVOICES, TYPE THE ICE BILL, CHECK MONEY OWED. DOWNLOAD THE MONTH\'S E-INVOICE FILES (XML AND PDF, SENT AND RECEIVED) AND KEEP THEM 5 YEARS. LOOK IN THE HACIENDA INBOX (BUZON ELECTRONICO) FOR NOTICES. NOTE ANYTHING BOUGHT OR SOLD WITHOUT AN E-INVOICE: IT MAY NEED FORM 270 BY THE 25TH. COUNT THE CASH AND CHECK THE BANK BALANCE AGAINST CASH FLOW (6.2): IF THEY DIFFER, SOMETHING WAS NOT LOGGED. LOG WHAT YOU TOOK OUT FOR THE HOUSE AS OWNER\'S PAY IN SPENDING. MOVE THE MONTH\'S AMOUNT INTO THE REPLACEMENT FUND (6.11). MAKE A BACKUP (DATA VAULT 8.4).',
     sure: 'OK',
     habit: true,
   },
@@ -172,9 +191,12 @@ export function duesOfYear(y: number): Due[] {
   add('iva-rea', `${y}-C2`, `MAY-AUG ${y}`, iso(y, 5, 1), iso(y, 8, 31), iso(y, 9, 15))
   add('iva-rea', `${y}-C3`, `SEP-DEC ${y}`, iso(y, 9, 1), iso(y, 12, 31), iso(y + 1, 1, 15))
   add('renta', `${y}`, `YEAR ${y}`, iso(y, 1, 1), iso(y, 12, 31), iso(y + 1, 3, 15))
-  add('parciales', `${y}-P1`, `1ST OF ${y}`, iso(y, 1, 1), iso(y, 6, 30), lastOfMonth(y, 6), -1)
-  add('parciales', `${y}-P2`, `2ND OF ${y}`, iso(y, 7, 1), iso(y, 9, 30), lastOfMonth(y, 9), -1)
-  add('parciales', `${y}-P3`, `3RD OF ${y}`, iso(y, 10, 1), iso(y, 12, 31), lastOfMonth(y, 12), -1)
+  // Advance payments start with the second tax year: the first year has no earlier tax to base them on.
+  if (y > +REGIME_START.slice(0, 4)) {
+    add('parciales', `${y}-P1`, `1ST OF ${y}`, iso(y, 1, 1), iso(y, 6, 30), lastOfMonth(y, 6), -1)
+    add('parciales', `${y}-P2`, `2ND OF ${y}`, iso(y, 7, 1), iso(y, 9, 30), lastOfMonth(y, 9), -1)
+    add('parciales', `${y}-P3`, `3RD OF ${y}`, iso(y, 10, 1), iso(y, 12, 31), lastOfMonth(y, 12), -1)
+  }
   for (let m = 1; m <= 12; m++) {
     const next = m === 12 ? iso(y + 1, 1, 5) : iso(y, m + 1, 5)
     add('books', `${y}-${pad(m)}`, `${MON[m - 1]} ${y}`, iso(y, m, 1), lastOfMonth(y, m), next)
@@ -185,7 +207,7 @@ export function duesOfYear(y: number): Due[] {
 /** Built-in due dates whose period ended on or after the regime start, due between two days (inclusive). */
 export function duesBetween(from: string, to: string, started = REGIME_START): Due[] {
   const out: Due[] = []
-  for (let y = +from.slice(0, 4) - 1; y <= +to.slice(0, 4); y++) for (const d of duesOfYear(y)) if (d.to >= started && d.due >= from && d.due <= to) out.push(d)
+  for (let y = +from.slice(0, 4) - 1; y <= +to.slice(0, 4); y++) for (const d of duesOfYear(y)) if (d.to >= started && d.due >= from && d.due <= to) out.push(d.from < started ? { ...d, from: started } : d)
   return out.sort((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key))
 }
 
@@ -241,6 +263,8 @@ export interface CalendarRow {
   sure: Sure
   check: string | null
   prepare: string | null
+  /** What filing late costs, for a tax return. */
+  late: string | null
   habit: boolean
   filing: Filing | null
   /** Set for a date Joseph added himself. */
@@ -264,7 +288,7 @@ export function calendar(i: { today: string; filings: Filing[]; items: Complianc
     if (filing && st.left < -120) continue
     rows.push({
       key: d.key, name: d.obligation.name, es: d.obligation.es, authority: d.obligation.authority, label: d.label, due: d.due, moved: d.due !== d.nominal ? d.nominal : null,
-      from: d.from, to: d.to, state: st.state, left: st.left, sure: d.obligation.sure, check: d.obligation.check ?? null, prepare: d.obligation.prepare, habit: !!d.obligation.habit,
+      from: d.from, to: d.to, state: st.state, left: st.left, sure: d.obligation.sure, check: d.obligation.check ?? null, prepare: d.obligation.prepare, late: d.obligation.late ?? null, habit: !!d.obligation.habit,
       filing, item: null, obligation: d.obligation.id, period: d.period,
     })
   }
@@ -273,7 +297,7 @@ export function calendar(i: { today: string; filings: Filing[]; items: Complianc
     const st = stateOf(it.due_on, false, i.today, i.lead)
     rows.push({
       key: `item:${it.id}:${it.due_on}`, name: it.name.toUpperCase(), es: null, authority: (it.authority ?? '').toUpperCase() || 'OTHER', label: it.repeat_months ? `EVERY ${it.repeat_months} MONTH${it.repeat_months > 1 ? 'S' : ''}` : 'ONCE',
-      due: it.due_on, moved: null, from: null, to: null, state: st.state, left: st.left, sure: 'OK', check: null, prepare: it.notes, habit: false, filing: null, item: it, obligation: `item:${it.id}`, period: it.due_on,
+      due: it.due_on, moved: null, from: null, to: null, state: st.state, left: st.left, sure: 'OK', check: null, prepare: it.notes, late: null, habit: false, filing: null, item: it, obligation: `item:${it.id}`, period: it.due_on,
     })
   }
   return rows.sort((a, b) => Number(a.state === 'FILED') - Number(b.state === 'FILED') || a.due.localeCompare(b.due) || a.key.localeCompare(b.key))
@@ -312,19 +336,21 @@ export const SUGGESTED: { name: string; authority: string; repeat: number | null
   { name: 'FARM PRODUCER REGISTRATION (MAG, PYMPA)', authority: 'MAG', repeat: 24, notes: 'THE FARM REGIME FOR IVA AND THE 1% IVA ON FARM INPUTS REST ON IT. IT RUNS TWO YEARS: TYPE THE EXPIRY DAY SHOWN ON THE MAG PAGE AND RENEW A MONTH BEFORE.' },
   { name: 'VEHICLE: MARCHAMO', authority: 'INS', repeat: 12, notes: 'DUE BY 31 DECEMBER EACH YEAR.' },
   { name: 'VEHICLE: INSPECTION', authority: 'INSPECTION STATION', repeat: 12, notes: 'THE MONTH DEPENDS ON THE LAST DIGIT OF THE PLATE.' },
+  { name: 'FORM 270: BOUGHT OR SOLD WITHOUT AN E-INVOICE', authority: 'HACIENDA (TRIBU-CR)', repeat: 1, notes: 'A LIST OF WHAT YOU BOUGHT OR SOLD WITH NO E-INVOICE BEHIND IT (RENT, FEES, INTEREST, SOME SUPPLIERS). DUE BY THE 25TH OF THE NEXT MONTH FROM 2027; ALL THE MONTHS OF 2026 TOGETHER BY 25 JANUARY 2027. ASK YOUR ACCOUNTANT WHETHER ANYTHING OF YOURS BELONGS ON IT.' },
   { name: 'ACCOUNTANT: REVIEW BEFORE THE RETURN', authority: 'ACCOUNTANT', repeat: 4, notes: 'A WEEK BEFORE EACH IVA RETURN.' },
   { name: 'TRADEMARK RENEWAL', authority: 'REGISTRO NACIONAL', repeat: 120, notes: 'TEN YEARS FROM REGISTRATION.' },
 ]
 
 /** Things only the accountant can settle. Shown on the screen until Joseph has answers. */
 export const TO_CONFIRM = [
-  'IVA ON MUSHROOMS IS 13% (YOUR ANSWER, 6 DEC 2026). STILL TO SETTLE: THE RATE ON DRIED MUSHROOMS, AND WHETHER YOUR ₡13,000 A KILO HOLDS THE IVA (YOU KEEP ₡11,504) OR IT GOES ON TOP (THE BUYER PAYS ₡14,690).',
-  'THE EXACT DUE DAY OF THE FOUR-MONTHLY IVA RETURN (FORM 151). A HACIENDA NOTICE OF SEPTEMBER 2026 SHOWED 15 OCTOBER FOR FORM 151.',
-  'WHETHER INCOME TAX ADVANCE PAYMENTS (PAGOS PARCIALES) APPLY IN THE FIRST YEAR AND TO FARMING ONLY.',
-  'WHAT THE 2026 INCOME TAX RETURN COVERS: THE WHOLE YEAR, OR ONLY FROM 1 SEPTEMBER WHEN THE GENERAL REGIME BEGAN.',
+  'IVA ON MUSHROOMS IS 13%, QUOTED PLUS IVA TO BUSINESSES AND INSIDE ONE FINAL PRICE AT THE FERIA (YOUR DECISION, 6 DEC 2026). ASK FOR A QUICK YES ON THAT, AND WHETHER DRIED MUSHROOMS CARRY THE SAME 13%.',
+  'WHETHER INCOME TAX ADVANCE PAYMENTS (PAGOS PARCIALES) APPLY TO YOU FROM 2027, OR WHETHER FARMING-ONLY INCOME LETS YOU PAY ONCE WITH THE RETURN.',
+  'THAT THE 2026 INCOME TAX RETURN COVERS 1 SEPTEMBER TO 31 DECEMBER ONLY (JANUARY TO AUGUST WENT ON THE SIMPLIFIED REGIME RETURNS YOU ALREADY FILED).',
+  'FORM 270: WHETHER ANYTHING YOU BOUGHT OR SOLD WITHOUT AN E-INVOICE SINCE 1 SEPTEMBER 2026 MUST BE LISTED (THE 2026 MONTHS ARE DUE TOGETHER BY 25 JANUARY 2027).',
+  'WHETHER YOU MUST ISSUE AN E-INVOICE OR E-TICKET FOR EVERY SALE, FERIA INCLUDED, AND WHETHER YOU NEED TO ACCEPT SUPPLIER E-INVOICES IN TRIBU-CR FOR THEIR IVA TO COUNT (YOUR ROLE IS "NO CONFIRMANTE").',
   'YOUR OWN CCSS AS AN INDEPENDENT WORKER: THE PERCENTAGE, THE INCOME IT IS WORKED ON, AND THE PAYMENT DAY.',
-  'ANY YEARLY INFORMATION RETURN THAT STILL APPLIES (FOR EXAMPLE A SUMMARY OF CLIENTS AND SUPPLIERS).',
   'WHICH FARM COSTS NEED AN ELECTRONIC INVOICE TO BE DEDUCTED, AND HOW TO RECORD FUEL AND VEHICLE USE.',
+  'WHICH IVA ON PURCHASES YOU CAN TAKE OFF WHAT YOU OWE (ICE POWER, BAGS, SPAWN, SUBSTRATE, REPAIRS), AND HOW THE ICE BILL IS HANDLED.',
   'WHICH OF YOUR INPUTS ARE ON THE 1% IVA LISTS FOR REGISTERED PRODUCERS, AND WHICH NEED A REQUEST IN EXONET FIRST.',
   'THE BUILD AND EQUIPMENT WERE PAID IN CASH, MOSTLY WITHOUT ELECTRONIC INVOICES: CAN ANY OF IT BE DEPRECIATED, AND WHAT PAPERS WOULD THAT NEED.',
   'WHETHER MONEY YOU TAKE OUT FOR THE HOUSEHOLD NEEDS ANY RECORD BEYOND THE BOOKS (YOU ARE A PERSONA FISICA, SO IT IS NOT A SALARY).',
