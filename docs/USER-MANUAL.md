@@ -57,7 +57,7 @@
 **6 BURSAR**
 
 - [BURSAR OVERVIEW (6)](#bursar-overview-6)
-- [MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4)](#money-43-56-to-58-61-to-64)
+- [MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4, 6.9 TO 6.12)](#money-43-56-to-58-61-to-64-69-to-612)
 - [LEDGER (6.5 TO 6.8)](#ledger-65-to-68)
 
 **7 ENGINEERING**
@@ -131,7 +131,7 @@ A station is one job, like LOG HARVEST or MONEY OWED. It opens the screen for th
 - **3 XENOLAB**: Strains, the culture bank, culture stock, the spawn planner, the species files and the hazard index.
 - **4 CARGO HOLD**: Everything in stock: supplies, fresh mushrooms in the COLD STORE, and surplus or waste.
 - **5 TRADE DOCK**: Selling: new sales, the sales log, buyers, standing orders, the price list, money owed, sales trends, trace and recall. Owner only.
-- **6 BURSAR**: The money side: profit and loss, cash flow, the budget, what-if, cost of goods, power bills, labour and the PRICE BOOK. Owner only.
+- **6 BURSAR**: The money side: profit and loss, cash flow, the budget, what-if, cost of goods, power bills, labour, the PRICE BOOK, the household budget, the tax calendar, the replacement fund and the trip log. Owner only.
 - **7 ENGINEERING**: Power, rooms, climate and upkeep: the power grid, power cuts, the deck plan, life support, water, upkeep, checklists and reminders.
 - **8 MAINFRAME**: The app itself: this guide, the textbook, edit history, the data vault, crew access and tuning.
 
@@ -841,10 +841,14 @@ Changing kilograms, price or day starts a new version on a Monday and keeps the 
 - **6.6 POWER BILLS**: The ICE electricity bills.
 - **6.7 LABOUR**: Hours worked, by task.
 - **6.8 PRICE BOOK**: Every price and cost the app uses, the shelf life of fresh mushrooms, and the exchange rate for each day.
+- **6.9 HOUSEHOLD BUDGET**: What home needs each month, and the bags a week that pay for it after tax.
+- **6.10 TAX CALENDAR**: Tax returns, permits and renewals, with what is due when.
+- **6.11 REPLACEMENT FUND**: What to save each month to replace equipment as it wears out.
+- **6.12 TRIP LOG**: Kilometres driven for the farm, and delivery cost for each kilo sold.
 
-## MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4)
+## MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4, 6.9 TO 6.12)
 
-*Who owes you, receipts, spending, profit and loss, cash flow and what-ifs.*
+*Who owes you, receipts, spending, profit and loss, cash flow, what-ifs, the household budget, the tax calendar, the replacement fund and the trip log.*
 
 ### ITS STATIONS
 
@@ -858,6 +862,10 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **6.2 CASH FLOW**: The 12-MONTH CASH FLOW and SPENDING + CASH IN tabs.
 - **6.3 BUDGET**: The BUDGET tab.
 - **6.4 WHAT-IF**: The WHAT-IF PLANNER tab.
+- **6.9 HOUSEHOLD BUDGET**: The HOUSEHOLD BUDGET tab.
+- **6.10 TAX CALENDAR**: The TAX CALENDAR tab.
+- **6.11 REPLACEMENT FUND**: The REPLACEMENT FUND tab.
+- **6.12 TRIP LOG**: The TRIP LOG (KM) tab.
 
 ### THE TABS
 
@@ -870,7 +878,11 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **SALES TRENDS**: Which species and buyers are rising or falling.
 - **WASTE LOG**: Mushrooms dried, donated, composted or thrown out.
 - **TRACE + RECALL**: Type a lot to see every buyer who got it, or a buyer to see their lots.
-- **WHAT-IF PLANNER**: Change bags, price or costs and see profit and the break-even point.
+- **WHAT-IF PLANNER**: Change bags, price, blocks lost or costs and see profit and the break-even point. The INCOME GOAL box works back from what you want in hand to bags a week.
+- **HOUSEHOLD BUDGET**: What your household needs each month, in three scenarios side by side. The app adds your CCSS and income tax and shows the bags a week, kilos to sell and steam carts for each one.
+- **TAX CALENDAR**: Every return due to Hacienda and every permit or renewal you add, with the due day. Tap a line to see what to have ready and to mark it filed.
+- **REPLACEMENT FUND**: Your equipment, what each item costs to replace and how long it lasts. It shows what to set aside each month and for each block.
+- **TRIP LOG (KM)**: Kilometres driven for the farm. It shows what delivery costs for each kilo sold.
 - **GUESSES**: The figures the app guessed (age bands, how much power grows with bags, and so on) for you to check.
 
 ### MARK A SALE PAID
@@ -878,6 +890,47 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 1. Open MONEY OWED (5.6).
 2. Tap the buyer's unpaid sale.
 3. Type the day the cash came in and press the save button. The buyer comes off hold when nothing else is owed.
+
+### PLAN THE BAGS A WEEK YOU NEED
+
+1. Open HOUSEHOLD BUDGET (6.9).
+2. Type what each line costs in each scenario. A cell saves when you leave it.
+3. Mark a line FARM if the farm already pays it, so it is not counted twice.
+4. Type your CCSS percentage and the farm overheads.
+5. Read BAGS A WEEK at the bottom for each scenario.
+
+### MARK A TAX RETURN FILED
+
+Anything overdue or due within 21 days shows in REMINDERS (1.2) and on the BURSAR deck. The calendar is a reminder, not tax advice. Lines with a guess mark are for your accountant to confirm.
+
+1. Open TAX CALENDAR (6.10).
+2. Tap the return.
+3. Type the day you filed, what you paid and the receipt number.
+4. Press MARK FILED. The payment is also logged in SPENDING unless you untick the box.
+
+### ADD A PERMIT OR RENEWAL DATE
+
+1. Open TAX CALENDAR (6.10).
+2. Under YOUR OWN DATES, tap a common one or type your own.
+3. Pick the next due day and how many months until it repeats.
+4. Press ADD DATE. When you mark it done it moves to the next due day by itself.
+
+### SAVE FOR NEW EQUIPMENT
+
+This is a savings plan, not tax depreciation, so it needs no invoices.
+
+1. Open REPLACEMENT FUND (6.11).
+2. Type what each item would cost to replace today, and the years it should last.
+3. Press USE THIS AS WEAR IN THE COST OF A BLOCK.
+4. Move the monthly amount into its own account after each month-end.
+
+### LOG A TRIP
+
+Set the colones per kilometre once. The books still use the real fuel invoices you type in SPENDING, so nothing is counted twice.
+
+1. Open TRIP LOG (6.12).
+2. Type the day, the kilometres there and back, and what the trip was for.
+3. Press SAVE TRIP.
 
 ### GOOD TO KNOW
 

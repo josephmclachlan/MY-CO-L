@@ -22,7 +22,7 @@ export const BACKUP_TABLES = [
   'grain_runs', 'block_lots', 'contaminants', 'lot_losses', 'hazard_logs', 'harvests', 'sales', 'sale_lots',
   'items', 'item_prices', 'stock_moves', 'energy_bills', 'labour_entries', 'reference_entries', 'app_settings', 'fx_rates',
   'bank_tests', 'viability_checks', 'strain_trials', 'flush_log', 'photos', 'standing_orders', 'order_weeks',
-  'cash_moves', 'budget_lines', 'waste_log',
+  'cash_moves', 'budget_lines', 'waste_log', 'tax_filings', 'compliance_items', 'trips',
   'power_cuts', 'water_tests', 'maint_items', 'maint_log', 'clean_log', 'checklist_runs', 'reminders',
   'sensors', 'ac_log',
   'edit_log',

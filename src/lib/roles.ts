@@ -121,12 +121,14 @@ export async function unlockWithPin(pin: string, now = Date.now(), kv: KV | null
 // ---------- what STAFF may not read ----------
 
 /** Tables with money in them (and the history, which holds old values). Staff read these as empty and cannot write them.
- *  The same list is in migration 0016, where the database refuses them too. */
+ *  The same list is in migration 0016, where the database refuses them too (0019 adds the tax, permit and trip tables). */
 export const STAFF_DENIED_TABLES: readonly string[] = [
   'sales', 'sale_lots', 'item_prices', 'energy_bills', 'labour_entries', 'standing_orders', 'order_weeks',
   'cash_moves', 'budget_lines', 'waste_log', 'fx_rates', 'edit_log',
+  'tax_filings', 'compliance_items', 'trips',
 ]
-/** app_settings rows staff may not read: the money plan and the price tables. Practice, facility and sensor settings stay. */
-export const STAFF_HIDDEN_SETTINGS: readonly string[] = ['money', 'rates']
+/** app_settings rows staff may not read: the money plan, the price tables, the household budget and the replacement fund.
+ *  Practice, facility and sensor settings stay. */
+export const STAFF_HIDDEN_SETTINGS: readonly string[] = ['money', 'rates', 'household', 'reserve']
 
 export const staffHideRow = (table: string, r: { id: string }) => table === 'app_settings' && STAFF_HIDDEN_SETTINGS.includes(r.id)

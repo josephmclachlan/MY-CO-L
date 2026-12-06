@@ -21,6 +21,9 @@ import { estimateMid, salePrice } from '../lib/rates'
 import { addDays, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
 import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
 import { goalTax } from '../lib/crtax'
+import { houseTotals } from '../lib/household'
+import { HouseholdTab, useHousehold } from './MoneyHome'
+import { ReserveTab, TaxTab, TripsTab } from './MoneyTax'
 import { CART_BLOCKS } from '../lib/spawncalc'
 import { weekOf } from '../lib/ledger'
 import { parseLots, type Sale } from '../lib/trade'
@@ -75,8 +78,8 @@ import { addMove, addWaste, deleteMoves, deleteWaste, fillBudget, issueReceipts,
 // the budget, sales trends, the waste log, trace and recall, and the what-if planner.
 // Every amount is in colones first; US$ is at each record's own day's rate, never today's.
 
-export type MoneyTab = 'OWED' | 'RECEIPTS' | 'SPEND' | 'PNL' | 'CASH' | 'BUDGET' | 'TRENDS' | 'WASTE' | 'TRACE' | 'WHATIF' | 'GUESSES'
-export const MONEY_TABS: MoneyTab[] = ['OWED', 'RECEIPTS', 'SPEND', 'PNL', 'CASH', 'BUDGET', 'TRENDS', 'WASTE', 'TRACE', 'WHATIF', 'GUESSES']
+export type MoneyTab = 'OWED' | 'RECEIPTS' | 'SPEND' | 'PNL' | 'CASH' | 'BUDGET' | 'TRENDS' | 'WASTE' | 'TRACE' | 'WHATIF' | 'HOME' | 'TAX' | 'TRIPS' | 'RESERVE' | 'GUESSES'
+export const MONEY_TABS: MoneyTab[] = ['OWED', 'RECEIPTS', 'SPEND', 'PNL', 'CASH', 'BUDGET', 'TRENDS', 'WASTE', 'TRACE', 'WHATIF', 'HOME', 'TAX', 'TRIPS', 'RESERVE', 'GUESSES']
 const TAB_LABEL: Record<MoneyTab, string> = {
   OWED: 'MONEY OWED',
   RECEIPTS: 'RECEIPTS',
@@ -88,6 +91,10 @@ const TAB_LABEL: Record<MoneyTab, string> = {
   WASTE: 'WASTE LOG',
   TRACE: 'TRACE + RECALL',
   WHATIF: 'WHAT-IF PLANNER',
+  HOME: 'HOUSEHOLD BUDGET',
+  TAX: 'TAX CALENDAR',
+  TRIPS: 'TRIP LOG (KM)',
+  RESERVE: 'REPLACEMENT FUND',
   GUESSES: 'GUESSES',
 }
 export interface MoneyState {
@@ -230,7 +237,11 @@ export function Money({ x, set, say, onOpenTrade, onOpenLedger }: { x: MoneyStat
       {x.tab === 'TRENDS' && <TrendsTab d={d} x={x} set={set} />}
       {x.tab === 'WASTE' && <WasteTab d={d} say={say} />}
       {x.tab === 'TRACE' && <TraceTab d={d} x={x} set={set} say={say} />}
-      {x.tab === 'WHATIF' && <WhatIfTab d={d} />}
+      {x.tab === 'WHATIF' && <WhatIfTab d={d} set={set} />}
+      {x.tab === 'HOME' && <HouseholdTab say={say} onOpenWhatIf={() => set({ tab: 'WHATIF' })} />}
+      {x.tab === 'TAX' && <TaxTab d={d} say={say} />}
+      {x.tab === 'TRIPS' && <TripsTab d={d} say={say} />}
+      {x.tab === 'RESERVE' && <ReserveTab say={say} />}
       {x.tab === 'GUESSES' && (
         <div className="ck-box">
           <div className="section-title">BEST GUESSES WAITING FOR JOSEPH <Guess /></div>
@@ -1179,7 +1190,7 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
 
 // ---------- what-if planner ----------
 
-function WhatIfTab({ d }: { d: MoneyData }) {
+function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
   const rt = useRates()
   const plan = usePlan()
   const r = useRecords()
@@ -1195,7 +1206,7 @@ function WhatIfTab({ d }: { d: MoneyData }) {
   const [fixed, setFixed] = useState('')
   const [varPct, setVarPct] = useState('60')
   const [lost, setLost] = useState(String(d.practice.contamTargetPct))
-  const [goal, setGoal] = useGoal()
+  const house = useHousehold()
   const [shares, setShares] = useState<Record<string, string>>(() => Object.fromEntries(base.map((s) => [s.key, String(Math.round((s.bags / planBags) * 1000) / 10)])))
   const [prices, setPrices] = useState<Record<string, string>>({})
   const keys = Object.keys(shares)
@@ -1213,10 +1224,12 @@ function WhatIfTab({ d }: { d: MoneyData }) {
   const out = whatIf(input)
   const fx = d.fx.today.rate
   const year = Number(d.today.slice(0, 4))
-  const goals = GOAL_NAMES.map((name, k) => {
-    const want = num(goal.targets[k] ?? '')
-    if (!want || want <= 0) return { name, want: null, tax: null, need: null }
-    const tax = goalTax(want, num(goal.ccss) ?? 0, year)
+  // The income goal: each household scenario's monthly need, taxed back to what the farm must clear.
+  const ccss = house.ccssPct ?? 0
+  const goals = house.names.map((name, k) => {
+    const want = houseTotals(house, k).home
+    if (!(want > 0)) return { name, want: null, tax: null, need: null }
+    const tax = goalTax(want, ccss, year)
     return { name, want, tax, need: bagsForProfit(input, tax.beforeAllYear / 12) }
   })
   return (
@@ -1272,12 +1285,9 @@ function WhatIfTab({ d }: { d: MoneyData }) {
       </div>
       <div className="ck-box">
         <div className="section-title">INCOME GOAL // FROM WHAT YOU NEED TO TAKE HOME, BACK TO BAGS A WEEK</div>
-        <div className="dim tiny">TYPE ONLY THE BOTTOM LINE OF YOUR HOUSEHOLD BUDGET: WHAT YOU NEED IN HAND EACH MONTH. THE APP ADDS INCOME TAX AND CCSS, THEN FINDS THE BAGS A WEEK THAT CLEAR IT AT THE MIX, PRICES, LOSSES, % SOLD AND COSTS ABOVE. THESE THREE FIGURES STAY ON THIS DEVICE: THEY ARE NOT IN BACKUPS OR THE GOOGLE SHEET.</div>
-        <div className="ck-fields ck-quick">
-          {GOAL_NAMES.map((name, k) => (
-            <label className="ck-field" key={name}><span>{name} ₡ A MONTH IN HAND</span><input inputMode="decimal" value={goal.targets[k] ?? ''} placeholder="0" onChange={(e) => setGoal({ ...goal, targets: goal.targets.map((t, j) => (j === k ? e.target.value : t)) })} /></label>
-          ))}
-          <label className="ck-field"><span>CCSS % OF INCOME <Guess /></span><input inputMode="decimal" value={goal.ccss} placeholder="0" onChange={(e) => setGoal({ ...goal, ccss: e.target.value })} /><em>{num(goal.ccss) ? 'YOUR FIGURE' : 'NOT SET: ASK YOUR ACCOUNTANT, IT IS A LARGE LINE'}</em></label>
+        <div className="dim tiny">
+          EACH SCENARIO OF THE HOUSEHOLD BUDGET, WITH CCSS AND INCOME TAX ADDED, AT THE MIX, PRICES, LOSSES, % SOLD AND COSTS YOU SET ABOVE. PUT FARM OVERHEADS IN "OTHER FIXED" ABOVE.{' '}
+          <button type="button" className="ck-link" onClick={() => set({ tab: 'HOME' })}>OPEN HOUSEHOLD BUDGET</button>
         </div>
         <div className="rc-wrap">
           <table className="lg-table rc-table">
@@ -1286,12 +1296,12 @@ function WhatIfTab({ d }: { d: MoneyData }) {
               {goals.map((g) => (
                 <tr key={g.name}>
                   <td>{g.name}</td>
-                  {g.want === null || g.tax === null ? <td colSpan={7} className="dim">TYPE A FIGURE ABOVE</td> : (
+                  {g.want === null || g.tax === null ? <td colSpan={7} className="dim">NOTHING TYPED IN HOUSEHOLD BUDGET YET</td> : (
                     <>
                       <td>{fmtCrc(g.want)}</td>
                       <td>{fmtCrc(g.tax.incomeTaxYear)}</td>
-                      <td>{num(goal.ccss) ? fmtCrc(g.tax.ccssYear) : 'NOT SET'}</td>
-                      <td>{fmtCrc(g.tax.beforeAllYear / 12)} <small>({g.tax.effectivePct.toFixed(0)}% GOES TO TAX{num(goal.ccss) ? ' + CCSS' : ''})</small></td>
+                      <td>{ccss ? fmtCrc(g.tax.ccssYear) : 'NOT SET'}</td>
+                      <td>{fmtCrc(g.tax.beforeAllYear / 12)} <small>({g.tax.effectivePct.toFixed(0)}% GOES TO TAX{ccss ? ' + CCSS' : ''})</small></td>
                       <td className={g.need === null ? 'lg-warn-text' : ''}>{g.need === null ? 'NEVER AT THESE NUMBERS' : g.need.bags}</td>
                       <td>{g.need === null ? '--' : kgF(g.need.out.soldKgWeek)}</td>
                       <td>{g.need === null ? '--' : Math.ceil(g.need.bags / CART_BLOCKS)}</td>
@@ -1304,39 +1314,11 @@ function WhatIfTab({ d }: { d: MoneyData }) {
         </div>
         {goals.some((g) => g.need && g.need.bags > (num(bags) ?? 0)) && <div className="dim tiny">THE PLAN ABOVE IS {num(bags) ?? 0} BAGS A WEEK. A GOAL THAT NEEDS MORE CAN ALSO BE REACHED BY SELLING MORE OF THE CROP, LOSING FEWER BLOCKS OR A BETTER PRICE: CHANGE THOSE ABOVE AND WATCH THIS TABLE.</div>}
         <div className="dim tiny">
-          INCOME TAX: PERSONA FISICA BANDS FOR {goals.find((g) => g.tax)?.tax?.bandsYear ?? year}{goals.find((g) => g.tax)?.tax?.bandsExact === false ? ` (NO TABLE FOR ${year} YET: THE NEWEST IS USED)` : ''}, ON A FULL YEAR OF PROFIT. CCSS IS TAKEN OFF BEFORE INCOME TAX. A PLAN, NOT TAX ADVICE: YOUR ACCOUNTANT FILES THE REAL FIGURES. PARCEL OUT FARM COSTS (WORK ELECTRICITY, REPAIRS, EQUIPMENT) FROM THE HOUSEHOLD FIGURE: THEY ARE ALREADY COUNTED AS COSTS HERE. PUT ACCOUNTANT, PERMITS, LOAN INTEREST AND PAID HELP IN "OTHER FIXED" ABOVE.
+          INCOME TAX: PERSONA FISICA BANDS FOR {goals.find((g) => g.tax)?.tax?.bandsYear ?? year}{goals.find((g) => g.tax)?.tax?.bandsExact === false ? ` (NO TABLE FOR ${year} YET: THE NEWEST IS USED)` : ''}, ON A FULL YEAR OF PROFIT. CCSS IS TAKEN OFF BEFORE INCOME TAX. A PLAN, NOT TAX ADVICE: YOUR ACCOUNTANT FILES THE REAL FIGURES.
         </div>
       </div>
     </div>
   )
-}
-
-// The income goal's three take-home targets and the CCSS percentage. Kept on this device only (localStorage):
-// a household figure does not belong in the farm's database, its backups or the Google Sheet.
-const GOAL_KEY = 'mycol.goal.v1'
-const GOAL_NAMES = ['GOAL A', 'GOAL B', 'GOAL C']
-interface GoalPrefs {
-  targets: string[]
-  ccss: string
-}
-function useGoal(): [GoalPrefs, (g: GoalPrefs) => void] {
-  const [g, setG] = useState<GoalPrefs>(() => {
-    try {
-      const v = JSON.parse(localStorage.getItem(GOAL_KEY) ?? 'null') as Partial<GoalPrefs> | null
-      const t = Array.isArray(v?.targets) ? v!.targets!.map((x) => String(x ?? '')) : []
-      return { targets: GOAL_NAMES.map((_, k) => t[k] ?? ''), ccss: typeof v?.ccss === 'string' ? v.ccss : '' }
-    } catch {
-      return { targets: GOAL_NAMES.map(() => ''), ccss: '' }
-    }
-  })
-  return [g, (next) => {
-    setG(next)
-    try {
-      localStorage.setItem(GOAL_KEY, JSON.stringify(next))
-    } catch {
-      /* storage blocked: kept for this visit only */
-    }
-  }]
 }
 
 export type { Book, Sale }

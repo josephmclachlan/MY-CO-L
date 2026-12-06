@@ -555,6 +555,8 @@ export const LINES: MoneyLine[] = [
   { id: 'bad_debt', kind: 'out', label: 'WRITTEN-OFF SALES', auto: true, pnl: true, fixed: true },
   { id: 'equipment', kind: 'out', label: 'EQUIPMENT BOUGHT (CAPITAL)', pnl: false },
   { id: 'loan_pay', kind: 'out', label: 'LOAN PAYMENTS', pnl: false },
+  // Income tax and IVA paid over to Hacienda: cash only. Profit and loss here is profit BEFORE income tax.
+  { id: 'taxes', kind: 'out', label: 'TAXES PAID TO HACIENDA', pnl: false },
 ]
 export const LINE = new Map(LINES.map((l) => [l.id, l]))
 export const lineLabel = (id: string) => LINE.get(id)?.label ?? id.toUpperCase()
@@ -604,9 +606,11 @@ export interface MoneySettings {
   cargoAsSpend: boolean
   /** Count LEDGER labour hours x the hourly rate as wages. Turn off if you log wages paid on SPENDING. */
   hoursAsSpend: boolean
+  /** What a kilometre costs to drive (fuel, tyres, repairs, wear), ₡. null = not typed: the trip log shows km only. */
+  crcPerKm: number | null
 }
 export const MONEY_ID = 'money'
-export const DEFAULT_MONEY: MoneySettings = { openingCash: 0, startMonth: null, floorMonths: 3, wasteLinePct: 25, cargoAsSpend: true, hoursAsSpend: true }
+export const DEFAULT_MONEY: MoneySettings = { openingCash: 0, startMonth: null, floorMonths: 3, wasteLinePct: 25, cargoAsSpend: true, hoursAsSpend: true, crcPerKm: null }
 
 export function mergeMoney(saved: unknown): MoneySettings {
   const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<Record<keyof MoneySettings, unknown>>
@@ -618,6 +622,7 @@ export function mergeMoney(saved: unknown): MoneySettings {
     wasteLinePct: num(s.wasteLinePct, DEFAULT_MONEY.wasteLinePct, 0, 100),
     cargoAsSpend: typeof s.cargoAsSpend === 'boolean' ? s.cargoAsSpend : DEFAULT_MONEY.cargoAsSpend,
     hoursAsSpend: typeof s.hoursAsSpend === 'boolean' ? s.hoursAsSpend : DEFAULT_MONEY.hoursAsSpend,
+    crcPerKm: typeof s.crcPerKm === 'number' && Number.isFinite(s.crcPerKm) && s.crcPerKm > 0 ? Math.min(100000, s.crcPerKm) : null,
   }
 }
 

@@ -118,6 +118,10 @@ export const DECKS: readonly Deck[] = [
       { id: 'bills', name: 'POWER BILLS', sub: 'ICE ELECTRICITY BILLS', screen: 'LEDGER', tabs: ['bills'], related: ['grid', 'cooks', 'cogs'], words: ['POWERBILLS', 'ICE BILLS'] },
       { id: 'labour', name: 'LABOUR', sub: 'HOURS WORKED, BY TASK', screen: 'LEDGER', tabs: ['labour'], related: ['cogs', 'crew'] },
       { id: 'pricebook', name: 'PRICE BOOK', sub: 'EVERY PRICE AND COST, AND THE EXCHANGE RATE', screen: 'LEDGER', tabs: ['settings'], related: ['manifest', 'pricelist', 'cogs'], words: ['PRICEBOOK', 'EXCHANGE RATE', 'FX'] },
+      { id: 'household', name: 'HOUSEHOLD BUDGET', sub: 'WHAT HOME NEEDS, AND THE BAGS A WEEK THAT PAY IT', screen: 'MONEY', tabs: ['HOME'], related: ['whatif', 'pnl', 'tax'], words: ['HOUSEHOLD', 'HOME BUDGET', 'INCOME GOAL'] },
+      { id: 'tax', name: 'TAX CALENDAR', sub: 'RETURNS, PERMITS AND RENEWALS: WHAT IS DUE WHEN', screen: 'MONEY', tabs: ['TAX'], related: ['pnl', 'cash', 'reminders'], words: ['TAX', 'TAXES', 'HACIENDA', 'IVA', 'COMPLIANCE'] },
+      { id: 'reserve', name: 'REPLACEMENT FUND', sub: 'SAVE NOW TO REPLACE EQUIPMENT AS IT WEARS OUT', screen: 'MONEY', tabs: ['RESERVE'], related: ['cogs', 'pricebook', 'upkeep'], words: ['RESERVE', 'WEAR', 'DEPRECIATION', 'SINKING FUND'] },
+      { id: 'trips', name: 'TRIP LOG', sub: 'KILOMETRES DRIVEN, AND DELIVERY COST PER KILO', screen: 'MONEY', tabs: ['TRIPS'], related: ['cash', 'saleslog', 'cogs'], words: ['TRIPS', 'KM', 'KILOMETRES', 'MILEAGE'] },
     ],
   },
   {

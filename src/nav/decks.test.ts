@@ -101,7 +101,7 @@ describe('deck map', () => {
       expect(s.sub.length, s.id).toBeLessThanOrEqual(56)
       expect(s.name.length, s.id).toBeLessThanOrEqual(18)
     }
-    expect(STATIONS.length).toBe(48)
+    expect(STATIONS.length).toBe(52)
   })
 
   it('never names the film or game the look is not copied from', () => {

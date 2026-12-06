@@ -97,6 +97,9 @@ export const TABLE_NAMES: Record<string, [string, string]> = {
   cash_moves: ['MONEY ENTRY', 'MONEY ENTRIES'],
   budget_lines: ['BUDGET FIGURE', 'BUDGET FIGURES'],
   waste_log: ['WASTE ENTRY', 'WASTE ENTRIES'],
+  tax_filings: ['TAX FILING', 'TAX FILINGS'],
+  compliance_items: ['COMPLIANCE DATE', 'COMPLIANCE DATES'],
+  trips: ['TRIP', 'TRIPS'],
   power_cuts: ['POWER CUT', 'POWER CUTS'],
   water_tests: ['WATER TEST', 'WATER TESTS'],
   maint_items: ['MAINTENANCE ITEM', 'MAINTENANCE ITEMS'],
@@ -127,6 +130,9 @@ export const TABLE_SCREEN: Record<string, string> = {
   cash_moves: 'MONEY',
   budget_lines: 'MONEY',
   waste_log: 'MONEY',
+  tax_filings: 'MONEY',
+  compliance_items: 'MONEY',
+  trips: 'MONEY',
   power_cuts: 'FACILITY LOGS',
   sensors: 'ATMOSPHERICS',
   sensor_readings: 'ATMOSPHERICS',
@@ -202,6 +208,8 @@ export function rowName(table: string, r: Row | null | undefined): string {
   if (table === 'budget_lines') return `BUDGET ${String(r.month ?? '')} ${String(r.line ?? '').toUpperCase()}`
   if (table === 'cash_moves') return `${String(r.day ?? '')} ${String(r.line ?? '').toUpperCase()}`
   if (table === 'waste_log') return `WASTE ${String(r.logged_on ?? '')}`
+  if (table === 'tax_filings') return `${String(r.obligation ?? '').toUpperCase()} ${String(r.period ?? '')}`
+  if (table === 'trips') return `TRIP ${String(r.day ?? '')} ${String(r.km ?? '')} KM`
   if (table === 'power_cuts') return `${r.kind === 'test' ? 'TEST RUN' : 'CUT'} ${Number.isFinite(Date.parse(String(r.down_at))) ? new Date(Date.parse(String(r.down_at)) - 6 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : ''}`
   if (table === 'water_tests') return `WATER ${String(r.tested_on ?? '')} ${String(r.point ?? '').toUpperCase()}`
   if (table === 'maint_items') return String(r.name ?? '')
