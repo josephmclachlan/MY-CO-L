@@ -21,7 +21,9 @@ import { lossLot, setLotStatus } from '../lib/xenoActions'
 import { uuid } from '../lib/store'
 import type { Harvest } from '../lib/ledger'
 import type { CookRun } from '../lib/cook'
-import { board, expectFor, nextFlush, suggestCode, todayList, type BoardRow } from '../lib/mission'
+import { board, expectFor, lotLost, nextFlush, suggestCode, todayList, type BoardRow } from '../lib/mission'
+import { knockFits } from '../lib/roomspace'
+import { usePractice } from '../store/usePractice'
 import { Confirm, Guess } from './CookParts'
 import { Bulk, type BulkMode } from './MissionBulk'
 import { ScanTab } from './MissionScan'
@@ -428,6 +430,7 @@ function HarvestForm({ m, say }: { m: M; say: Say }) {
 
 function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
   const store = useStore()
+  const practice = usePractice()
   const species = useMemo(() => SPECIES.filter((s) => s.cat || s.plan), [])
   const [sp, setSp] = useState('blue-oyster')
   const [knock, setKnock] = useState(todayIso())
@@ -461,6 +464,9 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
   const finalCode = (code || autoCode).toUpperCase().trim()
   const dup = m.lots.some((l) => l.lot_code.toUpperCase() === finalCode && l.knock_date === knock)
   const ex = expectFor(sp)
+  // Room space: live blocks already in incubation plus these, against the spaces set in PRODUCTION SEQUENCE.
+  const incNow = m.lots.filter((l) => l.status === 'incubating').reduce((t, l) => t + Math.max(0, l.bag_count - lotLost(m.losses, l.id)), 0)
+  const full = knockFits(Math.floor(n), incNow, practice.roomIncBlocks)
 
   const save = async () => {
     if (!finalCode) return say('TYPE A LOT CODE.', true)
@@ -574,6 +580,7 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
         <div className="dim">
           EXPECT MOVE FROM {addDays(knock, ex.moveOpen)}{ex.moveGuess ? ' (GUESS)' : ''}, FIRST HARVEST {ex.firstDays === null ? 'NO DATA' : addDays(knock, ex.firstDays)}.
         </div>
+        {full && <div className="lg-warn" data-testid="room-full">{full} THE LOT STILL SAVES.</div>}
         <button type="button" className="btn on" onClick={() => void save()}>LOG BLOCK LOT</button>
       </div>
     </div>

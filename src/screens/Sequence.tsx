@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../settings/AppContext'
 import { TypeText } from '../components/TypeText'
-import { lineSpecies, usePlan } from '../data/cropplan'
+import { bySpecies, lineSpecies, usePlan } from '../data/cropplan'
+import { useTable } from '../store/StoreContext'
+import { pipeline } from '../lib/overview'
+import { planLoad, roomSpace, spaceWarnings } from '../lib/roomspace'
+import type { BlockLot } from '../lib/xeno'
+import type { LotLoss } from '../lib/hazard'
+import { PracticeFields } from './XenoBank'
 import { nextKnockDay, todayIso } from '../lib/xeno'
 import { CART_BLOCKS, CART_LEVELS, CART_PER_LEVEL, parseCalc, total, type CalcSettings, type CalcState } from '../lib/spawncalc'
 import type { PlanLine } from '../data/spawnsources'
@@ -115,6 +121,40 @@ function Bar({ label, p, state, keep }: { label: string; p: number; state: 'wait
         {Array.from({ length: cells }).map((_, i) => <i key={i} className={i < on ? 'on' : ''} />)}
       </span>
       <span className="seq-bar-n">{state === 'wait' ? 'STANDBY' : state === 'ok' ? 'COMPLETE' : `${Math.round(p * 100)}%`}</span>
+    </div>
+  )
+}
+
+/** Will this week's blocks fit on the racks? Live blocks now, and the plan knocked every week, against the spaces. */
+function RoomSpaceBox({ lines }: { lines: PlanLine[] }) {
+  const practice = usePractice()
+  const lots = useTable<BlockLot>('block_lots')
+  const losses = useTable<LotLoss>('lot_losses')
+  const lost = new Map<string, number>()
+  for (const l of losses) lost.set(l.block_lot_id, (lost.get(l.block_lot_id) ?? 0) + Number(l.bag_count))
+  const live = pipeline(lots, lost, todayIso())
+  const rows = roomSpace({ incubation: practice.roomIncBlocks, fruiting: practice.roomFruitBlocks }, { incubation: live.incubating, fruiting: live.fruiting }, planLoad(bySpecies(lines.filter((l) => l.blocks > 0))))
+  const warns = spaceWarnings(rows)
+  return (
+    <div className="cg-run" data-testid="room-space">
+      <table className="pl-table">
+        <thead><tr><th>ROOM</th><th>IN IT NOW</th><th>THIS PLAN EVERY WEEK</th><th>SPACES</th><th>FITS?</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.room}>
+              <td>{r.label}</td>
+              <td className={r.nowState === 'OVER' ? 'warn' : ''}>{r.now}</td>
+              <td className={r.planState === 'OVER' ? 'warn' : ''}>{r.plan}</td>
+              <td>{r.cap > 0 ? r.cap : 'NOT SET'}</td>
+              <td className={r.planState === 'OVER' || r.nowState === 'OVER' ? 'warn' : ''}>{r.cap > 0 ? (r.planState === 'OVER' || r.nowState === 'OVER' ? 'TOO MANY' : r.planState === 'TIGHT' ? 'TIGHT' : 'YES') : 'NO CHECK'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {warns.map((w) => <div key={w} className="warn tiny">{w}</div>)}
+      {rows.some((r) => r.cap === 0) && <div className="tiny dim">NO CHECK WHERE THE SPACES ARE NOT SET. COUNT THE BLOCK SPACES ON THE RACKS AND TYPE THE NUMBER BELOW.</div>}
+      <div className="tiny dim">THIS PLAN EVERY WEEK = THE FULLEST MOMENT ONCE THIS RUN IS KNOCKED WEEK AFTER WEEK: WEEKS A BLOCK STAYS IN THE ROOM (ROUNDED UP) X BAGS A WEEK. DAYS IN INCUBATION = MIDDLE OF THE TEXTBOOK MOVE WINDOW. DAYS IN FRUITING = CATAWBA KNOCK TO LAST PICK, LESS THOSE DAYS. FRUITING SPACES START AT THE TEXTBOOK CEILING FOR A 40 FT CONTAINER (13 RACKS X 50 = 650).</div>
+      <PracticeFields keys={['roomIncBlocks', 'roomFruitBlocks']} title="ROOM SPACES" />
     </div>
   )
 }
@@ -237,6 +277,9 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
       <TypeText group={3} className="dim" lines={['SET THE CART LOAD AND THE SPECIES BELOW. THE SPAWN ORDER, COST AND HARVEST FOLLOW. THEN INITIATE.']} />
       <SpawnCalc lines={lines} settings={calc.settings} plan={plan} knockDay={knockDay} lock={lock} onChange={onCalc} />
       <div className="tiny dim" style={{ marginTop: 6 }}>{carts > 1 ? `${carts} CART LOADS OF ${CART_BAGS} (LAST ${lastCart}). ` : ''}SPECIES IN THIS RUN: {lines.filter((l) => l.blocks > 0).map((l) => `${l.blocks} ${sourceById(l.source)?.label ?? lineSpecies(l)}`).join(', ') || 'NONE'}.</div>
+
+      <div className="section-title" style={{ marginTop: 10 }}>ROOM SPACE // WILL {bags} BAGS A WEEK FIT?</div>
+      <RoomSpaceBox lines={lines} />
 
       <div className="section-title" style={{ marginTop: 10 }}>STOCK USED // {bags} BAGS</div>
       {(() => {

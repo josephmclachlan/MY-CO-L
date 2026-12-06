@@ -55,6 +55,13 @@ export interface Practice {
   /** One buyer's share of a week's standing orders (by value) above which the order list marks them, % (Joseph 6 Nov 2026: 30%, unconfirmed). */
   buyerCapPct: number
   /**
+   * Block spaces on the racks in each room (ROOM SPACE check in PRODUCTION SEQUENCE and NEW BLOCK LOT). 0 = not set.
+   * Fruiting starts at the textbook ceiling for a 40 ft container fruit room (650, t14-size); incubation has no
+   * figure in the sources, so it starts not set. Joseph types his own rack count.
+   */
+  roomIncBlocks: number
+  roomFruitBlocks: number
+  /**
    * Flushes per species once you commit (Joseph 6 Nov 2026: test multiple flushes on every crop first).
    * A species missing here is IN TEST: its lots stay open for up to TEST_FLUSH_MAX flushes until marked SPENT.
    */
@@ -79,12 +86,16 @@ export const DEFAULT_PRACTICE: Practice = {
   slowerPct: 25,
   yieldDropPct: 15,
   buyerCapPct: 30,
+  roomIncBlocks: 0,
+  roomFruitBlocks: 650,
   flushPlan: {},
 }
 
 /** Which defaults are guesses waiting on Joseph (shown on screen and in the PR). */
 export const PRACTICE_GUESS: Partial<Record<keyof Practice, string>> = {
   bagsPer75xRun: 'CONFIRMED 6 FOR NOW (JOSEPH, 6 NOV 2026). CHANGE IT AFTER THE FIRST REAL RUN.',
+  roomIncBlocks: 'NOT IN THE SOURCES. COUNT THE BLOCK SPACES ON YOUR INCUBATION RACKS AND TYPE THE NUMBER. 0 = NO CHECK.',
+  roomFruitBlocks: 'TEXTBOOK CEILING FOR A 40 FT CONTAINER FRUIT ROOM: 13 RACKS X 50 BLOCKS = 650. TYPE YOUR OWN RACK COUNT. 0 = NO CHECK.',
 }
 
 const num = (v: unknown, d: number, lo: number, hi: number) => {
@@ -127,6 +138,8 @@ export function mergePractice(v: unknown): Practice {
     slowerPct: num(o.slowerPct, d.slowerPct, 1, 200),
     yieldDropPct: num(o.yieldDropPct, d.yieldDropPct, 1, 90),
     buyerCapPct: num(o.buyerCapPct, d.buyerCapPct, 5, 100),
+    roomIncBlocks: Math.round(num(o.roomIncBlocks, d.roomIncBlocks, 0, 20000)),
+    roomFruitBlocks: Math.round(num(o.roomFruitBlocks, d.roomFruitBlocks, 0, 20000)),
     flushPlan: mergeFlushPlan(o.flushPlan),
   }
 }

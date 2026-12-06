@@ -39,7 +39,9 @@ import {
   offers,
   orderLines,
   orderState,
+  lineToPay,
   pickSheetText,
+  weekToCollect,
   pickedByWeek,
   weekPlan,
   weekRowId,
@@ -385,6 +387,17 @@ describe('WhatsApp availability and price list', () => {
     const t = whatsappText({ lang: 'EN', week: '2026-11-09', offers: offers(rows, price, name), farm: 'NEGRA BAY BIOLOGICS' })
     expect(t).toBe(['NEGRA BAY BIOLOGICS: fresh mushrooms', 'Week of 9 Nov', '', 'Available this week (kg are approximate):', '- Blue oyster: 9.5 kg, ₡11,500/kg', '', 'Payment on delivery.', 'Message us to reserve.'].join('\n'))
   })
+  it('with IVA: each price also shows with the 13% on top, and one line says so', () => {
+    const t = whatsappText({ lang: 'EN', week: '2026-11-09', offers: [{ species: 'blue-oyster', name: 'Blue oyster', kg: 9.5, price: 13000 }, { species: 'lions-mane', name: "Lion's mane", kg: 2, price: null }], farm: 'F', ivaPct: 13 })
+    expect(t).toContain('- Blue oyster: 9.5 kg, ₡13,000/kg + IVA (₡14,690)')
+    expect(t).toContain("- Lion's mane: 2 kg, price on request")
+    expect(t).toContain('Prices are per kilo plus 13% IVA. In brackets: the price with IVA.')
+    const es = whatsappText({ lang: 'ES', week: '2026-11-09', offers: [{ species: 'blue-oyster', name: 'Blue oyster', kg: 9.5, price: 13000 }], farm: 'F', ivaPct: 13 })
+    expect(es).toContain('₡13.000/kg + IVA (₡14.690)')
+    expect(es).toContain('Precios por kilo más 13% de IVA.')
+    // No price on any line: no IVA note.
+    expect(whatsappText({ lang: 'EN', week: '2026-11-09', offers: [{ species: 'x', name: 'X', kg: 2, price: null }], farm: 'F', ivaPct: 13 })).not.toContain('IVA')
+  })
   it('Spanish text, with a price missing and nothing available', () => {
     const o = [{ species: 'lions-mane', name: "Lion's mane", kg: 3, price: null }, { species: 'blue-oyster', name: 'Blue oyster', kg: 12, price: 11500 }]
     const t = whatsappText({ lang: 'ES', week: '2026-12-07', offers: o, farm: 'NEGRA BAY BIOLOGICS', nameEs: (s) => (s === 'blue-oyster' ? 'Ostra azul' : 'Melena de león') })
@@ -398,8 +411,20 @@ describe('WhatsApp availability and price list', () => {
     expect(s).toContain('CASH ON DELIVERY')
     expect(s).toContain('FRIDAY 2026-11-13')
     expect(s).toContain('SATURDAY 2026-11-14')
-    expect(s).toContain('CASA: 10 KG Blue oyster FRESH @ ₡11500/KG = ₡115000')
-    expect(s).toContain('BRISA: 5 KG Blue oyster FRESH @ ₡11500/KG = ₡57500')
+    // Restaurants pay the price plus 13% IVA: 115,000 + 14,950 = 129,950 to collect.
+    expect(s).toContain('CASA: 10 KG Blue oyster FRESH @ ₡11500/KG = ₡115000 + IVA ₡14950 = COLLECT ₡129950')
+    expect(s).toContain('BRISA: 5 KG Blue oyster FRESH @ ₡11500/KG = ₡57500 + IVA ₡7475 = COLLECT ₡64975')
+    expect(s).toContain('CASH TO COLLECT THIS WEEK: ₡194925')
+    // A private buyer pays the order price, IVA inside: 57,500 x 13/113 = 6,615.
+    const priv = orderLines([order('3', 'DONA ANA', { kg: 5, channel: 'direct' })], [], '2026-11-09')
+    const p = pickSheetText('2026-11-09', rows, priv, name)
+    expect(p).toContain('DONA ANA: 5 KG Blue oyster FRESH @ ₡11500/KG = ₡57500 (COLLECT ₡57500, IVA ₡6615 INSIDE)')
+    expect(lineToPay(priv[0])).toEqual({ total: 57500, iva: 6615, net: 50885 })
+    expect(lineToPay(lines[0])).toEqual({ total: 129950, iva: 14950, net: 115000 })
+    expect(weekToCollect(lines)).toBe(194925)
+    // IVA switched off (rate 0): the old sheet, nothing added.
+    expect(pickSheetText('2026-11-09', rows, lines, name, 0)).toContain('CASA: 10 KG Blue oyster FRESH @ ₡11500/KG = ₡115000\n')
+    expect(pickSheetText('2026-11-09', [], [], name)).not.toContain('CASH TO COLLECT')
   })
 })
 
