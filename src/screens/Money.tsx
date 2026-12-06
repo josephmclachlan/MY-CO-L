@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStationTabs } from '../nav/StationContext'
 import { useApp } from '../settings/AppContext'
 import { useStore, useTable } from '../store/StoreContext'
@@ -16,7 +16,9 @@ import { useRecords } from '../store/useRecords'
 import { CHANNELS, FRESH_SPECIES, LB_KG, YIELD_LB } from '../data/ledger'
 import { STATION } from '../data/farm'
 import { averageSplit, usePlan } from '../data/cropplan'
-import { fmtCrc as crcBase, fmtUsd } from '../lib/cargo'
+import { fmtCrc as crcBase, fmtUsd, type Item, type Move } from '../lib/cargo'
+import { batchKey, knownBatches, lotBatches, lotsOfBatch } from '../lib/batchtrace'
+import type { SubstrateMix } from '../lib/runs'
 import { estimateMid, salePrice } from '../lib/rates'
 import { addDays, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
 import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
@@ -106,9 +108,13 @@ export interface MoneyState {
   sale: string | null
   /** Lot code typed on TRACE. */
   code: string
-  recall: { by: RecallBy; id: string; title: string } | null
+  recall: { by: RecallBy | 'batch'; id: string; title: string } | null
+  /** A supplier bill handed over from CARGO to fill the SPENDING form (cleared once it is in the form). */
+  bill?: BillDraft | null
 }
-export const MONEY_START: MoneyState = { tab: 'OWED', month: null, trendBy: 'species', sale: null, code: '', recall: null }
+/** What CARGO knows about a delivery when it sends the person to type its bill. */
+export interface BillDraft { line: string; amount: number; who: string; notes: string }
+export const MONEY_START: MoneyState = { tab: 'OWED', month: null, trendBy: 'species', sale: null, code: '', recall: null, bill: null }
 type SetMoney = (p: Partial<MoneyState>) => void
 type Say = (t: string, warn?: boolean) => void
 
@@ -231,7 +237,7 @@ export function Money({ x, set, say, onOpenTrade, onOpenLedger }: { x: MoneyStat
       {(x.tab === 'OWED' || x.tab === 'RECEIPTS') && <div className="od-pay" role="note">{PAYMENT_RULE}</div>}
       {x.tab === 'OWED' && <OwedTab d={d} say={say} onOpenTrade={onOpenTrade} set={set} />}
       {x.tab === 'RECEIPTS' && <ReceiptsTab d={d} x={x} set={set} say={say} />}
-      {x.tab === 'SPEND' && <SpendTab d={d} say={say} onOpenLedger={onOpenLedger} />}
+      {x.tab === 'SPEND' && <SpendTab d={d} say={say} onOpenLedger={onOpenLedger} bill={x.bill ?? null} clearBill={() => set({ bill: null })} />}
       {x.tab === 'PNL' && <PnlTab d={d} x={x} set={set} onOpenLedger={onOpenLedger} />}
       {x.tab === 'CASH' && <CashTab d={d} set={set} say={say} />}
       {x.tab === 'BUDGET' && <BudgetTab d={d} x={x} set={set} say={say} />}
@@ -457,7 +463,7 @@ function ReceiptsTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: Set
 
 // ---------- spending and cash in ----------
 
-function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedger: () => void }) {
+function SpendTab({ d, say, onOpenLedger, bill, clearBill }: { d: MoneyData; say: Say; onOpenLedger: () => void; bill: BillDraft | null; clearBill: () => void }) {
   const run = useRun(say)
   const store = useStore()
   const [day, setDay] = useState(d.today)
@@ -469,6 +475,20 @@ function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedg
   const [iva, setIva] = useState('')
   const [invoice, setInvoice] = useState('')
   const [all, setAll] = useState(false)
+  const [fromCargo, setFromCargo] = useState(false)
+  // A delivery booked in CARGO: start the form from it. The IVA and the invoice number still come off the paper bill.
+  useEffect(() => {
+    if (!bill) return
+    setKind('out')
+    setLine(bill.line)
+    setAmt(String(Math.round(bill.amount)))
+    setWho(bill.who)
+    setNotes(bill.notes)
+    setIva('')
+    setInvoice('')
+    setFromCargo(true)
+    clearBill()
+  }, [bill, clearBill])
   const lines = TYPED_LINES.filter((l) => l.kind === kind)
   // IVA can only be claimed on a real cost of the farm: not on tax paid, owner's pay or loan payments.
   const canIva = kind === 'out' && (!!LINES.find((l) => l.id === line)?.pnl || line === 'equipment')
@@ -485,12 +505,14 @@ function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedg
         setNotes('')
         setIva('')
         setInvoice('')
+        setFromCargo(false)
       }
     })
   return (
     <div className="lg-stack">
       <div className="ck-box">
         <div className="section-title">LOG MONEY {kind === 'out' ? 'SPENT' : 'COMING IN'}</div>
+        {fromCargo && <div className="lg-warn" data-testid="bill-from-cargo">FILLED IN FROM THE DELIVERY YOU JUST BOOKED. CHECK THE AMOUNT AGAINST THE PAPER BILL, ADD THE IVA AND THE E-INVOICE NUMBER, THEN SAVE.</div>}
         <Buttons label="Money out or in" value={kind} options={[{ id: 'out', label: 'MONEY OUT' }, { id: 'in', label: 'MONEY IN (NOT A SALE)' }]} onPick={(k) => (setKind(k), setLine(k === 'out' ? 'substrate' : 'loan_in'))} />
         <div className="ck-fields">
           <label className="ck-field"><span>DAY PAID</span><PickInput type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
@@ -520,7 +542,7 @@ function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedg
         <label className="ck-field"><span>NOTES</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <button type="button" className="btn on lg-save" onClick={save}>SAVE</button>
         <div className="dim tiny">
-          SALES COME FROM NEW SALE. ICE BILLS COME FROM POWER BILLS ({d.bills.length} LOGGED). {d.settings.cargoAsSpend ? 'SUPPLY DELIVERIES COUNT AS SPENT, SO DO NOT TYPE SUPPLY BILLS HERE TOO. A DELIVERY CARRIES NO IVA AND NO INVOICE NUMBER: TO CLAIM THE IVA ON SUPPLIES, TURN THAT SWITCH OFF IN THE CASH FLOW SETTINGS AND TYPE EACH SUPPLY BILL HERE. ' : ''}
+          SALES COME FROM NEW SALE. ICE BILLS COME FROM POWER BILLS ({d.bills.length} LOGGED). {d.settings.cargoAsSpend ? 'SUPPLY DELIVERIES COUNT AS SPENT, SO DO NOT TYPE SUPPLY BILLS HERE TOO. A DELIVERY CARRIES NO IVA AND NO INVOICE NUMBER: TO CLAIM THE IVA ON SUPPLIES, TURN THAT SWITCH OFF IN THE CASH FLOW SETTINGS AND TYPE EACH SUPPLY BILL HERE. ' : 'TYPE EVERY SUPPLIER BILL HERE WITH ITS IVA AND E-INVOICE NUMBER: A DELIVERY BOOKED IN THE SUPPLY MANIFEST ONLY MOVES STOCK. '}
           {d.settings.hoursAsSpend ? 'LABOUR HOURS COUNT AS WAGES, SO DO NOT TYPE WAGES HERE TOO. ' : ''}
           <button type="button" className="ck-link" onClick={onOpenLedger}>OPEN POWER BILLS</button> // SWITCHES ARE ON THE CASH FLOW TAB.
         </div>
@@ -799,7 +821,7 @@ function CashTab({ d, set, say }: { d: MoneyData; set: SetMoney; say: Say }) {
             LABOUR HOURS = WAGES: {ms.hoursAsSpend ? 'ON' : 'OFF'}
           </button>
         </div>
-        <div className="dim tiny">TURN A SWITCH OFF WHEN YOU TYPE THOSE BILLS ON SPENDING INSTEAD, SO NOTHING COUNTS TWICE. SAVED FOR THE WHOLE FARM, WITH UNDO.</div>
+        <div className="dim tiny">SUPPLY DELIVERIES ARE OFF BY DEFAULT: SUPPLIER BILLS ARE TYPED ON SPENDING, WHERE THE IVA AND THE INVOICE NUMBER GO. TURN A SWITCH ON ONLY IF YOU DO NOT TYPE THOSE BILLS, OR THEY COUNT TWICE. SAVED FOR THE WHOLE FARM, WITH UNDO.</div>
       </div>
     </div>
   )
@@ -1112,6 +1134,14 @@ function useTraceDb(): TraceDb {
   )
 }
 
+/** The tables that carry supplier batch numbers: substrate mixes, deliveries and the stock list. */
+function useBatchDb() {
+  const mixes = useTable<SubstrateMix>('substrate_mixes')
+  const moves = useTable<Move>('stock_moves')
+  const items = useTable<Item>('items')
+  return { mixes, moves, items }
+}
+
 function Step({ k, children }: { k: string; children: ReactNode }) {
   return (
     <div className="mn-step">
@@ -1130,9 +1160,18 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
   const missing = codes.filter((c) => !db.lots.some((l) => l.lot_code.toUpperCase() === c.toUpperCase()))
   const traced = lots.map((l) => traceLot(l, db))
   const withLots = useMemo(() => [...d.sales].filter((s) => s.lot_codes?.length).sort((a, b) => b.sold_on.localeCompare(a.sold_on)).slice(0, 20), [d.sales])
-  const rec = x.recall ? recallList(d.sales, recallLots(x.recall.by, x.recall.id, db)) : null
+  const bd = useBatchDb()
+  const [batch, setBatch] = useState('')
+  const known = useMemo(() => knownBatches(db.lots, db.grains, bd.mixes, bd.moves, bd.items), [db.lots, db.grains, bd.mixes, bd.moves, bd.items])
+  const recLots = x.recall ? (x.recall.by === 'batch' ? lotsOfBatch(x.recall.id, db.lots, db.grains, bd.mixes) : recallLots(x.recall.by, x.recall.id, db)) : []
+  const rec = x.recall ? recallList(d.sales, recLots) : null
   const recText = rec && x.recall ? recallText(x.recall.title, rec, sp) : ''
   const go = () => set({ code: code.trim().toUpperCase(), sale: null, recall: null })
+  const recallBatch = (no: string) => {
+    const k = batchKey(no)
+    if (!k) return say('TYPE THE BATCH NUMBER FROM THE SACK OR BOX.', true)
+    set({ recall: { by: 'batch', id: k, title: `SUPPLIER BATCH ${k}` } })
+  }
   return (
     <div className="lg-stack">
       <div className="ck-box">
@@ -1163,6 +1202,36 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
         )}
       </div>
 
+      <div className="ck-box" data-testid="batch-recall">
+        <div className="section-title">SUPPLIER BATCH // A BAD SACK OR BOX TO EVERY LOT AND BUYER</div>
+        <div className="ck-fields">
+          <label className="ck-field">
+            <span>SUPPLIER BATCH NUMBER</span>
+            <input value={batch} placeholder="NUMBER ON THE SACK OR BOX" onChange={(e) => setBatch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && recallBatch(batch)} />
+          </label>
+        </div>
+        <div className="lg-btns"><button type="button" className="btn on" onClick={() => recallBatch(batch)}>RECALL THIS BATCH</button></div>
+        {known.length === 0 ? (
+          <div className="dim tiny">NO BATCH NUMBER IS ON RECORD YET. TYPE IT WHEN A DELIVERY IS BOOKED IN (SUPPLY MANIFEST), ON THE SUBSTRATE MIX (RUN TRENDS), ON THE BLOCK LOT (GROW BAG BOX) AND ON THE GRAIN RUN (GRAIN SACK).</div>
+        ) : (
+          <>
+            <div className="dim tiny">OR TAP A BATCH ON RECORD:</div>
+            <div className="rc-wrap">
+              <table className="lg-table rc-table">
+                <thead><tr><th>BATCH</th><th>SEEN ON</th><th>LOTS</th></tr></thead>
+                <tbody>
+                  {known.slice(0, 20).map((k) => (
+                    <tr key={k.no} tabIndex={0} className={x.recall?.by === 'batch' && x.recall.id === k.no ? 'sel' : ''} onClick={() => (setBatch(k.no), recallBatch(k.no))}>
+                      <td>{k.no}</td><td>{k.seen.join(' // ')}</td><td>{k.lots}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+
       {(codes.length > 0) && (
         <div className="ck-box">
           <div className="section-title">CHAIN{sale && !x.code ? ` // SALE ${sale.sold_on} ${(sale.buyer ?? '').toUpperCase()}` : ''}</div>
@@ -1174,6 +1243,7 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
               <Step k="COOK">{t.cook ? `${(t.cook.unit_label ?? t.cook.kind).toUpperCase()} // ${(t.cook.started_at ?? '').slice(0, 10) || 'NO START'} // ${t.cook.result.toUpperCase()}${t.cook.max_temp_f ? ` // MAX ${t.cook.max_temp_f}°F` : ''}` : 'NOT LINKED'}</Step>
               <Step k="SPAWN">{t.grain ? `${t.grain.generation} ${t.grain.label ?? ''} // ${t.grain.inoculated_on} // ${t.grain.status.toUpperCase()}` : sourceLabel(t.lot.spawn_source) ? `${isBoughtSource(t.lot.spawn_source) ? 'BOUGHT' : 'MADE HERE'} // ${sourceLabel(t.lot.spawn_source)}` : 'NOT LINKED'}</Step>
               {t.master && <Step k="MASTER">{`G1 ${t.master.label ?? ''} // ${t.master.inoculated_on}`}</Step>}
+              <Step k="SUPPLIER BATCHES">{(() => { const b = lotBatches(t.lot, db.grains, bd.mixes); return b.length ? b.map((y) => `${y.kind} ${y.no}`).join(' // ') : 'NONE TYPED (SUBSTRATE MIX LOG, GROW BAG BOX, GRAIN SACK)' })()}</Step>
               <Step k="CULTURE">{t.culture ? `${t.culture.label ?? t.culture.kind.toUpperCase()} // P${t.culture.p_level ?? '?'} // ${t.culture.made_on}` : 'NOT LINKED'}</Step>
               <Step k="STRAIN">{t.strain ? `${t.strain.code}${t.strain.name ? ` ${t.strain.name.toUpperCase()}` : ''}` : 'NOT LINKED'}</Step>
               <Step k="PICKED">{t.harvests.length ? t.harvests.map((h) => `${h.day} F${h.flush} ${h.kg.toFixed(2)} KG`).join(' // ') : 'NO HARVEST LOGGED'}{t.losses ? ` // ${t.losses} BLOCKS LOST` : ''}</Step>
@@ -1183,6 +1253,7 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
                 {!t.grain && t.lot.spawn_source && isBoughtSource(t.lot.spawn_source) && <button type="button" className="btn" onClick={() => set({ recall: { by: 'spawn', id: `${t.lot.spawn_source}|${t.lot.knock_date}`, title: `BOUGHT SPAWN ${sourceLabel(t.lot.spawn_source)} KNOCKED ${t.lot.knock_date}` } })}>RECALL ALL ON THIS BOUGHT SPAWN</button>}
                 {t.grain && <button type="button" className="btn" onClick={() => set({ recall: { by: 'grain', id: (t.master ?? t.grain)!.id, title: `SPAWN ${(t.master ?? t.grain)!.label ?? (t.master ?? t.grain)!.inoculated_on}` } })}>RECALL ALL FROM THIS {t.master ? 'MASTER' : 'SPAWN'}</button>}
                 {t.strain && <button type="button" className="btn" onClick={() => set({ recall: { by: 'strain', id: t.strain!.id, title: `STRAIN ${t.strain!.code}` } })}>RECALL WHOLE STRAIN</button>}
+                {lotBatches(t.lot, db.grains, bd.mixes).map((b) => <button key={`${b.kind}${b.no}`} type="button" className="btn" onClick={() => recallBatch(b.no)}>RECALL {b.kind} BATCH {b.no}</button>)}
               </div>
             </div>
           ))}
@@ -1192,6 +1263,11 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
       {rec && x.recall && (
         <div className="ck-box">
           <div className="section-title">RECALL LIST // {x.recall.title}</div>
+          {x.recall.by === 'batch' && (
+            <div className={recLots.length ? 'dim tiny' : 'lg-warn'} data-testid="batch-lots">
+              {recLots.length ? `LOTS THIS BATCH WENT INTO: ${recLots.map((l) => l.lot_code).join(' ')}. A LOT ONLY SHOWS HERE WHEN THE BATCH NUMBER WAS TYPED ON ITS MIX, ITS GROW BAGS OR ITS GRAIN.` : 'NO LOT CARRIES THIS BATCH NUMBER. IT MAY STILL BE ON THE SHELF, OR THE NUMBER WAS NOT TYPED ON THE MIX, THE BLOCK LOT OR THE GRAIN RUN.'}
+            </div>
+          )}
           <div className="lg-big">
             <div><span>LOTS</span><b>{rec.codes.length}</b></div>
             <div><span>BUYERS</span><b>{rec.rows.length}</b></div>

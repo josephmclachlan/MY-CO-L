@@ -88,7 +88,11 @@ function Money({ crc, fx, day }: { crc: number; fx: number; day?: string }) {
   )
 }
 
-function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onClose: () => void; say: (t: string, warn?: boolean) => void }) {
+/** The SPENDING line a supplier bill for this kind of item goes on. */
+export const billLine = (category: string): string => (category === 'SUBSTRATE' ? 'substrate' : category === 'GRAIN AND SPAWN' ? 'substrate' : category === 'CULTURE LAB' ? 'cultures' : category === 'AIR AND WATER' ? 'water' : 'other_out')
+export interface CargoBill { line: string; amount: number; who: string; notes: string }
+
+function ItemPanel({ r, moves, onClose, say, onOpenBill }: { r: CargoRow; moves: Move[]; onClose: () => void; say: (t: string, warn?: boolean) => void; onOpenBill?: (b: CargoBill) => void }) {
   const { store, prices } = useCargo()
   const fxNow = useFx().today.rate
   const { sound } = useApp()
@@ -101,6 +105,7 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
   const [cur, setCur] = useState<'CRC' | 'USD'>('CRC')
   const [supplier, setSupplier] = useState('')
   const [batch, setBatch] = useState('')
+  const [bill, setBill] = useState<CargoBill | null>(null)
   const planned = !!r.plan
   const hist = priceHistory(item.id, prices)
   const mine = moves.filter((m) => m.item_id === item.id).sort((a, b) => b.moved_at.localeCompare(a.moved_at))
@@ -128,6 +133,9 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
     if (price.trim() && (p === null || p < 0)) return say('PRICE IS NOT A NUMBER.', true)
     void run(async () => {
       await receive(store, item.id, q, p, supplier.trim() || item.supplier, null, batch)
+      // The delivery moves stock only. Its cost and IVA go in the books when the supplier's bill is typed on SPENDING.
+      const unit = p ?? (r.last ? Number(r.last.price_crc) : null)
+      setBill(unit !== null && unit > 0 ? { line: /bag/i.test(item.unit) ? 'packaging' : billLine(item.category ?? ''), amount: q * unit, who: (supplier.trim() || item.supplier || '').toUpperCase(), notes: `${fmtQty(q)} ${item.unit.toUpperCase()} ${item.name.toUpperCase()}${batch.trim() ? ` // BATCH ${batch.trim().toUpperCase()}` : ''}`.slice(0, 200) } : null)
       setQty('')
       setPrice('')
       setBatch('')
@@ -191,6 +199,12 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
             <button type="button" className="btn" onClick={doReceive}>BOOK DELIVERY</button>
             {money && <button type="button" className="btn" onClick={doPrice} title="Log a price without a delivery">PRICE ONLY</button>}
           </span>
+          {money && bill && onOpenBill && (
+            <div className="cg-bill" data-testid="cargo-bill">
+              <span className="tiny">STOCK IS UPDATED. THE COST AND THE IVA GO IN THE BOOKS WHEN YOU TYPE THE SUPPLIER&apos;S BILL.</span>
+              <button type="button" className="btn" onClick={() => onOpenBill(bill)}>TYPE THE BILL NOW ({fmtCrc(bill.amount)})</button>
+            </div>
+          )}
         </div>
         <div className="cg-act">
           <div className="cg-act-t">RECORD USE</div>
@@ -285,7 +299,7 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
   )
 }
 
-export function Cargo({ onOpenSequence, onOpenPrices }: { onOpenSequence: () => void; onOpenPrices: () => void }) {
+export function Cargo({ onOpenSequence, onOpenPrices, onOpenBill }: { onOpenSequence: () => void; onOpenPrices: () => void; onOpenBill?: (b: CargoBill) => void }) {
   const { sound } = useApp()
   const { store, rows, moves, plan, prefs, setPrefs } = useCargo()
   const crop = usePlan()
@@ -363,7 +377,7 @@ export function Cargo({ onOpenSequence, onOpenPrices }: { onOpenSequence: () => 
     </button>
   )
 
-  const Panel = (): ReactNode => (opened ? <ItemPanel key={opened.item.id} r={opened} moves={moves} onClose={() => setOpenId(null)} say={say} /> : null)
+  const Panel = (): ReactNode => (opened ? <ItemPanel key={opened.item.id} r={opened} moves={moves} onClose={() => setOpenId(null)} say={say} onOpenBill={onOpenBill} /> : null)
 
   return (
     <div className="cargo">

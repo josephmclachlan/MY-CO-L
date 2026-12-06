@@ -1182,6 +1182,7 @@ export default function App() {
               go({ name: 'module', idx: SEQ_IDX })
             }}
             onOpenPrices={() => openLedger({ sel: 'settings' })}
+            onOpenBill={(b) => openMoney({ tab: 'SPEND', bill: b })}
           />
         )
       else if (view.idx === LEDGER_IDX)

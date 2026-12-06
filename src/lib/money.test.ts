@@ -92,7 +92,7 @@ const BUDGET: BudgetLine[] = [
   { id: '2026-10:substrate', month: '2026-10', line: 'substrate', amount_crc: 40000 },
   { id: '2026-10:sales_fresh', month: '2026-10', line: 'sales_fresh', amount_crc: 100000 },
 ]
-const DB: MoneyDb = { sales: S, moves: MOVES, bills: BILLS, labour: LABOUR, stock: STOCK, prices: PRICES, budget: BUDGET, labourRate: 2000, labourOn: true, settings: DEFAULT_MONEY }
+const DB: MoneyDb = { sales: S, moves: MOVES, bills: BILLS, labour: LABOUR, stock: STOCK, prices: PRICES, budget: BUDGET, labourRate: 2000, labourOn: true, settings: { ...DEFAULT_MONEY, cargoAsSpend: true } }
 
 describe('payment state', () => {
   it('a sale saved before G6 is paid on its own day (cash on delivery)', () => {
@@ -433,6 +433,8 @@ describe('what-if planner', () => {
 describe('settings and dates', () => {
   it('bad settings fall back to defaults and are clamped', () => {
     expect(mergeMoney(null)).toEqual(DEFAULT_MONEY)
+    // Joseph, 6 Dec 2026: supply bills are typed on SPENDING with their IVA, so deliveries are not counted as spent by default
+    expect(DEFAULT_MONEY.cargoAsSpend).toBe(false)
     expect(mergeMoney({ floorMonths: 99, wasteLinePct: -5, startMonth: '2026-13x', cargoAsSpend: 'yes' })).toEqual({ ...DEFAULT_MONEY, floorMonths: 24, wasteLinePct: 0 })
   })
   it('month helpers', () => {

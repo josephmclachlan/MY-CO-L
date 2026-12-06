@@ -18,7 +18,10 @@ import { salePrice } from '../lib/rates'
 import { useFx, useFxSync } from '../store/useFx'
 import { useRates } from '../store/useRates'
 import { holdFor, nextReceiptNo, owed, PAYMENT_RULE, payStatus, paidDay } from '../lib/money'
-import { todayIso } from '../lib/xeno'
+import { todayIso, type BlockLot } from '../lib/xeno'
+import type { Harvest } from '../lib/ledger'
+import type { WasteEntry } from '../lib/money'
+import { saleOverStock } from '../lib/overview'
 import { BuyersTab, MarketTab } from './TradeBuyers'
 import { IVA_MODES, ivaModeFor, ivaOf, netOf, withIva, type IvaMode } from '../lib/iva'
 import { useMoneySettings } from '../store/useMoney'
@@ -158,6 +161,13 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
   const known = new Set(lotCodes.map((c) => c.toUpperCase()))
   const odd = codes.filter((c) => !lotLooksRight(c) || (known.size > 0 && !known.has(c)))
   const c = cost(sp)
+  // Guard: more fresh kilos than the cold store holds for this species on the sale day. Second tap saves anyway.
+  const harvests = useTable<Harvest>('harvests')
+  const blockLots = useTable<BlockLot>('block_lots')
+  const wasteLog = useTable<WasteEntry>('waste_log')
+  const over = useMemo(() => (form === 'fresh' && k !== null ? saleOverStock(sp, k, day, harvests, blockLots, sales, wasteLog, rt.shelfDays) : null), [form, k, sp, day, harvests, blockLots, sales, wasteLog, rt.shelfDays])
+  const [overOk, setOverOk] = useState('')
+  const overKey = `${sp}|${day}|${k}`
   const mg = form === 'fresh' && c.perKg !== null && k && split && split.net ? split.net - c.perKg * k : null
   const names = useMemo(() => buyers(sales).map((b) => b.name), [sales])
   const ow = useMemo(() => owed(sales, todayIso()), [sales])
@@ -180,6 +190,10 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
     if (k === null || k <= 0) return say('TYPE THE KG SOLD.', true)
     if (amt === null || amt < 0) return say('TYPE THE ₡ AMOUNT (NO DEFAULT PRICE FOR THIS PRODUCT).', true)
     if (unpaid && !buyer.trim()) return say('TYPE THE BUYER: AN UNPAID SALE NEEDS A NAME TO CHASE.', true)
+    if (over && overOk !== overKey) {
+      setOverOk(overKey)
+      return say(over.text, true)
+    }
     const row = newSale({
       sold_on: day,
       buyer: buyer.trim() || null,
@@ -289,7 +303,8 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
           </div>
           {unpaid && <em className="lg-warn-text">BREAKS THE CASH ON DELIVERY RULE. THE SALE SHOWS IN MONEY OWED AND THE BUYER GOES ON HOLD UNTIL PAID.</em>}
         </div>
-        <button type="button" className="btn on lg-save" onClick={() => void save()}>SAVE SALE</button>
+        {over && <div className="lg-warn" data-testid="sale-over">ONLY {over.onHand.toFixed(1)} KG OF {speciesName(sp)} IS IN THE COLD STORE FOR THAT DAY. CHECK THE KILOS, OR LOG THE PICK FIRST.</div>}
+        <button type="button" className="btn on lg-save" onClick={() => void save()}>{over && overOk === overKey ? 'SAVE ANYWAY' : 'SAVE SALE'}</button>
       </div>
     </div>
   )

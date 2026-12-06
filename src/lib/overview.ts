@@ -356,3 +356,18 @@ export function costPerKgParts(weeks: WeekCost[], count = 8): KgCost | null {
   const parts = Object.fromEntries(PART_KEYS.map((k) => [k, use.reduce((t, w) => t + n(w.all.parts[k]?.crc), 0) / kg])) as Record<PartKey, number>
   return { parts, perKg: PART_KEYS.reduce((t, k) => t + parts[k], 0), kg, weeks: use.length, partial: !done.length }
 }
+
+/**
+ * Sale guard: a fresh sale bigger than what the cold store holds for that species on the sale day.
+ * Returns the words to show, or null when the sale fits or the farm logs no picks for the species at all
+ * (then there is nothing to check against). A warning, not a refusal: a pick may simply not be logged yet.
+ */
+export function saleOverStock(species: string, kg: number, day: string, harvests: Harvest[], lots: BlockLot[], sales: Sale[], waste: WasteEntry[], shelfDays = 7): { onHand: number; text: string } | null {
+  if (!(kg > 0)) return null
+  const mine = new Set(lots.filter((l) => l.species_key === species).map((l) => l.id))
+  if (!harvests.some((h) => mine.has(h.block_lot_id))) return null
+  const onHand = coldStore(harvests, lots, sales, waste, day, shelfDays).species.find((x) => x.species === species)?.onHand ?? 0
+  if (kg <= onHand + 0.05) return null
+  return { onHand, text: `THE COLD STORE HOLDS ${onHand.toFixed(1)} KG OF THIS ON ${day}. THIS SALE IS ${kg} KG. IF A PICK IS NOT LOGGED YET, LOG IT FIRST. TAP SAVE AGAIN TO SAVE ANYWAY.` }
+}
+
