@@ -149,7 +149,8 @@
 .xb-practice { display: grid; gap: 6px; justify-items: start; margin-top: 4px; }
 .xb-practice .cg-fields { width: 100%; }
 .xb-pf-in { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.xb-pf-in input { width: 5em; }
+.xb-pf-in input { width: 5em; font: inherit; color: var(--fg); background: var(--bg-hi); border: 1px solid var(--fg-dim); padding: 4px 7px; min-height: 32px; min-width: 0; }
+.xb-pf-in input:focus-visible { outline: none; border-color: var(--fg); box-shadow: 0 0 0 1px var(--fg); }
 .xb-fit { padding: 4px 0; }
 .xb-held { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .xb-row { grid-template-columns: 7.5em minmax(9em, 1fr) minmax(8em, 1fr) auto; }

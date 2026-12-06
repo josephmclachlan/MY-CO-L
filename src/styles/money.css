@@ -27,6 +27,9 @@
 .mn-brow input { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; }
 .mn-brow .btn { flex: 0 0 auto; }
 .mn-act { display: flex; gap: 4px; }
+/* Spending list: long supplier names and notes wrap, so the buttons at the end of the line stay on screen. */
+.rc-table td.mn-wrap { white-space: normal; overflow-wrap: anywhere; min-width: 8em; max-width: 26em; }
+.rc-table tr.mn-rcpt > td { white-space: normal; }
 .mn-cell { width: 5.5em; min-width: 0; box-sizing: border-box; }
 .mn-chain { display: grid; gap: 3px; border-top: 1px dashed var(--fg-faint); padding-top: 6px; min-width: 0; }
 .mn-step { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 8px; align-items: baseline; }

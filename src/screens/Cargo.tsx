@@ -377,7 +377,9 @@ export function Cargo({ onOpenSequence, onOpenPrices, onOpenBill }: { onOpenSequ
     </button>
   )
 
-  const Panel = (): ReactNode => (opened ? <ItemPanel key={opened.item.id} r={opened} moves={moves} onClose={() => setOpenId(null)} say={say} onOpenBill={onOpenBill} /> : null)
+  // Called as a function, not mounted as <Panel />: a component made inside this render would be a new type on
+  // every render, so the open item's form (and the TYPE THE BILL NOW box) would reset each time the stock changes.
+  const panel = (): ReactNode => (opened ? <ItemPanel key={opened.item.id} r={opened} moves={moves} onClose={() => setOpenId(null)} say={say} onOpenBill={onOpenBill} /> : null)
 
   return (
     <div className="cargo">
@@ -500,7 +502,7 @@ export function Cargo({ onOpenSequence, onOpenPrices, onOpenBill }: { onOpenSequ
           {g.list.map((r) => (
             <div key={r.item.id}>
               <Line r={r} />
-              {openId === r.item.id && <Panel />}
+              {openId === r.item.id && panel()}
             </div>
           ))}
         </section>

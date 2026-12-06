@@ -598,8 +598,8 @@ function MoveRow({ m, say, photos }: { m: CashMove; say: Say; photos: number }) 
       <td>{m.day}</td>
       <td>{l?.kind === 'in' ? 'IN: ' : ''}{lineLabel(m.line)}</td>
       <td>{fmtCrc(Number(m.amount_crc))}{ivaOf(m) > 0 ? <small className="dim"> IVA {fmtCrc(ivaOf(m))}</small> : null}</td>
-      <td className="hide-sm">{m.who ?? '--'}</td>
-      <td className="hide-sm">{m.notes ?? '--'}</td>
+      <td className="hide-sm mn-wrap">{m.who ?? '--'}</td>
+      <td className="hide-sm mn-wrap">{m.notes ?? '--'}</td>
       <td className="mn-act">
         <button type="button" className={`btn ${open ? 'on' : ''}`} aria-expanded={open} aria-label={`Receipt photos, ${m.day} ${lineLabel(m.line)}: ${photos}`} onClick={() => setOpen(!open)}>RECEIPT{photos ? ` (${photos})` : ''}</button>
         <HistoryButton table="cash_moves" id={m.id} />
@@ -607,7 +607,7 @@ function MoveRow({ m, say, photos }: { m: CashMove; say: Say; photos: number }) 
       </td>
     </tr>
     {open && (
-      <tr className="mn-receipt">
+      <tr className="mn-rcpt">
         <td colSpan={6}>
           <div className="dim tiny">{m.day} // {lineLabel(m.line)} // {fmtCrc(Number(m.amount_crc))}{m.who ? ` // ${m.who}` : ''}{m.invoice_no ? ` // E-INVOICE ${m.invoice_no}` : ''}{m.notes ? ` // ${m.notes}` : ''}</div>
           <PhotoStrip table="cash_moves" id={m.id} say={say} title="RECEIPT PHOTOS" add="ADD RECEIPT PHOTO" />
@@ -1260,7 +1260,7 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
               <Step k="COOK">{t.cook ? `${(t.cook.unit_label ?? t.cook.kind).toUpperCase()} // ${(t.cook.started_at ?? '').slice(0, 10) || 'NO START'} // ${t.cook.result.toUpperCase()}${t.cook.max_temp_f ? ` // MAX ${t.cook.max_temp_f}°F` : ''}` : 'NOT LINKED'}</Step>
               <Step k="SPAWN">{t.grain ? `${t.grain.generation} ${t.grain.label ?? ''} // ${t.grain.inoculated_on} // ${t.grain.status.toUpperCase()}` : sourceLabel(t.lot.spawn_source) ? `${isBoughtSource(t.lot.spawn_source) ? 'BOUGHT' : 'MADE HERE'} // ${sourceLabel(t.lot.spawn_source)}` : 'NOT LINKED'}</Step>
               {t.master && <Step k="MASTER">{`G1 ${t.master.label ?? ''} // ${t.master.inoculated_on}`}</Step>}
-              <Step k="SUPPLIER BATCHES">{(() => { const b = lotBatches(t.lot, db.grains, bd.mixes); return b.length ? b.map((y) => `${y.kind} ${y.no}`).join(' // ') : 'NONE TYPED (SUBSTRATE MIX LOG, GROW BAG BOX, GRAIN SACK)' })()}</Step>
+              <Step k="BATCHES">{(() => { const b = lotBatches(t.lot, db.grains, bd.mixes); return b.length ? b.map((y) => `${y.kind} ${y.no}`).join(' // ') : 'NONE TYPED (SUBSTRATE MIX LOG, GROW BAG BOX, GRAIN SACK)' })()}</Step>
               <Step k="CULTURE">{t.culture ? `${t.culture.label ?? t.culture.kind.toUpperCase()} // P${t.culture.p_level ?? '?'} // ${t.culture.made_on}` : 'NOT LINKED'}</Step>
               <Step k="STRAIN">{t.strain ? `${t.strain.code}${t.strain.name ? ` ${t.strain.name.toUpperCase()}` : ''}` : 'NOT LINKED'}</Step>
               <Step k="PICKED">{t.harvests.length ? t.harvests.map((h) => `${h.day} F${h.flush} ${h.kg.toFixed(2)} KG`).join(' // ') : 'NO HARVEST LOGGED'}{t.losses ? ` // ${t.losses} BLOCKS LOST` : ''}</Step>

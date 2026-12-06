@@ -87,7 +87,7 @@ export function PestsTab({ say }: { say: Say }) {
               {ROOMS.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </Select>
           </label>
-          <label className="ck-field"><span>{how === 'trap' ? 'HOW MANY ON THE TRAPS (ALL ADDED UP)' : 'HOW MANY (IF IT CAN BE COUNTED)'}</span><input inputMode="numeric" value={count} placeholder={how === 'trap' ? '0 IF NONE' : 'OPTIONAL'} onChange={(e) => setCount(e.target.value)} /></label>
+          <label className="ck-field"><span>{how === 'trap' ? 'HOW MANY, ALL TRAPS' : 'HOW MANY (OPTIONAL)'}</span><input inputMode="numeric" value={count} placeholder={how === 'trap' ? '0 IF NONE' : 'IF COUNTED'} onChange={(e) => setCount(e.target.value)} /></label>
           {how === 'trap' && <label className="ck-field"><span>TRAPS COUNTED</span><input inputMode="numeric" value={traps} placeholder="1" onChange={(e) => setTraps(e.target.value)} /></label>}
           <label className="ck-field"><span>WHO</span><input value={who} maxLength={40} placeholder="INITIALS" onChange={(e) => setWho(e.target.value)} /></label>
         </div>

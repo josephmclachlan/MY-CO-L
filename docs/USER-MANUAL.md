@@ -1183,7 +1183,7 @@ Count on the same day each week, then change the traps. A count that rises by mo
 1. Open SAFETY (7.9) and pick PESTS.
 2. Pick what it was and STICKY TRAP COUNT.
 3. Pick the day and the room.
-4. Type how many were on the traps, all added up, and how many traps you counted.
+4. Type how many were on all the traps together, and how many traps you counted.
 5. Write what you did about it and press SAVE.
 
 ### FILL IN THE EMERGENCY SHEET

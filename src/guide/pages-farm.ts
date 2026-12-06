@@ -293,7 +293,7 @@ export const FARM: GSection[] = [
       },
       {
         h: 'LOG A STICKY TRAP COUNT',
-        steps: ['Open SAFETY (7.9) and pick PESTS.', 'Pick what it was and STICKY TRAP COUNT.', 'Pick the day and the room.', 'Type how many were on the traps, all added up, and how many traps you counted.', 'Write what you did about it and press SAVE.'],
+        steps: ['Open SAFETY (7.9) and pick PESTS.', 'Pick what it was and STICKY TRAP COUNT.', 'Pick the day and the room.', 'Type how many were on all the traps together, and how many traps you counted.', 'Write what you did about it and press SAVE.'],
         text: ['Count on the same day each week, then change the traps. A count that rises by more than a quarter shows in REMINDERS. So do traps that have not been counted for 7 days. For a rat, a chewed sack or bugs in a grain sack, pick SEEN or DAMAGE FOUND instead.'],
       },
       {
