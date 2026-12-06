@@ -918,6 +918,8 @@ export interface ReminderInput {
   clean: CleanDue[]
   checks: CheckDue[]
   owed: { buyer: string; crc: number; days: number }[]
+  /** Tax returns and permit dates that are overdue or coming up (TAX CALENDAR). Owner only. */
+  tax?: { key: string; text: string; warn: boolean; due: string }[]
   custom: Custom[]
   openCut: PowerCut | null
   now: number
@@ -962,6 +964,7 @@ export function buildReminders(i: ReminderInput): Reminder[] {
     if (c.state === 'soon' && c.left > lead) continue
     out.push({ key: `chk:${c.template.key}`, kind: 'CHECKLIST', warn: c.state === 'late', due: c.dueOn, text: `${c.template.title}: ${c.state === 'late' ? `${-c.left} D SINCE IT WAS DUE` : c.state === 'due' ? 'SIGN-OFF DUE TODAY' : `NEXT BY ${c.dueOn}`}`, go: { screen: 'FACILITY', tab: 'CHECKLISTS' } })
   }
+  for (const t of i.tax ?? []) out.push({ key: `tax:${t.key}`, kind: 'MONEY', warn: t.warn, due: t.due, text: t.text, go: { screen: 'MONEY', tab: 'TAX' } })
   for (const o of i.owed) out.push({ key: `owed:${o.buyer}`, kind: 'MONEY', warn: o.days > 14, due: null, text: `${o.buyer} OWES ${crcShort(o.crc)} // ${o.days} D`, go: { screen: 'MONEY', tab: 'OWED' } })
   if (s.routineOn) {
     const r = ROUTINE[dowOf(today)]
