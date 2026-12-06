@@ -27,6 +27,8 @@ import { saveFacility } from '../lib/facilityActions'
 import { bankStatus } from '../lib/bank'
 import { board, todayList } from '../lib/mission'
 import { owed } from '../lib/money'
+import { alertText, alerts, calendar, type ComplianceItem, type Filing } from '../lib/compliance'
+import { useRole } from '../settings/RoleContext'
 import type { Sale } from '../lib/trade'
 import type { BlockLot, Culture, GrainRun, Strain } from '../lib/xeno'
 import type { LotLoss } from '../lib/hazard'
@@ -90,6 +92,9 @@ export function useReminders() {
   const checks = useTable<ViabilityCheck>('viability_checks')
   const tests = useTable<BankTest>('bank_tests')
   const sales = useTable<Sale>('sales')
+  const filings = useTable<Filing>('tax_filings')
+  const dates = useTable<ComplianceItem>('compliance_items')
+  const role = useRole()
   const practice = usePractice()
   const cargo = useCargo()
   const reminders = useMemo(() => {
@@ -110,11 +115,12 @@ export function useReminders() {
       clean: f.cleanDue,
       checks: f.checkDue,
       owed: ow.buyers.map((b2) => ({ buyer: b2.buyer, crc: b2.crc, days: b2.days })),
+      tax: role.money ? alerts(calendar({ today: f.today, filings, items: dates })).map((r) => ({ key: r.key, text: alertText(r), warn: r.state === 'OVERDUE' && !r.habit, due: r.due })) : [],
       custom: f.custom,
       openCut: f.summary.open,
       now: f.now,
     })
-  }, [f.today, f.settings, f.board, f.waterDue, f.cleanDue, f.checkDue, f.custom, f.summary.open, f.now, lots, losses, harvests, cultures, grain, strains, checks, tests, sales, practice, cargo.rows])
+  }, [f.today, f.settings, f.board, f.waterDue, f.cleanDue, f.checkDue, f.custom, f.summary.open, f.now, lots, losses, harvests, cultures, grain, strains, checks, tests, sales, practice, cargo.rows, filings, dates, role.money])
   // Climate alarms from ATMOSPHERICS (the power cut is already the first reminder).
   const sens = useSensors()
   const all = useMemo(() => {

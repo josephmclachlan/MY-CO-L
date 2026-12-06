@@ -5,7 +5,7 @@ import type { SettingsRow } from '../store/useRates'
 import { useGoalBase } from '../store/useGoalBase'
 import { fmtCrc as crcBase } from '../lib/cargo'
 import { bandsFor, goalTax, incomeTax } from '../lib/crtax'
-import { HOUSEHOLD_ID, HOUSE_CHECKS, SCENARIOS, houseTotals, mergeHousehold, newLine, perMonth, takeHomeFrom, type Household, type HouseLine } from '../lib/household'
+import { HOUSEHOLD_ID, HOUSE_CHECKS, SCENARIOS, drawPerMonth, houseTotals, mergeHousehold, newLine, perMonth, takeHomeFrom, type Household, type HouseLine } from '../lib/household'
 import { bagsForProfit, whatIf } from '../lib/money'
 import { CART_BLOCKS } from '../lib/spawncalc'
 import { todayIso } from '../lib/xeno'
@@ -76,6 +76,8 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
     return { k, t, tax, need: tax ? bagsForProfit(input, tax.beforeAllYear / 12) : null }
   })
   const anyFarm = cols.some((c) => c.t.farm > 0)
+  const cashMoves = useTable<{ id: string; day: string; line: string; amount_crc: number }>('cash_moves')
+  const draw = drawPerMonth(cashMoves, todayIso())
 
   return (
     <div className="lg-stack">
@@ -161,6 +163,11 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
         </div>
         <div className="tiny">
           TODAY'S PLAN, {base.planBags} BAGS A WEEK, CLEARS {fmtCrc(planOut.profitMonth)} A MONTH BEFORE CCSS AND TAX: ABOUT <b>{fmtCrc(planInHand)}</b> IN HAND.
+        </div>
+        <div className="tiny">
+          {draw
+            ? <>TAKEN OUT AS OWNER'S PAY: <b>{fmtCrc(draw.avg)}</b> A MONTH OVER THE LAST {draw.months} FULL MONTH{draw.months > 1 ? 'S' : ''}{cols[0].t.home > 0 ? `, AGAINST ${fmtCrc(cols[0].t.home)} NEEDED IN THE FIRST COLUMN` : ''}.</>
+            : <span className="dim">EACH TIME YOU TAKE MONEY OUT FOR THE HOUSE, LOG IT ON SPENDING (6.2) AS OWNER'S PAY. AFTER ONE FULL MONTH THIS LINE SHOWS WHAT THE FARM REALLY PAID YOU AGAINST WHAT YOU NEED.</span>}
         </div>
         <div className="dim tiny">
           WORKED AT THE CROP PLAN'S MIX AND PRICES, {input.lostPct}% OF BLOCKS LOST, {input.sellPct}% OF THE CROP SOLD, {fmtCrc(base.planPerBlock)} OF SUPPLIES A BLOCK{base.noCargoPrices ? ' (CARGO HAS NO PRICES YET, SO THIS IS TOO LOW: ADD PRICES IN CARGO)' : ''}, THE POWER BILL ESTIMATE AND THE OVERHEADS ABOVE. THE STRONGEST LEVERS ARE SELLING MORE OF WHAT IS PICKED AND LOSING FEWER BLOCKS.{' '}

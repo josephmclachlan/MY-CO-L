@@ -58,8 +58,6 @@ export interface SheetInput {
 
 /** Costs a block does not carry here. Shown under the sheet so nobody reads the total as the whole story. */
 export const NOT_IN_SHEET = [
-  'BLOCKS LOST TO CONTAMINATION: EVERY LOST BLOCK MAKES THE GOOD ONES DEARER (HAZARD LOG, MISSION CONTROL).',
-  'MUSHROOMS PICKED BUT NOT SOLD (WASTE LOG). COST PER KILO SOLD IS WHAT COUNTS IN THE END.',
   'SALE PACKAGING, LABELS AND DELIVERY (FUEL, KM).',
   'WATER TREATMENT, GLOVES, ALCOHOL AND OTHER LAB SUPPLIES, UNLESS THEY ARE COUNTED IN CARGO.',
   'OVERHEADS: ACCOUNTANT, PERMITS, INSURANCE, CCSS, LOAN PAYMENTS, EQUIPMENT BOUGHT. THESE ARE ON PROFIT + LOSS AND CASH FLOW.',
@@ -123,5 +121,33 @@ export function blockSheet(i: SheetInput): BlockSheet {
     salePerBlock,
     costPerKg: kgPerBlock > 0 ? total / kgPerBlock : null,
     netPerBlock: salePerBlock - total,
+  }
+}
+
+export interface AfterLosses {
+  lostPct: number
+  unsoldPct: number
+  /** Kilos sold for each block knocked, after lost blocks and unsold mushrooms. */
+  kgSoldPerBlock: number
+  /** Colones of block cost carried by each kilo that is really sold. null when nothing sells. */
+  costPerKgSold: number | null
+  /** Sale money per block knocked less the block's cost. */
+  netPerBlock: number
+}
+
+/**
+ * The same block after the two losses the sheet does not carry: blocks lost to contamination (they are paid for
+ * but give nothing) and mushrooms picked but not sold fresh. Cost per kilo SOLD is the figure to set against the
+ * sale price. Both shares are settings (contamination target, waste line) until the farm has its own numbers.
+ */
+export function afterLosses(sh: Pick<BlockSheet, 'total' | 'kgPerBlock' | 'salePerKg'>, lostPct: number, unsoldPct: number): AfterLosses {
+  const share = (v: number) => Math.min(100, Math.max(0, Number.isFinite(v) ? v : 0)) / 100
+  const kgSoldPerBlock = sh.kgPerBlock * (1 - share(lostPct)) * (1 - share(unsoldPct))
+  return {
+    lostPct: share(lostPct) * 100,
+    unsoldPct: share(unsoldPct) * 100,
+    kgSoldPerBlock,
+    costPerKgSold: kgSoldPerBlock > 0 ? sh.total / kgSoldPerBlock : null,
+    netPerBlock: kgSoldPerBlock * sh.salePerKg - sh.total,
   }
 }

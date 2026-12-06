@@ -77,7 +77,7 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
   cash_moves: {
     id: { kind: 'text' },
     day: { kind: 'date', required: true },
-    line: { kind: 'text', required: true, choices: ['other_income','loan_in','fuel','substrate','packaging','water','cultures','labour','transport','repairs','admin','other_out','equipment','loan_pay','taxes'] },
+    line: { kind: 'text', required: true, choices: ['other_income','loan_in','fuel','substrate','packaging','water','cultures','labour','transport','repairs','admin','other_out','equipment','loan_pay','taxes','owner_draw'] },
     amount_crc: { kind: 'number', required: true },
     who: { kind: 'text' },
     notes: { kind: 'text' },
@@ -315,6 +315,7 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
     category: { kind: 'text' },
     room: { kind: 'text' },
     use_per_week: { kind: 'number' },
+    backup_supplier: { kind: 'text' },
   },
   labour_entries: {
     id: { kind: 'text' },
@@ -529,6 +530,7 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
     notes: { kind: 'text' },
     created_at: { kind: 'datetime' },
     run_ref: { kind: 'text' },
+    batch_no: { kind: 'text' },
   },
   strain_trials: {
     id: { kind: 'text' },
@@ -611,7 +613,7 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
     logged_on: { kind: 'date', required: true },
     species_key: { kind: 'text', required: true },
     kg: { kind: 'number', required: true },
-    route: { kind: 'text', required: true, choices: ['unsold','dried','donated','compost'] },
+    route: { kind: 'text', required: true, choices: ['unsold','dried','donated','compost','sample'] },
     lot_codes: { kind: 'json' },
     notes: { kind: 'text' },
     created_at: { kind: 'datetime' },

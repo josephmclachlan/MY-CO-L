@@ -159,9 +159,10 @@ export const FARM: GSection[] = [
         h: 'RECEIVE, USE OR COUNT AN ITEM',
         steps: [
           'Tap the item in the list. Its page opens.',
-          'Use the block you need: RECEIVE DELIVERY (quantity, price per unit, supplier, then BOOK DELIVERY; PRICE ONLY records a price without changing the count), RECORD USE (BOOK USE) or SET COUNT (SAVE COUNT).',
+          'Use the block you need: RECEIVE DELIVERY (quantity, price per unit, supplier and the batch or lot number printed on the sack or box, then BOOK DELIVERY; PRICE ONLY records a price without changing the count), RECORD USE (BOOK USE) or SET COUNT (SAVE COUNT).',
           'The MOVES list shows what you saved, and UNDO reverses it.',
-          'Reorder point and lead time are on the same page under ABOUT THIS ITEM.',
+          'Reorder point, lead time, the supplier and a BACKUP SUPPLIER are on the same page under ABOUT THIS ITEM.',
+          'The batch number shows beside the delivery in MOVES. If a lot of bags or grain turns out bad, it tells you which delivery it came from.',
         ],
       },
       {

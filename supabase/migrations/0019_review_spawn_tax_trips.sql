@@ -65,3 +65,19 @@ create index if not exists trips_day on public.trips (day);
 select public.owner_only('public.tax_filings');
 select public.owner_only('public.compliance_items');
 select public.owner_only('public.trips');
+
+-- Gap check (6 Dec 2026):
+-- 7. cash_moves also accepts 'owner_draw': what the owners take out for the household (cash only, not a farm cost).
+-- 8. waste_log also accepts the route 'sample': mushrooms given free to win a buyer.
+-- 9. stock_moves.batch_no: the supplier's batch or lot number on a delivery, so a bad lot of bags or grain can be traced.
+-- 10. items.backup_supplier: a second place to buy each input.
+alter table public.cash_moves drop constraint if exists cash_moves_line_check;
+alter table public.cash_moves add constraint cash_moves_line_check check (line in (
+  'other_income', 'loan_in', 'fuel', 'substrate', 'packaging', 'water', 'cultures', 'labour', 'transport',
+  'repairs', 'admin', 'other_out', 'equipment', 'loan_pay', 'taxes', 'owner_draw'));
+
+alter table public.waste_log drop constraint if exists waste_log_route_check;
+alter table public.waste_log add constraint waste_log_route_check check (route in ('unsold', 'dried', 'donated', 'compost', 'sample'));
+
+alter table public.stock_moves add column if not exists batch_no text;
+alter table public.items add column if not exists backup_supplier text;

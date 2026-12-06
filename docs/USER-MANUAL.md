@@ -689,9 +689,10 @@ There is no typed-in count. What you have is the sum of every move: deliveries a
 ### RECEIVE, USE OR COUNT AN ITEM
 
 1. Tap the item in the list. Its page opens.
-2. Use the block you need: RECEIVE DELIVERY (quantity, price per unit, supplier, then BOOK DELIVERY; PRICE ONLY records a price without changing the count), RECORD USE (BOOK USE) or SET COUNT (SAVE COUNT).
+2. Use the block you need: RECEIVE DELIVERY (quantity, price per unit, supplier and the batch or lot number printed on the sack or box, then BOOK DELIVERY; PRICE ONLY records a price without changing the count), RECORD USE (BOOK USE) or SET COUNT (SAVE COUNT).
 3. The MOVES list shows what you saved, and UNDO reverses it.
-4. Reorder point and lead time are on the same page under ABOUT THIS ITEM.
+4. Reorder point, lead time, the supplier and a BACKUP SUPPLIER are on the same page under ABOUT THIS ITEM.
+5. The batch number shows beside the delivery in MOVES. If a lot of bags or grain turns out bad, it tells you which delivery it came from.
 
 ### GOOD TO KNOW
 
@@ -871,12 +872,12 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 
 - **MONEY OWED**: Every unpaid sale by buyer and age. Mark one paid or written off.
 - **RECEIPTS**: A numbered receipt for a sale, to copy and send.
-- **SPENDING + CASH IN**: Money out, and money in that is not a sale (loans, workshops).
+- **SPENDING + CASH IN**: Money out, and money in that is not a sale (loans, workshops). Money you take out for the house goes here as OWNER'S PAY: it lowers cash but is not a cost of the farm.
 - **PROFIT AND LOSS**: Income minus costs by month, in colones and US dollars, with a chart of profit for the last 12 months. Tap a month in the chart to open it.
 - **12-MONTH CASH FLOW**: Planned and real cash in and out for twelve months. The chart shows money in (solid) and out (hatched) each month, cash at the month end as a line, and your cash floor as a shaded band.
 - **BUDGET**: The monthly lines you plan. PUT THESE IN ALL 12 MONTHS copies one month across.
 - **SALES TRENDS**: Which species and buyers are rising or falling.
-- **WASTE LOG**: Mushrooms dried, donated, composted or thrown out.
+- **WASTE LOG**: Mushrooms dried, donated, composted or thrown out, and free SAMPLES given to win a buyer. Samples are counted on their own, not against the waste line.
 - **TRACE + RECALL**: Type a lot to see every buyer who got it, or a buyer to see their lots.
 - **WHAT-IF PLANNER**: Change bags, price, blocks lost or costs and see profit and the break-even point. The INCOME GOAL box works back from what you want in hand to bags a week.
 - **HOUSEHOLD BUDGET**: What your household needs each month, in three scenarios side by side. The app adds your CCSS and income tax and shows the bags a week, kilos to sell and steam carts for each one.
@@ -932,6 +933,16 @@ Set the colones per kilometre once. The books still use the real fuel invoices y
 2. Type the day, the kilometres there and back, and what the trip was for.
 3. Press SAVE TRIP.
 
+### CLOSE THE MONTH
+
+1. Match the month's e-invoices to the SALES LOG and file supplier invoices.
+2. Type the ICE bill in POWER BILLS (6.6) and check MONEY OWED (5.6).
+3. Count the cash and check the bank balance against 12-MONTH CASH FLOW (6.2). If they differ, something was not logged.
+4. Log what you took out for the house as OWNER'S PAY in SPENDING.
+5. Move the month's amount into the REPLACEMENT FUND (6.11).
+6. Make a backup in DATA VAULT (8.4).
+7. Mark MONTH-END BOOKS done in TAX CALENDAR (6.10).
+
 ### GOOD TO KNOW
 
 Electricity in the books comes from POWER BILLS (6.6). Supply deliveries and labour hours count as spending unless you switch them off, so they are not counted twice. Owner only.
@@ -944,7 +955,7 @@ Electricity in the books comes from POWER BILLS (6.6). Supply deliveries and lab
 
 Four stations on BURSAR open this screen. Each one opens its own page of it.
 
-- **6.5 COST OF GOODS**: The OVERVIEW + PLAN WEEK page: what one block and one kilogram cost, split into parts, and the cost of the planned week.
+- **6.5 COST OF GOODS**: The OVERVIEW + PLAN WEEK page: what one block and one kilogram cost, split into parts, and the cost of the planned week. The BLOCK COST SHEET lists every line in one block, and its AFTER LOSSES row shows the cost of each kilo you really sell once lost blocks and unsold mushrooms are taken off.
 - **6.6 POWER BILLS**: The ICE BILLS page. Type in each electricity bill. The app checks the bill against the ICE tariff.
 - **6.7 LABOUR**: The LABOUR + TASK HOURS page. Log hours against a standard task (MIX + BAG, STEAM RUN, KNOCK, HARVEST, PACK and so on). Pick the task and who, then START TIMER and STOP + SAVE when done, or type the hours. HOURS PER TASK shows hours each week, share of all hours, and a rate where there is an output: blocks an hour for knocking, kg an hour for picking and packing. Labour is off in costs by default; the hours are for tracking.
 - **6.8 PRICE BOOK**: Every price and cost the app uses: sale price per kg, electricity tariff, labour rate, wear, the shelf life of fresh mushrooms and the exchange rate. Blank means the built-in number.

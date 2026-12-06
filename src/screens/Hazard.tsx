@@ -335,6 +335,7 @@ function Diagnose({ x, set, counts }: { x: HazardState; set: SetHazard; counts: 
       </div>
       <div className="section-title" style={{ marginTop: 14 }}>READ THE PATTERN FIRST</div>
       <div className="dim tiny">WHERE THE FAILURES SIT ACROSS BAGS, LOTS AND DAYS NAMES THE SOURCE. CHANGE ONE THING AT A TIME; PULL THE COOK LOGGER RECORD BEFORE ANYTHING ELSE.</div>
+      <div className="dim tiny">IF THE COOK LOG IS GOOD, KNOCK THE NEXT BLOCKS FROM A DIFFERENT SPAWN SOURCE (BOUGHT INSTEAD OF OWN, OR THE OTHER SUPPLIER) TO RULE OUT THE CULTURE LINE. THE COOK IS RARELY THE CAUSE WHEN THE CORES WERE PROBED. TRACE + RECALL (5.8) LISTS EVERY LOT KNOCKED FROM ONE SPAWN SOURCE.</div>
       <TypedRows rows={patterns} instant />
     </div>
   )

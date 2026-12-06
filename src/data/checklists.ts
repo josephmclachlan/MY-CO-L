@@ -50,6 +50,7 @@ export const CHECKLISTS: CheckTemplate[] = [
       { id: 'water', text: 'Steam generator water level and filter checked. Descale date not overdue.' },
       { id: 'machines', text: 'Mixer and Thor bagger (packing) emptied and cleaned of old wet mix after bagging.', why: 'Old wet mix in machines is the danger, more than the floor {F09-0001}.' },
       { id: 'mix', text: 'Substrate mixed to target moisture. Write the batch recipe in the COOK LOG.' },
+      { id: 'pinhole', text: 'New case of bags: hold a few up to the light, or squeeze one under water, and look for pinholes in the filter patch.', why: 'Some batches of bags have arrived with pinholes in the filter {F07-8018}.' },
       { id: 'bag', text: 'All bags filled, weighed, filter patch showing, bag tops folded or closed.' },
       { id: 'load', text: 'Cart loaded with space for steam to move between bags. Bag count entered.' },
       { id: 'probes', text: 'Temperature probes placed in the coldest bags (centre, lowest, furthest from the steam inlet).' },
@@ -72,6 +73,7 @@ export const CHECKLISTS: CheckTemplate[] = [
       { id: 'cool', text: 'Block cores below 32 C, never above 38 C. Checked with the infrared thermometer and written down.', why: 'Even 27 C can be too warm for some spawn (Catawba) {F07-0144, F08-0206, F24-0043}.' },
       { id: 'clean', text: 'Room wiped down and surfaces sanitised. Only people who need to be in the room are in it.' },
       { id: 'spawn', text: 'Spawn checked: right strain, no off smell, no green or black, G2 bag dates inside their limit.' },
+      { id: 'spawnfridge', text: 'Spawn came out of its own fridge, not one shared with fresh mushrooms or substrate.', why: 'Keep spawn apart from everything else in cold storage {F13-8014}.' },
       { id: 'rate', text: 'Spawn rate weighed for the first bag, then used by the same scoop for the rest.' },
       { id: 'label', text: 'Every bag labelled with the species letter and the knock date (lot code).' },
       { id: 'seal', text: 'Bags sealed. A few pressed to check for leaks.' },
@@ -88,6 +90,7 @@ export const CHECKLISTS: CheckTemplate[] = [
     when: 'Once a week, and between loads. The room also gets a daily spot clean and floor (CLEANING log, every day).',
     steps: [
       { id: 'pull', text: 'Pull any block showing condensation, blotch or mould and bag it out first.', why: 'Catawba advice: pull them at once, before they spread.' },
+      { id: 'spores', text: 'No oyster clusters left to go flat and dusty. Pick them before the caps flatten, most of all near the lion\'s mane.', why: 'In a shared room a heavy spore load from one species sets back the slower ones {F12-9003}.' },
       { id: 'humid', text: 'Humidifier off. Tank drained and scrubbed if it is due.' },
       { id: 'scrub', text: 'Scrub top to bottom: ceiling, walls, racks, then the floor last, working toward the exhaust.', why: 'In a hot climate, scrub top to bottom every week {F12-8006}.' },
       { id: 'spray', text: 'Spray with 250 ppm bleach. Use the other cleaning agent this week if you used bleach last week.', why: 'Rotate cleaning agents {F02-0229, F12-0108}.' },
