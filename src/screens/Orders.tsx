@@ -24,12 +24,13 @@ import {
   EPS,
   NAME_ES,
   PAYMENT_RULE,
-  blocksNeeded,
+  blocksForOrders,
+  forecastGrid,
+  linesByDay,
   capReachable,
   checkOrder,
   dependence,
   deliveredFor,
-  figuresFor,
   fillRate,
   forecastWeeks,
   mondayOf,
@@ -515,16 +516,7 @@ function NewOrder({ d, say, rate, onMade }: { d: OrdersData; say: Say; rate: (da
 // ---------- orders against the crop plan ----------
 
 function PlanCheck({ d }: { d: OrdersData }) {
-  const rows = useMemo(() => {
-    const by = new Map<string, number>()
-    for (const l of d.lines) if (l.order.form === 'fresh' && l.kg > 0) by.set(l.order.species_key, (by.get(l.order.species_key) ?? 0) + l.kg)
-    const fin = d.recs.filter((r) => r.complete)
-    return [...by.entries()].map(([species, kg]) => {
-      const fig = figuresFor(species, fin)
-      const need = blocksNeeded(kg, fig.kgPerBlock, d.practice.contamTargetPct, d.practice.spareBlockPct)
-      return { species, kg, fig, need, plan: planBagsFor(species) }
-    })
-  }, [d.lines, d.recs, d.practice.contamTargetPct, d.practice.spareBlockPct])
+  const rows = useMemo(() => blocksForOrders(d.lines, d.recs, d.practice.contamTargetPct, d.practice.spareBlockPct, planBagsFor), [d.lines, d.recs, d.practice.contamTargetPct, d.practice.spareBlockPct])
   if (!rows.length) return null
   return (
     <div className="ck-box">
@@ -534,7 +526,7 @@ function PlanCheck({ d }: { d: OrdersData }) {
           <thead><tr><th>SPECIES</th><th>KG</th><th>KG/BLK</th><th>NEED</th><th>PLAN</th></tr></thead>
           <tbody>
             {rows.map((r) => {
-              const short = r.need && r.plan !== null && r.need.total > r.plan
+              const short = r.short
               return (
                 <tr key={r.species}>
                   <td>{sp(r.species).toUpperCase()}</td>
@@ -560,17 +552,16 @@ function ForecastTab({ d, x, set }: { d: OrdersData; x: OrdersState; set: SetOrd
   const n = Math.min(3, Math.max(1, x.horizon))
   const weeks = useMemo(() => forecastWeeks(d.forecasts, d.now, n), [d.forecasts, d.now, n])
   const orderWeeks = useMemo(() => weeks.map((w) => orderLines(d.orders, d.weeks, w.week).filter((l) => l.order.form === 'fresh')), [weeks, d.orders, d.weeks])
-  const species = useMemo(() => {
-    const s = new Set<string>()
-    for (const w of weeks) for (const k of w.byKg.keys()) s.add(k)
-    for (const ls of orderWeeks) for (const l of ls) if (l.kg > 0) s.add(l.order.species_key)
-    return [...s].sort((a, b) => sp(a).localeCompare(sp(b)))
-  }, [weeks, orderWeeks])
   const pickedNow = useMemo(() => {
     const m = new Map<string, number>()
     for (const l of d.plan) m.set(l.species, l.pickedKg)
     return m
   }, [d.plan])
+  const grid = useMemo(() => {
+    const g = forecastGrid(weeks, orderWeeks, pickedNow)
+    return { ...g, rows: [...g.rows].sort((a, b) => sp(a.species).localeCompare(sp(b.species))) }
+  }, [weeks, orderWeeks, pickedNow])
+  const species = grid.rows.map((r) => r.species)
   const [all, setAll] = useState(false)
   const lots = all ? d.forecasts : d.forecasts.filter((f) => f.remainingKg > 0 || f.flag === 'NO FIGURE').slice(0, 40)
   const noFig = d.forecasts.filter((f) => f.flag === 'NO FIGURE')
@@ -589,27 +580,20 @@ function ForecastTab({ d, x, set }: { d: OrdersData; x: OrdersState; set: SetOrd
                 <tr><th>SPECIES</th>{weeks.map((w) => <th key={w.week}>{w.week.slice(5)}</th>)}</tr>
               </thead>
               <tbody>
-                {species.map((s) => (
-                  <tr key={s}>
-                    <td>{sp(s).toUpperCase()}</td>
-                    {weeks.map((w, i) => {
-                      const fc = w.byKg.get(s) ?? 0
-                      const picked = i === 0 ? pickedNow.get(s) ?? 0 : 0
-                      const ord = orderWeeks[i].filter((l) => l.order.species_key === s).reduce((a, l) => a + l.kg, 0)
-                      const supply = fc + picked
-                      const shortTag = ord > supply + EPS
-                      return (
-                        <td key={w.week} className={shortTag ? 'od-short' : ''}>
-                          <b>{kgF(supply)}</b>
-                          <small className="dim"> / {kgF(ord)} ORDERED{shortTag ? ' - SHORT' : ''}</small>
-                        </td>
-                      )
-                    })}
+                {grid.rows.map((r) => (
+                  <tr key={r.species}>
+                    <td>{sp(r.species).toUpperCase()}</td>
+                    {r.cells.map((c) => (
+                      <td key={c.week} className={c.short ? 'od-short' : ''}>
+                        <b>{kgF(c.supplyKg)}</b>
+                        <small className="dim"> / {kgF(c.orderedKg)} ORDERED{c.short ? ' - SHORT' : ''}</small>
+                      </td>
+                    ))}
                   </tr>
                 ))}
                 <tr className="od-total">
                   <td>TOTAL</td>
-                  {weeks.map((w, i) => <td key={w.week}><b>{kgF(w.totalKg + (i === 0 ? [...pickedNow.values()].reduce((a, b) => a + b, 0) : 0))}</b></td>)}
+                  {weeks.map((w, i) => <td key={w.week}><b>{kgF(grid.totals[i])}</b></td>)}
                 </tr>
               </tbody>
             </table>
@@ -682,11 +666,7 @@ function PickTab({ d, say, rate }: { d: OrdersData; say: Say; rate: (day: string
   const fresh = live.filter((l) => l.order.form === 'fresh')
   const dried = live.filter((l) => l.order.form === 'dried')
   const fill = fillRate(live, d.sales)
-  const days = useMemo(() => {
-    const m = new Map<string, OrderLine[]>()
-    for (const l of live) (m.get(l.deliveryOn) ?? m.set(l.deliveryOn, []).get(l.deliveryOn)!).push(l)
-    return [...m.entries()]
-  }, [live])
+  const days = useMemo(() => linesByDay(live), [live])
   const [msg, setMsg] = useState('')
   const copy = async () => setMsg((await copyText(pickSheetText(d.week, d.plan, d.lines, sp, ivaPct))) ? 'PICK SHEET COPIED' : 'COULD NOT COPY. SELECT THE TEXT BY HAND.')
   const rows = d.plan.filter((p) => p.ordersKg > 0 || p.supplyKg > 0)
