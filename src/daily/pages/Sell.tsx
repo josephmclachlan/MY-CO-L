@@ -7,13 +7,16 @@ import { weekOf, addDays } from '../../lib/ledger'
 import type { Farm } from '../data'
 import { useNav } from '../nav/route'
 import { sectionById } from '../nav/dailyMap'
-import { Btn, Card, Kpi, Segmented, SpeciesBadge, Tabs, crc, crcShort, dayShort, kgf, Empty, usePhone } from '../ui/kit'
+import { Btn, Card, Kpi, Overlay, Segmented, SpeciesBadge, Tabs, crc, crcShort, dayShort, kgf, Empty, usePhone } from '../ui/kit'
 import { BarList, ChartTools, LineChart, MiniTable, PartBar, type Series } from '../ui/charts'
 import { Page } from '../ui/page'
 import { RecordTable } from '../ui/table'
 import { speciesLook } from '../species'
 import { ColdBar } from './parts'
 import { plain } from '../plain'
+import { SaleSheet } from './SaleSheet'
+import { useSave } from '../forms/frame'
+import { issueReceipts } from '../../lib/moneyActions'
 
 const channelName = (c: string) => plain(CHANNELS.find((x) => x.id === c)?.label ?? c)
 const AGE_COL = ['#9BC2F5', '#4E8BE6', '#1D63D8', '#B42318']
@@ -61,7 +64,7 @@ export function Cold({ f }: { f: Farm }) {
                   <Btn sm kind="primary" onClick={() => nav.open('sale')}>
                     Sell
                   </Btn>
-                  <Btn sm kind="outline" onClick={() => nav.toTerminal('waste')}>
+                  <Btn sm kind="outline" onClick={() => nav.go('waste', 'add')}>
                     Dry or give away
                   </Btn>
                 </div>
@@ -78,6 +81,9 @@ export function Cold({ f }: { f: Farm }) {
 export function Owed({ f }: { f: Farm }) {
   const nav = useNav()
   const o = f.money.owed
+  const [who, setWho] = useState<string | null>(null)
+  const [saleId, setSaleId] = useState<string | null>(null)
+  const open = o.buyers.find((b) => b.buyer === who) ?? null
   return (
     <Page title="Money owed" sub="Who owes what, oldest first. Every buyer pays cash on delivery unless a sale was put on account." actions={<Btn kind="primary" onClick={() => nav.open('payment')}>Payment received</Btn>}>
       <div className="d-grid kpi">
@@ -95,7 +101,7 @@ export function Owed({ f }: { f: Farm }) {
         <div className="d-list" style={{ background: 'var(--d-surface)', border: '1px solid var(--d-line)', borderRadius: 12 }}>
           {o.buyers.map((b) => (
             <div key={b.buyer} className="d-row" style={{ padding: '10px 14px' }}>
-              <span className="main">
+              <span className="main" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setWho(b.buyer)} onKeyDown={(e) => e.key === 'Enter' && setWho(b.buyer)}>
                 <b>{b.buyer}</b>
                 <small>
                   {b.n} sale{b.n === 1 ? '' : 's'} · oldest {dayShort(b.oldest)}, {b.days} days
@@ -109,6 +115,31 @@ export function Owed({ f }: { f: Farm }) {
           ))}
         </div>
       )}
+      {open && !saleId && (
+        <Overlay title={`${open.buyer} owes ${crc(open.crc)}`} onClose={() => setWho(null)} narrow>
+          <div className="d-list">
+            {open.sales.map((x) => (
+              <button key={x.sale.id} type="button" className="d-row" onClick={() => setSaleId(x.sale.id)}>
+                <span className="main">
+                  <b>
+                    {dayShort(x.sale.sold_on)} · {speciesLook(x.sale.species_key ?? '').name} · {kgf(Number(x.sale.kg), 2)}
+                  </b>
+                  <small>
+                    {x.sale.receipt_no ?? 'No receipt number'} · {x.days} days
+                  </small>
+                </span>
+                <b className="num" style={{ color: x.days > 30 ? 'var(--d-alarm)' : undefined }}>{crc(Number(x.sale.amount_crc))}</b>
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <Btn kind="primary" onClick={() => (setWho(null), nav.open({ kind: 'payment', buyer: open.buyer }))}>
+              Payment received
+            </Btn>
+          </div>
+        </Overlay>
+      )}
+      {saleId && <SaleSheet id={saleId} today={f.today} onClose={() => setSaleId(null)} />}
     </Page>
   )
 }
@@ -130,6 +161,9 @@ export function SalesLog({ f }: { f: Farm }) {
       .slice(0, 12)
       .map((b) => ({ key: b.name, label: b.name, value: Math.round(b.crc), color: sectionById('sell').color, note: kgf(b.kg) }))
   }, [list, by])
+  const [saleId, setSaleId] = useState<string | null>(null)
+  const sv = useSave()
+  const noNumber = f.money.sales.filter((x) => !x.receipt_no)
   const paid = (s: Sale) => (s.pay_status === 'owed' ? 'Owed' : s.pay_status === 'written_off' ? 'Written off' : 'Paid')
   return (
     <Page title="Sales" sub="Every sale, and totals by species, channel and buyer. Totals are before IVA." actions={<Btn kind="primary" onClick={() => nav.open('sale')}>New sale</Btn>}>
@@ -142,6 +176,9 @@ export function SalesLog({ f }: { f: Farm }) {
           rows={list}
           rowKey={(s) => s.id}
           csv="sales"
+          noun="sales"
+          find={(s) => `${s.buyer ?? ''} ${channelName(s.channel)} ${speciesLook(s.species_key).name} ${s.receipt_no ?? ''} ${(s.lot_codes ?? []).join(' ')}`}
+          onRow={(s) => setSaleId(s.id)}
           title={(s) => `${s.buyer ?? channelName(s.channel)} · ${crc(s.amount_crc)}`}
           lead={(s) => <SpeciesBadge species={s.species_key} />}
           empty={<Empty text="No sales in this range." action="New sale" onAction={() => nav.open('sale')} />}
@@ -165,6 +202,14 @@ export function SalesLog({ f }: { f: Farm }) {
           </p>
         </Card>
       )}
+      {noNumber.length > 0 && (
+        <div>
+          <Btn sm kind="quiet" disabled={sv.busy} onClick={() => void sv.run(`GAVE RECEIPT NUMBERS TO ${noNumber.length} SALES`, () => issueReceipts(sv.store, noNumber.map((x) => x.id)), (r) => `${r.length} sales got a receipt number.`)}>
+            Give receipt numbers to {noNumber.length} sale{noNumber.length === 1 ? '' : 's'} without one
+          </Btn>
+        </div>
+      )}
+      {saleId && <SaleSheet id={saleId} today={f.today} onClose={() => setSaleId(null)} />}
     </Page>
   )
 }

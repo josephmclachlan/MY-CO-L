@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 // Daily's component kit (spec 4.6). Every control is drawn by the app: no system select, date, time or
 // number pickers anywhere (the iPhone wheel rule). daily.test.ts scans src/daily for them.
 
@@ -224,7 +225,10 @@ export function Overlay({ title, onClose, children, foot, narrow, full, head }: 
       before?.focus?.({ preventScroll: true })
     }
   }, [])
-  return (
+  // Drawn at the root of Daily, not inside the page: a page's entry animation makes "fixed" relative to the page,
+  // which left the scrim short and the phone sheet off screen on long pages.
+  const host = typeof document === 'undefined' ? null : document.querySelector('.dly .d-main') ?? document.querySelector('.dly')
+  const node = (
     <div className="d-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} className={`d-dialog${narrow ? ' narrow' : ''}${full ? ' full' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         {head ?? (
@@ -243,6 +247,7 @@ export function Overlay({ title, onClose, children, foot, narrow, full, head }: 
       </div>
     </div>
   )
+  return host ? createPortal(node, host) : node
 }
 
 // ---------- list picker (replaces every select) ----------
