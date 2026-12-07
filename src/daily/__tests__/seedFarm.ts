@@ -17,7 +17,9 @@ import type { Item } from '../../lib/cargo'
 import { addReadings, newReading, newRun, saveRun } from '../../lib/cookActions'
 import { crToMs } from '../../lib/cook'
 import { fromFarm } from '../../lib/facility'
-import { saveCut, saveWater } from '../../lib/facilityActions'
+import { markMaintDone, saveClean, saveCut, saveWater, seedMaint, signOff } from '../../lib/facilityActions'
+import { CHECKLISTS } from '../../data/checklists'
+import type { MaintItem } from '../../lib/facility'
 
 /** A steam cook with AIR and CORE readings every 30 min: heat-up about 7 h, then `holdH` hours above 200 F. */
 async function steamCook(st: Store, day: string, holdH: number, rnd: () => number, open = false): Promise<string> {
@@ -213,4 +215,45 @@ async function seedFacility(st: Store, today: string) {
       const last = i === 1
       await saveWater(st, null, { day, point: point as 'raw', ph: Math.round((ph + (i % 3) * 0.1) * 10) / 10, tds: Math.round(tds * (1 + (i % 4) * 0.05)), hardness: point === 'ro' ? 2 : point === 'tank' ? 4 : 90, cl: cl === null ? null : point === 'tank' && last ? 120 : cl, temp: 24, action: point === 'tank' && last ? 'Re-dosed bleach' : null, notes: null, who: 'JM' }, today)
     }
+  // Upkeep: the standard schedule, started 11 weeks ago. Most jobs kept up; the humidifier and the mini-split
+  // drains slipped (late), and the coils were never done (late from the start day).
+  await seedMaint(st, addDays(today, -80))
+  const job = (name: string) => st.rows<MaintItem>('maint_items').find((m) => m.name === name)!
+  const keep: [string, number][] = [
+    ['HEPA PRE-FILTERS CHECK', 7],
+    ['MINI-SPLIT FILTERS WASH (PACKING)', 14],
+    ['MINI-SPLIT FILTERS WASH (INCUBATION)', 30],
+    ['STICKY TRAPS CHANGE', 14],
+    ['FIRE EXTINGUISHERS CHECK', 30],
+    ['GENERATOR TEST RUN UNDER LOAD', 30],
+    ['SOFTENER SALT CHECK', 30],
+    ['STEAM GENERATOR DESCALE', 60],
+  ]
+  for (const [name, every] of keep)
+    for (let back = 80 - every; back >= 0; back -= every) await markMaintDone(st, job(name).id, addDays(today, -back - (back % 3)), back % 2 ? 'JM' : 'AM', null, today)
+  for (const back of [40, 30, 21, 12, 9, 5]) await markMaintDone(st, job('HUMIDIFIER CLEAN + TANK DRAIN').id, addDays(today, -back), 'AM', back === 5 ? 'Pink film in the tank' : null, today)
+  await markMaintDone(st, job('MINI-SPLIT DRAIN LINES CHECK').id, addDays(today, -40), 'JM', null, today)
+  // Cleaning, kept to the default rhythm (lab and packing every 2 days, fruiting daily, the rest weekly) with a few
+  // slips: the fruiting room missed the last 2 days and incubation is 3 days over.
+  const rooms: [string, number, string[], string, number][] = [
+    ['lab', 2, ['wipe', 'sanitise', 'mop'], '70% alcohol', 1],
+    ['packing', 2, ['wipe', 'sanitise', 'waste'], 'Food-safe sanitiser', 0],
+    ['fruiting', 1, ['wipe', 'mop', 'drains'], 'Bleach 200 ppm', 2],
+    ['boiling', 7, ['mop', 'waste'], '', 1],
+    ['incubation', 7, ['wipe', 'mop'], 'Bleach 200 ppm', 10],
+  ]
+  for (const [room, every, tasks, product, last] of rooms)
+    for (let back = last + Math.floor((27 - last) / every) * every; back >= last; back -= every) {
+      if (room === 'fruiting' && back % 9 === 4) continue
+      const deep = back % 14 === last % 14 && back > last
+      await saveClean(st, null, { day: addDays(today, -back), room, tasks: (deep ? [...tasks, 'deep'] : tasks) as never, product: product || null, who: back % 2 ? 'JM' : 'AM', notes: null }, today)
+    }
+  // Checklists: lab and cook signed off weekly, knock day once with a skipped step, fruiting room never.
+  for (const key of ['lab', 'cook', 'knock']) {
+    const t = CHECKLISTS.find((c) => c.key === key)!
+    for (const back of key === 'knock' ? [8] : [22, 15, 8, 1]) {
+      const items = t.steps.map((x, i) => (key === 'knock' && i === 2 ? { id: x.id, state: 'skip' as const, note: 'No 70% alcohol left, used 90%' } : { id: x.id, state: 'ok' as const }))
+      await signOff(st, t, items, back % 2 ? 'JM' : 'AM', null, fromFarm(addDays(today, -back), '16:30')!)
+    }
+  }
 }

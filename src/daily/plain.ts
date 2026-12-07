@@ -1,7 +1,7 @@
 // The Terminal speaks in capitals ("MOVE LM-47 TO FRUITING // DAY 19"). Daily shows the same words in
 // sentence case. Codes (anything with a digit), units and a short list of names stay as they are.
 
-const KEEP = new Set(['IVA', 'ICE', 'CSV', 'PDF', 'SINPE', 'CCSS', 'INS', 'UV', 'CO2', 'RH', 'AC', 'UPS', 'ZIP', 'MY/CO/L', 'BE', 'P&L', 'USD', 'CRC', 'PIN', 'OK', 'TT', 'LM', 'PH', 'BO', 'GO', 'PK', 'G1', 'G2', 'P0', 'P1', 'P2', 'EN', 'ES', 'WhatsApp', 'TribuCR', 'D-104', 'D-101', 'REA', 'PYMPA', 'MEIC', 'MAG', 'SENASA', 'CCSS.', 'T/E', 'P3', 'P4', 'LC', '75X']) 
+const KEEP = new Set(['IVA', 'ICE', 'CSV', 'PDF', 'SINPE', 'CCSS', 'INS', 'UV', 'CO2', 'RH', 'AC', 'UPS', 'ZIP', 'MY/CO/L', 'BE', 'P&L', 'USD', 'CRC', 'PIN', 'OK', 'TT', 'LM', 'PH', 'BO', 'GO', 'PK', 'G1', 'G2', 'P0', 'P1', 'P2', 'EN', 'ES', 'WhatsApp', 'TribuCR', 'D-104', 'D-101', 'REA', 'PYMPA', 'MEIC', 'MAG', 'SENASA', 'CCSS.', 'T/E', 'P3', 'P4', 'LC', '75X', 'HEPA', 'HVAC']) 
 const NAMES = new Map([
   ['CATAWBA', 'Catawba'],
   ['WHATSAPP', 'WhatsApp'],

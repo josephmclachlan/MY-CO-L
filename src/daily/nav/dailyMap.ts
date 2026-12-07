@@ -50,7 +50,7 @@ export const PAGES: DailyPage[] = [
   { station: 'today', section: 'today', title: 'Today', about: 'Jobs due today and this week.', tier: 'N', tabs: [{ label: 'Today', terminal: ['TODAY'] }] },
   { station: 'ask', section: 'today', title: 'Ask MY/CO/L', about: 'Ask the farm assistant, or tell it what happened.', tier: 'B' },
   { station: 'search', section: 'today', title: 'Search', about: 'Find any record.', tier: 'N' },
-  { station: 'checklists', section: 'today', title: 'Checklists', about: 'Daily and weekly sign-offs.', tier: 'G', tabs: [{ label: 'Checklists', terminal: ['CHECKLISTS'] }] },
+  { station: 'checklists', section: 'today', title: 'Checklists', about: 'Daily and weekly sign-offs.', tier: 'N', tabs: [{ label: 'Checklists', terminal: ['CHECKLISTS'] }] },
   { station: 'reminders', section: 'today', title: 'Reminders', about: 'Everything due, and the status board.', tier: 'N', tabs: [{ label: 'Status', terminal: ['STATUS'] }, { label: 'All reminders', terminal: ['REMINDERS'] }, { label: 'Assumptions', terminal: ['GUESSES'] }] },
   // Grow
   { station: 'lots', section: 'grow', title: 'Lots', about: 'Every live block lot, by room. Move a lot or log a pick.', tier: 'N', tabs: [{ label: 'Board', terminal: ['BOARD'] }, { label: 'Change many', terminal: ['BULK'] }, { label: 'Scan', terminal: ['SCAN'] }, { label: 'Assumptions', terminal: ['GUESSES'] }] },
@@ -98,7 +98,7 @@ export const PAGES: DailyPage[] = [
   { station: 'cuts', section: 'farm', title: 'Power cuts', about: 'Every cut and how long it lasted.', tier: 'N', tabs: [{ label: 'Cuts', terminal: ['POWER CUTS'] }] },
   { station: 'deckplan', section: 'farm', title: 'Rooms plan', about: 'Rooms and equipment, drawn to scale.', tier: 'B' },
   { station: 'water', section: 'farm', title: 'Water tests', about: 'Water tests and when the next is due.', tier: 'N', tabs: [{ label: 'Water', terminal: ['WATER'] }] },
-  { station: 'upkeep', section: 'farm', title: 'Upkeep and cleaning', about: 'Maintenance and cleaning logs.', tier: 'G', tabs: [{ label: 'Upkeep', terminal: ['MAINTENANCE'] }, { label: 'Cleaning', terminal: ['CLEANING'] }] },
+  { station: 'upkeep', section: 'farm', title: 'Upkeep and cleaning', about: 'Maintenance and cleaning logs.', tier: 'N', tabs: [{ label: 'Upkeep', terminal: ['MAINTENANCE'] }, { label: 'Cleaning', terminal: ['CLEANING'] }] },
   { station: 'safety', section: 'farm', title: 'Safety', about: 'Incident log, pest log and the emergency sheet.', tier: 'G', tabs: [{ label: 'Incidents', terminal: ['INCIDENTS'] }, { label: 'Pests', terminal: ['PESTS'] }, { label: 'Emergency sheet', terminal: ['EMERGENCY'] }] },
   // Library
   { station: 'species', section: 'library', title: 'Species files', about: 'Growing readouts for every species.', tier: 'B' },

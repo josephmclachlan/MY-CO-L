@@ -89,7 +89,7 @@ export function JobRow({ r, when }: { r: Reminder; when?: string }) {
       ? { label: 'Move', run: () => nav.open({ kind: 'move' as FormKind, lotId: lot }) }
       : r.kind === 'HARVEST' && lot
         ? { label: 'Log', run: () => nav.open({ kind: 'harvest', lotId: lot }) }
-        : { label: 'Open', run: () => nav.go(home.page) }
+        : { label: 'Open', run: () => nav.go(home.page, home.intent) }
   return (
     <div className="d-task">
       <span aria-hidden style={{ width: 4, alignSelf: 'stretch', borderRadius: 4, background: r.warn ? (r.kind === 'CLIMATE' || r.kind === 'POWER' ? 'var(--d-alarm)' : '#D98A00') : s.color, margin: '6px 8px 6px 4px' }} />

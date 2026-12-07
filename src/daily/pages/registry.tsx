@@ -23,6 +23,7 @@ import { CultureStock } from './LabStock'
 import { CultureBank } from './LabBank'
 import { SpawnPlanner } from './LabSpawnPlan'
 import { PowerCuts, WaterTests } from './FarmPower'
+import { Checklists, Upkeep } from './FarmUpkeep'
 
 /** Stations Daily draws itself. Every other station in dailyMap.ts shows its bridge card. */
 export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
@@ -66,6 +67,8 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   spawnplan: (f) => <SpawnPlanner f={f} />,
   cuts: (f) => <PowerCuts f={f} />,
   water: (f) => <WaterTests f={f} />,
+  upkeep: (f) => <Upkeep f={f} />,
+  checklists: (f) => <Checklists f={f} />,
 }
 
 /** Stations that open a quick form rather than a page. */

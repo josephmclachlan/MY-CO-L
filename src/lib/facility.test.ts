@@ -27,7 +27,9 @@ import {
   icsFor,
   lastMonths,
   maintBoard,
+  maintLoad,
   maintStatus,
+  weekOf,
   mergeFacility,
   monthlyOutage,
   outageReport,
@@ -325,6 +327,23 @@ describe('maintenance and equipment register', () => {
     const items = [item({ id: '1', name: 'B OK', last_done_on: '2026-11-05' }), item({ id: '2', name: 'A LATE', last_done_on: '2026-09-01' }), item({ id: '3', name: 'GONE', active: false })]
     const b = maintBoard(items, [], '2026-11-06', now)
     expect(b.map((x) => x.item.name)).toEqual(['A LATE', 'B OK'])
+  })
+  it('upkeep load: jobs per farm week, late ones in this week, repeating at their interval', () => {
+    // Today Fri 6 Nov 2026, farm week starts Mon 2 Nov.
+    expect(weekOf('2026-11-06')).toBe('2026-11-02')
+    expect(weekOf('2026-11-02')).toBe('2026-11-02')
+    expect(weekOf('2026-11-08')).toBe('2026-11-02')
+    const items = [
+      item({ id: 'w', name: 'WEEKLY', every_days: 7, last_done_on: '2026-11-03' }), // due 10, 17, 24 Nov, 1 Dec
+      item({ id: 'l', name: 'LATE', every_days: 30, last_done_on: '2026-09-01' }), // late: this week, then 6 Dec
+      item({ id: 'h', name: 'HOURS', every_days: null, every_hours: 100 }), // no day: left out
+      item({ id: 'o', name: 'OFF', every_days: 7, active: false }),
+    ]
+    const w = maintLoad(items, '2026-11-06', 5)
+    expect(w.map((x) => x.week)).toEqual(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30'])
+    expect(w.map((x) => x.jobs)).toEqual([1, 1, 1, 1, 2])
+    expect(w[0].names).toEqual(['LATE'])
+    expect(w[4].names.sort()).toEqual(['LATE', 'WEEKLY'])
   })
   it('the standard schedule has 17 jobs, all with a name, an interval and unique names', () => {
     expect(STANDARD_MAINT.length).toBe(23)
