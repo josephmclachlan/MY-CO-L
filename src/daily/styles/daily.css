@@ -1885,3 +1885,57 @@ html.glove .dly .d-row {
 .dly.phone .d-sharerow > .small {
   display: none;
 }
+
+/* trace: the chain as a vertical line of steps */
+.dly .d-chain {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.dly .d-chain-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 12px;
+  padding: 0 0 12px 22px;
+}
+.dly .d-chain-step::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--d-sec);
+}
+.dly .d-chain-step::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 17px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--d-line-strong);
+}
+.dly .d-chain-step.last::after {
+  display: none;
+}
+.dly .d-chain-step .k {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d-ink-2);
+}
+.dly.phone .d-chain-step {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+.dly .d-recall-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--d-line);
+}

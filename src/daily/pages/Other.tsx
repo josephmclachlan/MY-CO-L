@@ -16,6 +16,7 @@ import { plain } from '../plain'
 import { FaceSwitch, GloveSwitch, Lamp } from '../shell/Shell'
 import { JobRow, RoomsNow, roomRows } from './parts'
 import { reminderHome } from '../data'
+import { FORM_STATIONS, NATIVE } from './registry'
 
 // ---------- Today: all reminders ----------
 
@@ -276,7 +277,7 @@ export function Landing({ id, f }: { id: SectionId; f: Farm }) {
                 <button type="button" className="d-pagecard" onClick={() => nav.go(p.station)}>
                   <span className="t">
                     <b>{p.title}</b>
-                    {p.tier === 'B' && <Icon name="terminal" size={16} label="Opens in the Terminal" />}
+                    {!NATIVE[p.station] && !FORM_STATIONS.has(p.station) && <Icon name="terminal" size={16} label="Opens in the Terminal" />}
                   </span>
                   <small>{p.about}</small>
                 </button>

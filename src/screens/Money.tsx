@@ -16,14 +16,14 @@ import { useMoney, useMoneyEditor, type MoneyData } from '../store/useMoney'
 import { useFxSync } from '../store/useFx'
 import { useRates } from '../store/useRates'
 import { useRecords } from '../store/useRecords'
+import { useBatchDb, useTraceDb } from '../store/useTrace'
 import { CHANNELS, FRESH_SPECIES } from '../data/ledger'
 import { STATION } from '../data/farm'
 import { averageSplit, usePlan } from '../data/cropplan'
-import { fmtCrc as crcBase, fmtUsd, type Item, type Move } from '../lib/cargo'
+import { fmtCrc as crcBase, fmtUsd } from '../lib/cargo'
 import { batchKey, knownBatches, lotBatches, lotsOfBatch } from '../lib/batchtrace'
-import type { SubstrateMix } from '../lib/runs'
 import { estimateMid, salePrice } from '../lib/rates'
-import { addDays, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
+import { addDays } from '../lib/xeno'
 import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
 import { goalTax } from '../lib/crtax'
 import { houseTotals } from '../lib/household'
@@ -34,8 +34,6 @@ import { CART_BLOCKS } from '../lib/spawncalc'
 import { weekOf } from '../lib/ledger'
 import { parseLots, type Sale } from '../lib/trade'
 import { figuresFor } from '../lib/orders'
-import type { CookRun } from '../lib/cook'
-import type { LotLoss } from '../lib/hazard'
 import {
   AGE_BUCKETS,
   LINES,
@@ -75,7 +73,6 @@ import {
   type RecallBy,
   type Trend,
   type TrendBy,
-  type TraceDb,
   type WasteEntry,
   type WasteRoute,
 } from '../lib/money'
@@ -1122,25 +1119,6 @@ function WasteRow({ w, say }: { w: WasteEntry; say: Say }) {
 }
 
 // ---------- trace and recall ----------
-
-function useTraceDb(): TraceDb {
-  const r = useRecords()
-  const grains = useTable<GrainRun>('grain_runs')
-  const cultures = useTable<Culture>('cultures')
-  const losses = useTable<LotLoss>('lot_losses')
-  return useMemo(
-    () => ({ lots: r.lots as BlockLot[], cooks: r.cooks as CookRun[], grains, cultures, strains: r.strains as Strain[], harvests: r.harvests, losses }),
-    [r.lots, r.cooks, grains, cultures, r.strains, r.harvests, losses],
-  )
-}
-
-/** The tables that carry supplier batch numbers: substrate mixes, deliveries and the stock list. */
-function useBatchDb() {
-  const mixes = useTable<SubstrateMix>('substrate_mixes')
-  const moves = useTable<Move>('stock_moves')
-  const items = useTable<Item>('items')
-  return { mixes, moves, items }
-}
 
 function Step({ k, children }: { k: string; children: ReactNode }) {
   return (
