@@ -472,3 +472,14 @@ export function costPerKg(ledger: Ledger, key: string, plan: WeekCost | null): {
   if (p && p.perKg !== null) return { perKg: p.perKg, basis: 'ESTIMATE' }
   return { perKg: null, basis: 'NONE' }
 }
+
+/** Several costs added up (all species of all logged lots). Each part keeps the weakest basis of any of them. */
+export function totalOf(cs: Cost[]): Pick<Cost, 'blocks' | 'kg' | 'total' | 'perKg' | 'perBlock' | 'parts'> {
+  const blocks = cs.reduce((n, c) => n + c.blocks, 0)
+  const kg = cs.reduce((n, c) => n + c.kg, 0)
+  const total = cs.reduce((n, c) => n + c.total, 0)
+  const order: Basis[] = ['ACTUAL', 'MIXED', 'ESTIMATE', 'NONE']
+  const weakest = (k: PartKey) => cs.reduce<Basis>((b, c) => (order.indexOf(c.parts[k].basis) > order.indexOf(b) ? c.parts[k].basis : b), cs.length ? 'ACTUAL' : 'NONE')
+  const parts = Object.fromEntries(PART_KEYS.map((k) => [k, { crc: cs.reduce((n, c) => n + c.parts[k].crc, 0), basis: weakest(k), notes: [] as string[] }])) as Parts
+  return { blocks, kg, total, perKg: kg > 0 ? total / kg : null, perBlock: blocks > 0 ? total / blocks : null, parts }
+}

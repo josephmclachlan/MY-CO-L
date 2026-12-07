@@ -42,6 +42,8 @@ export function BarChart({ bars, color, height = 200, fmt = shortNum, label, onP
   const plotH = height - 24
   const step = plotW / Math.max(1, bars.length)
   const bw = Math.min(24, step * 0.62)
+  // Label every bar when they fit (about 52 px a label), else every nth, always the last.
+  const every = Math.max(1, Math.ceil(bars.length / Math.max(2, Math.floor(plotW / 52))))
   const y = (v: number) => plotH - (v / top) * (plotH - 14)
   const cur = hi !== null ? bars[hi] : bars[bars.length - 1]
   return (
@@ -67,7 +69,7 @@ export function BarChart({ bars, color, height = 200, fmt = shortNum, label, onP
               <rect x={AXIS_W + i * step} y={0} width={step} height={plotH} fill="transparent" />
               {h > 0 && <path className="bar" style={{ animationDelay: `${i * 30}ms` }} d={roundTop(x, y(b.value), bw, h, 4)} fill={b.color ?? (hi === i || (hi === null && last) ? color : mix(color))} />}
               {b.mark != null && b.mark > 0 && <line x1={x - 3} x2={x + bw + 3} y1={y(b.mark)} y2={y(b.mark)} stroke="#151A18" strokeWidth={2} />}
-              {(bars.length <= 14 || i % Math.ceil(bars.length / 12) === 0 || last) && (
+              {(last || (i % every === 0 && bars.length - 1 - i >= every)) && (
                 <text x={x + bw / 2} y={height - 6} textAnchor="middle">
                   {b.label}
                 </text>

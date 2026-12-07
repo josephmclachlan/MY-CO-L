@@ -20,6 +20,9 @@ export interface Col<T> {
   right?: boolean
 }
 
+/** The singular of a plural noun: entries > entry, bills > bill. */
+const one = (n: string) => (n.endsWith('ies') ? `${n.slice(0, -3)}y` : n.endsWith('s') ? n.slice(0, -1) : n)
+
 export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, empty, sortBy, find, noun = 'records' }: { rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; title: (r: T) => ReactNode; lead?: (r: T) => ReactNode; csv?: string; onRow?: (r: T) => void; empty?: ReactNode; sortBy?: string; /** Text a row is found by: gives the table a filter box. */ find?: (r: T) => string; noun?: string }) {
   const phone = usePhone()
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(sortBy ? { key: sortBy, dir: -1 } : null)
@@ -50,7 +53,7 @@ export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, em
     <div className="d-table-tools">
       {find && <input className="d-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Filter ${noun}`} aria-label={`Filter ${noun}`} />}
       <span className="small muted" style={{ flex: 1 }}>
-        {words.length ? `${list.length} of ${rows.length} ${noun}` : `${rows.length} ${noun}`}
+        {words.length ? `${list.length} of ${rows.length} ${noun}` : `${rows.length} ${rows.length === 1 ? one(noun) : noun}`}
       </span>
       {exp && (
         <Btn sm kind="quiet" onClick={exp}>

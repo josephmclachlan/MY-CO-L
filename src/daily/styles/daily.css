@@ -2107,3 +2107,45 @@ html.glove .dly .d-row {
   font-family: var(--d-num);
   font-size: 26px;
 }
+
+/* labour timer */
+.dly .d-timer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dly .d-timer > .big {
+  font-family: var(--d-num);
+  font-size: 40px;
+  line-height: 1;
+  color: var(--d-sec);
+}
+.dly .d-timer > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 160px;
+}
+.dly .d-timer > .muted {
+  flex: 1;
+  min-width: 200px;
+}
+.dly .d-timer-btns {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+/* a quiet disclosure for notes nobody needs every day */
+.dly .d-more {
+  margin-top: 12px;
+}
+.dly .d-more summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--d-muted);
+}
+.dly .d-more[open] summary {
+  margin-bottom: 8px;
+}
