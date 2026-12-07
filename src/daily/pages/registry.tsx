@@ -7,6 +7,7 @@ import { Pnl } from './Money'
 import { Tax } from './Tax'
 import { Budget, HouseholdGoal, WhatIf } from './Plans'
 import { CostPerKilo, Electricity, Labour } from './Costs'
+import { EquipmentFund, PriceBook, Trips } from './Books'
 import { Cash } from './Cash'
 import { Climate, History, Reminders, Tuning } from './Other'
 import { Supplies, Waste } from './Stock'
@@ -32,6 +33,9 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   cogs: (f) => <CostPerKilo f={f} />,
   bills: (f) => <Electricity f={f} />,
   labour: (f) => <Labour f={f} />,
+  trips: (f) => <Trips f={f} />,
+  reserve: (f) => <EquipmentFund f={f} />,
+  pricebook: (f) => <PriceBook f={f} />,
   tax: (f) => <Tax f={f} />,
   life: (f) => <Climate f={f} />,
   history: () => <History />,

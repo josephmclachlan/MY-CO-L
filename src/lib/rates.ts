@@ -116,3 +116,13 @@ export function iceBill(kwh: number, billedKw: number | null, r: Rates = live): 
   const kw = Math.max(billedKw ?? i.demandMinKw, i.demandMinKw)
   return (i.fixedCrc + i.energyCrcPerKwh * kwh + Math.max(0, kw - i.demandFreeKw) * i.demandCrcPerKw) * i.tax
 }
+
+/** The sale price map with one price set (a number) or put back to the built-in figure (null). */
+export function withSalePrice(sale: Rates['sale'], key: string, form: Form, crcPerKg: number | null): Rates['sale'] {
+  if (crcPerKg !== null && !(crcPerKg > 0)) throw new Error('TYPE A ₡ PER KG ABOVE ZERO, OR LEAVE IT BLANK FOR THE DEFAULT.')
+  const next = { ...sale, [key]: { ...(sale[key] ?? {}) } }
+  if (crcPerKg === null) delete next[key][form]
+  else next[key][form] = crcPerKg
+  if (!Object.keys(next[key]).length) delete next[key]
+  return next
+}

@@ -210,3 +210,13 @@ describe('totalOf', () => {
     expect(totalOf([]).perKg).toBeNull()
   })
 })
+
+describe('withSalePrice', () => {
+  it('sets a price, clears it back to the built-in figure, and refuses zero', async () => {
+    const { withSalePrice } = await import('./rates')
+    const a = withSalePrice({}, 'lions-mane', 'fresh', 14000)
+    expect(a).toEqual({ 'lions-mane': { fresh: 14000 } })
+    expect(withSalePrice(a, 'lions-mane', 'fresh', null)).toEqual({})
+    expect(() => withSalePrice(a, 'lions-mane', 'dried', 0)).toThrow(/ABOVE ZERO/)
+  })
+})

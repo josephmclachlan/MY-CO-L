@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../settings/AppContext'
 import { useStore, useTable } from '../store/StoreContext'
-import type { SettingsRow } from '../store/useRates'
 import { saveRates, useRates } from '../store/useRates'
 import { useMoneyEditor, type MoneyData } from '../store/useMoney'
 import { useGoalBase } from '../store/useGoalBase'
@@ -10,9 +9,8 @@ import { PickInput } from '../components/PickInput'
 import { HistoryButton } from './History'
 import { Confirm, Guess } from './CookParts'
 import { fmtCrc as crcBase } from '../lib/cargo'
-import { addMonths, monthLabel, monthOf } from '../lib/money'
+import { monthLabel } from '../lib/money'
 import { addDate, doneDate, fileDue, ivaPeriodOn, periodFigures, removeDate, unfile } from '../lib/taxActions'
-import { uuid } from '../lib/store'
 import { ivaPeriod } from '../lib/iva'
 import {
   LEAD_DAYS,
@@ -25,8 +23,10 @@ import {
   type ComplianceItem,
   type Filing,
 } from '../lib/compliance'
-import { RESERVE_ID, assetPerMonth, mergeReserve, newAsset, reserveTotals, type Asset, type Reserve } from '../lib/reserve'
-import { PURPOSES, checkTrip, purposeLabel, tripStats, type Trip, type TripPurpose } from '../lib/trips'
+import { assetPerMonth, newAsset, reserveTotals, type Asset, type Reserve } from '../lib/reserve'
+import { PURPOSES, purposeLabel, tripMonths, type Trip, type TripPurpose } from '../lib/trips'
+import { addTrip, deleteTrip, saveReserve } from '../lib/tripActions'
+import { useReserve } from '../store/useReserve'
 
 // TAX CALENDAR, TRIP LOG and REPLACEMENT FUND (BURSAR). Logic in src/lib/compliance.ts, trips.ts and reserve.ts.
 // No tax ID, address or personal figure is kept in the code: everything personal is typed in the app.
@@ -37,8 +37,6 @@ const num = (s: string): number | null => {
   const v = Number(s.replace(/[₡,\s]/g, ''))
   return s.trim() && Number.isFinite(v) ? v : null
 }
-const clean = (s: string, max = 140) => s.trim().replace(/\s+/g, ' ').slice(0, max) || null
-const nowIso = () => new Date().toISOString()
 
 function useRun(say: Say) {
   const { sound } = useApp()
@@ -327,20 +325,10 @@ export function TripsTab({ d, say }: { d: MoneyData; say: Say }) {
   const [notes, setNotes] = useState('')
   const [all, setAll] = useState(false)
   const list = useMemo(() => [...trips].sort((a, b) => b.day.localeCompare(a.day) || (b.created_at ?? '').localeCompare(a.created_at ?? '')), [trips])
-  const months = [0, -1, -2].map((n) => addMonths(monthOf(d.today), n))
-  const stats = months.map((m) => {
-    const from = `${m}-01`
-    const to = `${m}-31`
-    const kg = d.sales.filter((s) => s.sold_on >= from && s.sold_on <= to).reduce((t, s) => t + Number(s.kg), 0)
-    return { m, kg, s: tripStats(trips, from, to, settings.crcPerKm, kg) }
-  })
+  const stats = tripMonths(trips, d.sales, d.today, settings.crcPerKm).map((x) => ({ m: x.month, kg: x.kg, s: x.s }))
   const save = () =>
     void run(`TRIP ${km.trim()} KM // ${purposeLabel(purpose)}`, async () => {
-      const bad = checkTrip({ day, km: num(km), purpose }, d.today)
-      if (bad) throw new Error(bad)
-      const now = nowIso()
-      const row: Trip = { id: uuid(), day, km: Math.round((num(km) as number) * 10) / 10, purpose, route: clean(route, 80), notes: clean(notes), who: null, created_at: now, updated_at: now }
-      await store.put('trips', row)
+      await addTrip(store, { day, km: num(km), purpose, route, notes }, d.today)
     }).then((ok) => {
       if (ok) {
         setKm('')
@@ -402,7 +390,7 @@ export function TripsTab({ d, say }: { d: MoneyData; say: Say }) {
                 {(all ? list.slice(0, 1000) : list.slice(0, 40)).map((t) => (
                   <tr key={t.id}>
                     <td>{t.day}</td><td>{Number(t.km)}</td><td>{purposeLabel(t.purpose)}</td><td className="hide-sm">{t.route ?? '--'}</td><td className="hide-sm">{t.notes ?? '--'}</td>
-                    <td className="mn-act"><HistoryButton table="trips" id={t.id} /><Confirm label="DELETE" onYes={() => void run('TRIP DELETED', async () => { await store.del('trips', [t.id]) })} /></td>
+                    <td className="mn-act"><HistoryButton table="trips" id={t.id} /><Confirm label="DELETE" onYes={() => void run('TRIP DELETED', () => deleteTrip(store, t.id))} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -417,11 +405,7 @@ export function TripsTab({ d, say }: { d: MoneyData; say: Say }) {
 
 // ---------- replacement fund ----------
 
-export function useReserve(): Reserve {
-  const rows = useTable<SettingsRow>('app_settings')
-  const row = rows.find((r) => r.id === RESERVE_ID)
-  return useMemo(() => mergeReserve(row?.value), [row])
-}
+export { useReserve }
 
 export function ReserveTab({ say }: { say: Say }) {
   const run = useRun(say)
@@ -432,7 +416,7 @@ export function ReserveTab({ say }: { say: Say }) {
   const [add, setAdd] = useState('')
   const blocksPerMonth = (base.planBags * 52) / 12
   const t = reserveTotals(r, blocksPerMonth)
-  const save = (next: Reserve, label: string) => void run(label, async () => { await store.put('app_settings', { id: RESERVE_ID, value: mergeReserve(next), updated_at: nowIso() }) })
+  const save = (next: Reserve, label: string) => void run(label, () => saveReserve(store, next))
   const setAsset = (id: string, patch: Partial<Asset>, label: string) => save({ ...r, assets: r.assets.map((a) => (a.id === id ? { ...a, ...patch } : a)) }, label)
   const addLine = () => {
     if (!add.trim()) return

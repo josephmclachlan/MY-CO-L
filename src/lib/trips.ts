@@ -61,3 +61,18 @@ export function tripStats(trips: Trip[], from: string, to: string, crcPerKm: num
   const sellCost = rate === null ? null : sellKm * rate
   return { trips: list.length, km, byPurpose, cost: rate === null ? null : km * rate, sellKm, sellCost, perKgSold: sellCost !== null && kgSold > 0 ? sellCost / kgSold : null }
 }
+
+/** The last `n` months of trips (this month first), each against the kilos sold that month. */
+export function tripMonths(trips: Trip[], sales: { sold_on: string; kg: number | string }[], today: string, crcPerKm: number | null, n = 3): { month: string; kg: number; s: TripStats }[] {
+  const out: { month: string; kg: number; s: TripStats }[] = []
+  const [y0, m0] = today.slice(0, 7).split('-').map(Number)
+  for (let k = 0; k < n; k++) {
+    const d = new Date(Date.UTC(y0, m0 - 1 - k, 1))
+    const month = d.toISOString().slice(0, 7)
+    const from = `${month}-01`
+    const to = `${month}-31`
+    const kg = sales.filter((s) => s.sold_on >= from && s.sold_on <= to).reduce((t, s) => t + Number(s.kg), 0)
+    out.push({ month, kg, s: tripStats(trips, from, to, crcPerKm, kg) })
+  }
+  return out
+}

@@ -50,6 +50,11 @@ function Rail({ farm }: { farm: Farm }) {
   const here = nav.section.id
   const sections = SECTIONS.filter((s) => s.id !== 'settings')
   const settings = sectionById('settings')
+  // Keep the open page in sight when the rail is taller than the window.
+  useEffect(() => {
+    const el = document.querySelector('.dly .d-rail-list [aria-current="page"]')
+    if (el && 'scrollIntoView' in el) (el as HTMLElement).scrollIntoView({ block: 'nearest' })
+  }, [nav.page])
   const Sub = ({ id }: { id: SectionId }) => {
     const pages = pagesOf(id).filter((p) => p.station !== 'today')
     let grp: string | undefined

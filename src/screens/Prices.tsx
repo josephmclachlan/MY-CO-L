@@ -2,7 +2,7 @@ import { useStore, useTable } from '../store/StoreContext'
 import { useRatesEditor } from '../store/useRates'
 import { speciesName } from '../store/useLedger'
 import { BILL_ESTIMATE, ICE, LEDGER_GUESSES, SALE_SPECIES, SOLD_DRIED, TRADE_GUESSES, type Form } from '../data/ledger'
-import { DEFAULT_ICE, DEFAULT_RATES, builtInPrice, estimateMid, iceBill, type IceRates, type Rates } from '../lib/rates'
+import { DEFAULT_ICE, DEFAULT_RATES, builtInPrice, estimateMid, iceBill, withSalePrice, type IceRates, type Rates } from '../lib/rates'
 import { fmtCrc, fmtUsd, priceHistory, type Item, type Price } from '../lib/cargo'
 import { addPrice } from '../lib/cargoActions'
 import { Confirm, Field, Guess } from './CookParts'
@@ -37,12 +37,12 @@ export function Prices({ say, onOpenCargo }: { say: Say; onOpenCargo: () => void
 
   const setSale = (key: string, form: Form, v: string) => {
     const n = num(v)
-    if (v.trim() && (n === null || n <= 0)) return say('TYPE A ₡ PER KG ABOVE ZERO, OR LEAVE IT BLANK FOR THE DEFAULT.', true)
-    const sale = { ...r.sale, [key]: { ...(r.sale[key] ?? {}) } }
-    if (n === null) delete sale[key][form]
-    else sale[key][form] = n
-    if (!Object.keys(sale[key]).length) delete sale[key]
-    void put({ sale }, `${speciesName(key)} ${form.toUpperCase()} PRICE`)
+    if (v.trim() && n === null) return say('TYPE A ₡ PER KG ABOVE ZERO, OR LEAVE IT BLANK FOR THE DEFAULT.', true)
+    try {
+      void put({ sale: withSalePrice(r.sale, key, form, n) }, `${speciesName(key)} ${form.toUpperCase()} PRICE`)
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e), true)
+    }
   }
 
   const setIce = (k: keyof IceRates, v: string, scale = 1) => {

@@ -2149,3 +2149,29 @@ html.glove .dly .d-row {
 .dly .d-more[open] summary {
   margin-bottom: 8px;
 }
+
+/* price book: a tappable price beside a species */
+.dly .d-pricecell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 96px;
+  padding: 6px 10px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: var(--d-surface);
+}
+.dly button.d-pricecell:hover {
+  border-color: var(--d-line-strong);
+}
+.dly span.d-pricecell {
+  border-color: transparent;
+}
+.dly .d-pricecell small {
+  font-size: 11px;
+  color: var(--d-muted);
+}
+.dly.phone .d-pricecell {
+  min-width: 78px;
+  padding: 4px 8px;
+}
