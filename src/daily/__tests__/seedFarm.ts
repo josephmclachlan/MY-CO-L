@@ -8,8 +8,9 @@ import { saleRow } from '../../lib/saleRow'
 import { addMove, addWaste } from '../../lib/moneyActions'
 import { receive, seedStarter, setCount } from '../../lib/cargoActions'
 import { createOrder } from '../../lib/ordersActions'
-import { lossLot } from '../../lib/xenoActions'
-import type { BlockLot } from '../../lib/xeno'
+import { addCultures, addGrainRun, contaminateCulture, lossLot, newStrain } from '../../lib/xenoActions'
+import { bankBatch, decideTest, logCheck, plateMaster, startTest } from '../../lib/bankActions'
+import type { BlockLot, Culture, GrainRun, Strain } from '../../lib/xeno'
 import type { LotLoss } from '../../lib/hazard'
 import type { Sale } from '../../lib/trade'
 import type { Item } from '../../lib/cargo'
@@ -112,5 +113,64 @@ export async function seedFarm(today = SEED_TODAY, weeks = 13): Promise<Store> {
   for (const [n, [buyer, channel, species]] of BUYERS.entries())
     await createOrder(st, { buyer, channel, species_key: species, form: 'fresh', kg: 3 + n * 1.5, price: 11500, day_of_week: 2 + (n % 3), start_on: addDays(today, -28), confirmed: n !== 3 })
   await steamCook(st, today, 4, crnd, true) // a cook still running
+  await seedLab(st, today)
   return st
+}
+
+/**
+ * The lab: five strains from Cap n Stem, each with its master, a P1 plate and a bank batch (slants, water tubes, one of each
+ * off site). Tests passed for two, one running, none for golden. The last weeks' blue oyster and lion's mane go through
+ * plates, G1 masters and G2 bags, and their newest lots are knocked from that G2 (own spawn). One old plate, one contaminated.
+ */
+async function seedLab(st: Store, today: string) {
+  const cultures = () => st.rows<Culture>('cultures')
+  const runs = () => st.rows<GrainRun>('grain_runs')
+  const strains: Strain[] = []
+  for (const [species, code, name] of [
+    ['blue-oyster', 'BO-01', 'Grey dove'],
+    ['lions-mane', 'LM-01', 'Cap n Stem LM'],
+    ['golden-oyster', 'GO-01', null],
+    ['pink-oyster', 'PK-01', null],
+    ['phoenix-oyster', 'PH-01', null],
+  ] as const) {
+    const s = newStrain({ species_key: species, code, name: name ?? undefined, source: 'CAP N STEM' })
+    await st.put('strains', s)
+    strains.push(s)
+    const [master] = await addCultures(st, { strain: s, parent: null, kind: 'slant', count: 1, p_level: 0, made_on: addDays(today, -120), location: 'CULTURE FRIDGE', existing: cultures() })
+    const p1 = await plateMaster(st, s, master, cultures(), addDays(today, -115))
+    await bankBatch(st, { strain: s, from: p1, slants: 4, water: 4, offsiteSlants: 1, offsiteWater: 1, on: addDays(today, -110), existing: cultures() })
+  }
+  const [bo, lm, go, pk] = strains
+  const tubeOf = (s: Strain, kind: 'slant' | 'water') => cultures().find((c) => c.strain_id === s.id && c.kind === kind && c.bank_batch && !c.offsite)!
+  for (const s of [bo, lm]) {
+    const t = await startTest(st, { strain: s, tube: tubeOf(s, 'water'), reason: 'intake', on: addDays(today, -100), existing: cultures() })
+    await decideTest(st, t, { result: 'pass', on: addDays(today, -60), days_to_colonize: 16, days_to_pin: 21, kg_per_block: 0.8, form: 'TRUE TO TYPE' }, cultures())
+  }
+  await startTest(st, { strain: pk, tube: tubeOf(pk, 'water'), reason: 'intake', on: addDays(today, -10), existing: cultures() })
+  await logCheck(st, { tube: tubeOf(bo, 'water'), on: addDays(today, -30), days_to_cover: 9, appearance: 'EVEN AND WHITE', contamination: null, result: 'pass' })
+  await logCheck(st, { tube: tubeOf(lm, 'water'), on: addDays(today, -20), days_to_cover: 14, appearance: 'EVEN AND WHITE', contamination: null, result: 'watch', notes: 'Slower than last time' })
+  // The weekly line for blue oyster and lion's mane: plate, then a G1 master, then G2 bags 2 weeks later.
+  const linked: [Strain, GrainRun][] = []
+  for (const s of [bo, lm]) {
+    const slant = tubeOf(s, 'slant')
+    for (const back of [35, 21, 7]) {
+      const [plate] = await addCultures(st, { strain: s, parent: slant, kind: 'plate', count: 2, made_on: addDays(today, -back), location: 'LAB', existing: cultures() })
+      if (back === 7) continue
+      const g1 = await addGrainRun(st, { strain: s, generation: 'G1', parentCulture: plate, parentRun: null, bags: 2, inoculated_on: addDays(today, -back + 7), grainMix: 'MILLET', existing: runs() })
+      const g2 = await addGrainRun(st, { strain: s, generation: 'G2', parentCulture: null, parentRun: g1, bags: 3, mastersUsed: 1, inoculated_on: addDays(today, -back + 14), grainMix: back === 35 ? 'OATS' : 'MILLET', existing: runs() })
+      if (back === 35) linked.push([s, g2])
+    }
+  }
+  // Last week's blue oyster and lion's mane lots were knocked from the first G2 of each line.
+  for (const [s, g2] of linked) {
+    const lot = st
+      .rows<BlockLot>('block_lots')
+      .filter((l) => l.species_key === s.species_key && l.knock_date >= addDays(today, -7))
+      .sort((a, b) => b.knock_date.localeCompare(a.knock_date))[0]
+    if (lot) await st.put('block_lots', { ...lot, strain_id: s.id, grain_run_id: g2.id, g2_bags_used: 3, spawn_source: `own-${s.species_key}` })
+  }
+  // An old plate past its limit, and a contaminated one.
+  await addCultures(st, { strain: go, parent: tubeOf(go, 'slant'), kind: 'plate', count: 1, p_level: 2, made_on: addDays(today, -100), location: 'LAB', existing: cultures() })
+  const [bad] = await addCultures(st, { strain: go, parent: tubeOf(go, 'slant'), kind: 'plate', count: 1, made_on: addDays(today, -12), location: 'LAB', existing: cultures() })
+  await contaminateCulture(st, bad, null)
 }
