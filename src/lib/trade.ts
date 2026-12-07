@@ -2,6 +2,7 @@
 // Pure functions, covered by trade.test.ts.
 
 import type { Channel, Form } from '../data/ledger'
+import { netOf } from './iva'
 import { uuid, type Row } from './store'
 
 export interface Sale extends Row {
@@ -12,7 +13,12 @@ export interface Sale extends Row {
   form: Form
   grade: string | null
   kg: number
+  /** The TOTAL the buyer pays, IVA included. */
   amount_crc: number
+  /** The IVA inside amount_crc (src/lib/iva.ts). Missing = none. */
+  iva_crc?: number | null
+  /** The number of the electronic invoice (factura electronica) made for this sale. */
+  invoice_no?: string | null
   lot_codes: string[] | null
   notes: string | null
   /** Set when the sale was ticked off a standing order on the pick list (G5). */
@@ -53,8 +59,8 @@ export function parseLots(text: string): string[] {
   return out
 }
 
-/** A lot code looks like a species letter and a knock MMDD (B1020). */
-export const lotLooksRight = (code: string) => /^[A-Z]\d{4}$/.test(code)
+/** A lot code looks like species letters and a knock MMDD (B1020, CT1103, PK0915-2, B1020-S1). */
+export const lotLooksRight = (code: string) => /^[A-Z]{1,2}\d{4}(-S?\d+)?$/.test(code)
 
 /** Colones per dollar on a day. Each sale converts at its own day's rate. */
 export type Rate = (day: string) => number
@@ -75,8 +81,8 @@ function totals(list: Sale[], key: (s: Sale) => string, rate: Rate = flat): Tota
     const k = key(s)
     const t = m.get(k) ?? { key: k, kg: 0, crc: 0, usd: 0, n: 0, perKg: null }
     t.kg += Number(s.kg)
-    t.crc += Number(s.amount_crc)
-    t.usd += Number(s.amount_crc) / rate(s.sold_on)
+    t.crc += netOf(s)
+    t.usd += netOf(s) / rate(s.sold_on)
     t.n++
     m.set(k, t)
   }
@@ -89,7 +95,7 @@ export const byChannel = (list: Sale[], rate?: Rate) => totals(list, (s) => s.ch
 export const byProduct = (list: Sale[], rate?: Rate) => totals(list, productKey, rate)
 export const bySpecies = (list: Sale[], rate?: Rate) => totals(list, (s) => s.species_key ?? 'unknown', rate)
 /** Dollars for a list of sales, each at its own day's rate. */
-export const usdOf = (list: Sale[], rate: Rate) => list.reduce((n, s) => n + Number(s.amount_crc) / rate(s.sold_on), 0)
+export const usdOf = (list: Sale[], rate: Rate) => list.reduce((n, s) => n + netOf(s) / rate(s.sold_on), 0)
 
 export interface Buyer {
   name: string
@@ -112,8 +118,8 @@ export function buyers(list: Sale[], rate: Rate = flat): Buyer[] {
     const b = m.get(k) ?? { name, channel: s.channel, n: 0, kg: 0, crc: 0, usd: 0, last: s.sold_on, first: s.sold_on }
     b.n++
     b.kg += Number(s.kg)
-    b.crc += Number(s.amount_crc)
-    b.usd += Number(s.amount_crc) / rate(s.sold_on)
+    b.crc += netOf(s)
+    b.usd += netOf(s) / rate(s.sold_on)
     b.last = s.sold_on
     b.channel = s.channel
     b.name = name
@@ -152,13 +158,13 @@ export function margin(list: Sale[], costPerKg: (key: string) => number | null, 
   for (const s of list) {
     const c = s.species_key && s.form === 'fresh' ? costPerKg(s.species_key) : null
     if (c === null) {
-      uncosted += Number(s.amount_crc)
+      uncosted += netOf(s)
       continue
     }
-    revenue += Number(s.amount_crc)
+    revenue += netOf(s)
     cost += c * Number(s.kg)
     const fx = rate(s.sold_on)
-    usd.revenue += Number(s.amount_crc) / fx
+    usd.revenue += netOf(s) / fx
     usd.cost += (c * Number(s.kg)) / fx
   }
   usd.margin = usd.revenue - usd.cost
@@ -176,7 +182,7 @@ export function weekly(list: Sale[], weekOf: (d: string) => string): { week: str
     const w = weekOf(s.sold_on)
     const r = m.get(w) ?? { week: w, kg: 0, crc: 0 }
     r.kg += Number(s.kg)
-    r.crc += Number(s.amount_crc)
+    r.crc += netOf(s)
     m.set(w, r)
   }
   return [...m.values()].sort((a, b) => a.week.localeCompare(b.week))

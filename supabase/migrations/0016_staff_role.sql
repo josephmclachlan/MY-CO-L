@@ -95,10 +95,27 @@ begin
   foreach t in array array[
     'harvests', 'lot_losses', 'stock_moves', 'cook_readings', 'hazard_logs', 'flush_log', 'power_cuts',
     'water_tests', 'maint_log', 'clean_log', 'checklist_runs', 'reminders', 'photos', 'ac_log',
-    'sensor_readings', 'bank_tests', 'viability_checks', 'strain_trials'
+    'sensor_readings', 'bank_tests', 'viability_checks', 'strain_trials', 'substrate_mixes', 'pest_log'
   ] loop
     if to_regclass('public.' || t) is not null then perform public.staff_work(('public.' || t)::regclass, true); end if;
   end loop;
+
+  -- Photos: everything except receipt photos of spending lines (table_name 'cash_moves'; see 0021).
+  if to_regclass('public.photos') is not null then
+    drop policy if exists "staff can read" on public.photos;
+    drop policy if exists "staff can add" on public.photos;
+    drop policy if exists "staff can change" on public.photos;
+    drop policy if exists "staff can delete" on public.photos;
+    create policy "staff can read" on public.photos for select to authenticated
+      using (public.is_staff() and table_name <> 'cash_moves');
+    create policy "staff can add" on public.photos for insert to authenticated
+      with check (public.is_staff() and table_name <> 'cash_moves');
+    create policy "staff can change" on public.photos for update to authenticated
+      using (public.is_staff() and table_name <> 'cash_moves')
+      with check (public.is_staff() and table_name <> 'cash_moves');
+    create policy "staff can delete" on public.photos for delete to authenticated
+      using (public.is_staff() and table_name <> 'cash_moves');
+  end if;
 
   -- Settings: practice, facility and sensor rows yes; the 'money' and 'rates' rows never.
   if to_regclass('public.app_settings') is not null then

@@ -1,4 +1,5 @@
 import { Select } from '../components/Select'
+import { grainRunInputs } from '../lib/runsActions'
 import { useStationTabs } from '../nav/StationContext'
 import { HistoryButton } from './History'
 import { PickInput } from '../components/PickInput'
@@ -13,14 +14,16 @@ import { RefText } from '../manual/ManualLinks'
 import { HazardPick } from '../components/HazardPick'
 import { hazardName, type LotLoss } from '../lib/hazard'
 import { SPECIES } from '../data/species'
-import { weekSplit } from '../data/cropplan'
-import { WEEKLY_BAGS } from '../data/species'
+import { weekLines } from '../data/cropplan'
+import { lineRows, sourceLabel, spawnNeed } from '../lib/spawnbuy'
+import { supplierById } from '../data/spawnsources'
 import { BankTab, PracticeFields, ContamPanel } from './XenoBank'
 import { usePractice } from '../store/usePractice'
 import type { Harvest } from '../lib/ledger'
 import { bankAge, bankStatus, fit75x, isHeld, spareBlocks, type BankTest, type ViabilityCheck } from '../lib/bank'
 import {
   KIND_LABEL,
+  GRAIN_MIXES,
   LOT_LETTER,
   MAKE_KINDS,
   MASTER_KINDS,
@@ -34,6 +37,7 @@ import {
   flatten,
   grainAge,
   grainRemaining,
+  grainUsed,
   isActiveCulture,
   mmdd,
   nextKnockDay,
@@ -45,6 +49,7 @@ import {
   shortfall,
   speciesOf,
   strainStock,
+  notFuture,
   todayIso,
   type AgeCheck,
   type BlockLot,
@@ -498,7 +503,7 @@ function StockTab({ d, x, set, say }: { d: XData; x: XenoState; set: SetXeno; sa
           <div className="xn-items">
             {d.cultures
               .filter((c) => c.strain_id === sel.id && isActiveCulture(c))
-              .sort((a, b) => (a.p_level ?? 0) - (b.p_level ?? 0) || a.made_on.localeCompare(b.made_on))
+              .sort((a, b) => (a.p_level ?? 0) - (b.p_level ?? 0) || a.made_on.localeCompare(b.made_on) || String(a.label ?? '').localeCompare(String(b.label ?? ''), undefined, { numeric: true }))
               .map((c) => {
                 const a = ageOf(c, d)
                 return (
@@ -612,6 +617,38 @@ export function Num({ label, value, set, w = '3.6em' }: { label: string; value: 
   )
 }
 
+// The grain a new spawn run is made on. Remembered on this device, so a week on one mix is picked once.
+const MIX_KEY = 'mycol.grainmix.v1'
+function useGrainMix(): [string, (v: string) => void] {
+  const [mix, setMix] = useState(() => {
+    try {
+      return localStorage.getItem(MIX_KEY) ?? ''
+    } catch {
+      return ''
+    }
+  })
+  return [mix, (v) => {
+    setMix(v)
+    try {
+      localStorage.setItem(MIX_KEY, v)
+    } catch {
+      /* storage blocked */
+    }
+  }]
+}
+function GrainMixPick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="xn-num">
+      <span>GRAIN</span>
+      <Select aria-label="Grain mix" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">NOT SET</option>
+        {GRAIN_MIXES.map((m) => <option key={m} value={m}>{m}</option>)}
+        {value && !(GRAIN_MIXES as readonly string[]).includes(value) && <option value={value}>{value}</option>}
+      </Select>
+    </label>
+  )
+}
+
 function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; strain: Strain; say: Say; set: SetXeno; onLabel: (k: string) => void }) {
   const store = useStore()
   const run = useRun(say)
@@ -619,6 +656,7 @@ function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; s
   const [kind, setKind] = useState<CultureKind>('plate')
   const [bags, setBags] = useState('12')
   const [masters, setMasters] = useState('1')
+  const [mix, setMix] = useGrainMix()
   const [lost, setLost] = useState('')
   const [haz, setHaz] = useState('')
   const [lotLostN, setLotLostN] = useState('')
@@ -704,12 +742,13 @@ function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; s
               <div className="cg-act-t">GRAIN</div>
               <span className="xn-inline">
                 <Num label="BAGS" value={bags} set={setBags} />
+                <GrainMixPick value={mix} onChange={setMix} />
               </span>
               <span className="cg-btns">
-                <button type="button" className="btn" onClick={() => void run(() => addGrainRun(store, { strain, generation: 'G1', parentCulture: c, parentRun: null, bags: Number(bags) || 1, existing: d.runs }), `G1 x${bags} LOGGED`)}>
+                <button type="button" className="btn" onClick={() => void run(() => addGrainRun(store, { strain, generation: 'G1', parentCulture: c, parentRun: null, bags: Number(bags) || 1, grainMix: mix, existing: d.runs }), `G1 x${bags} LOGGED`)}>
                   G1 MASTERS
                 </button>
-                <button type="button" className="btn" onClick={() => void run(() => addGrainRun(store, { strain, generation: 'G2', parentCulture: c, parentRun: null, bags: Number(bags) || 1, existing: d.runs }), `AGAR-DIRECT G2 x${bags} LOGGED`)}>
+                <button type="button" className="btn" onClick={() => void run(() => addGrainRun(store, { strain, generation: 'G2', parentCulture: c, parentRun: null, bags: Number(bags) || 1, grainMix: mix, existing: d.runs }), `AGAR-DIRECT G2 x${bags} LOGGED`)}>
                   AGAR-DIRECT G2
                 </button>
               </span>
@@ -749,7 +788,7 @@ function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; s
     const live = left > 0
     return (
       <div className="cg-panel">
-        {head(g.label ?? g.generation, `${g.generation} // ${g.bag_count} BAGS${g.bags_lost ? `, ${g.bags_lost} LOST` : ''} // ${left} LEFT // INOCULATED ${g.inoculated_on} // ${g.status.replace('_', ' ').toUpperCase()} // ${a.text}`, true)}
+        {head(g.label ?? g.generation, `${g.generation} // ${g.grain_mix ? `${g.grain_mix} // ` : ''}${g.bag_count} BAGS${g.bags_lost ? `, ${g.bags_lost} LOST` : ''} // ${left} LEFT // INOCULATED ${g.inoculated_on} // ${g.status.replace('_', ' ').toUpperCase()} // ${a.text}`, true)}
         {a.limit && a.state !== 'ok' && (
           <div className="warn tiny">
             {a.limit.rule} <RefText text={a.limit.src} />
@@ -761,10 +800,11 @@ function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; s
             <span className="xn-inline">
               <Num label="G2 BAGS" value={bags} set={setBags} />
               <Num label="MASTERS USED" value={masters} set={setMasters} />
+              <GrainMixPick value={mix} onChange={setMix} />
             </span>
             {(Number(bags) || 0) / (Number(masters) || 1) < RATIO.minG2PerG1 && <span className="warn tiny">FEWER THAN 6 G2 PER MASTER: TOO MUCH INOCULUM, UNEVEN AGES (<RefText text="F05-0013" />).</span>}
             {(Number(bags) || 0) / (Number(masters) || 1) > RATIO.maxG2PerG1 && <span className="warn tiny">MORE THAN 24 G2 PER MASTER: OVERSTRETCHED, SLOW (<RefText text="F05-0013" />).</span>}
-            <button type="button" className="btn" onClick={() => void run(() => addGrainRun(store, { strain, generation: 'G2', parentCulture: null, parentRun: g, bags: Number(bags) || 1, mastersUsed: Number(masters) || 1, existing: d.runs }), `G2 x${bags} LOGGED`)}>
+            <button type="button" className="btn" onClick={() => void run(() => addGrainRun(store, { strain, generation: 'G2', parentCulture: null, parentRun: g, bags: Number(bags) || 1, mastersUsed: Number(masters) || 1, grainMix: mix, existing: d.runs }), `G2 x${bags} LOGGED`)}>
               LOG G2 RUN
             </button>
             <span className="dim tiny">STANDARD IS 12 G2 PER MASTER, NEVER FEWER THAN 6 OR MORE THAN 24 (<RefText text="F05-0013" />).</span>
@@ -790,7 +830,10 @@ function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; s
               className="btn"
               onClick={() => {
                 if ((Number(g2used) || 0) > left) return say(`ONLY ${left} G2 BAGS LEFT IN THIS RUN.`, true)
-                void run(() => addLot(store, { strain, run: g, lot_code: lotCode || `${letter}${mmdd(knock)}`, blocks: Number(blocks) || 1, g2Used: Number(g2used) || 0, knock_date: knock }), `LOT ${lotCode} LOGGED`)
+                void run(() => {
+                  notFuture(knock, 'KNOCK')
+                  return addLot(store, { strain, run: g, lot_code: lotCode || `${letter}${mmdd(knock)}`, blocks: Number(blocks) || 1, g2Used: Number(g2used) || 0, knock_date: knock })
+                }, `LOT ${lotCode} LOGGED`)
               }}
             >
               LOG BLOCK LOT
@@ -810,13 +853,17 @@ function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; s
           <span className="dim tiny">CONTAMINATION: BAGS LOST IN TOTAL</span>
           <input aria-label="Bags lost" inputMode="numeric" placeholder={String(g.bags_lost || 0)} value={lost} onChange={(e) => setLost(e.target.value)} style={{ width: '4em' }} />
           <HazardPick value={haz} onChange={setHaz} />
-          <button type="button" className="btn hazard" onClick={() => void run(() => lossGrainRun(store, g, Number(lost) || 0, haz || null), `${Number(lost) || 0} BAGS MARKED LOST: ${hazardName(haz || null)}`).then(() => setLost(''))}>
+          <button type="button" className="btn hazard" onClick={() => void run(() => lossGrainRun(store, g, Number(lost) || 0, haz || null, grainUsed(g, d.runs, d.lots)), `${Number(lost) || 0} BAGS MARKED LOST: ${hazardName(haz || null)}`).then(() => setLost(''))}>
             LOG LOSS
           </button>
           {g.generation === 'G1' && <span className="dim tiny">STROMA MULTIPLIES ABOUT 10X PER EXPANSION; SCREEN MASTERS HARDEST (<RefText text="F05-0010" />).</span>}
         </div>
         <div className="cg-fields">
           <Field label="LOCATION" value={g.location ?? ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', { ...g, location: v || null }), 'LOCATION SAVED')} />
+          <Field label="GRAIN MIX" value={g.grain_mix ?? ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', { ...g, grain_mix: v.trim() ? v.trim().toUpperCase().slice(0, 60) : null }), 'GRAIN MIX SAVED')} />
+          <Field label="SOAK HOURS" value={g.soak_hours != null ? String(g.soak_hours) : ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', grainRunInputs(g, { soak_hours: v.trim() ? Number(v) : null })), 'SOAK HOURS SAVED')} />
+          <Field label="SIMMER MINUTES" value={g.simmer_min != null ? String(g.simmer_min) : ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', grainRunInputs(g, { simmer_min: v.trim() ? Number(v) : null })), 'SIMMER MINUTES SAVED')} />
+          <Field label="GRAIN BATCH NUMBER" value={g.grain_batch ?? ''} placeholder="NOT SET" onSave={(v) => void run(() => store.put('grain_runs', grainRunInputs(g, { grain_batch: v })), 'GRAIN BATCH SAVED')} />
           <Field label="RESULT / NOTES" value={g.result ?? ''} placeholder="NONE" onSave={(v) => void run(() => store.put('grain_runs', { ...g, result: v || null }), 'SAVED')} />
         </div>
         <PhotoStrip table="grain_runs" id={g.id} say={say} />
@@ -855,7 +902,7 @@ function NodePanel({ k, d, strain, say, set, onLabel }: { k: string; d: XData; s
       <div className="cg-fields">
         <Field label="NOTES" wide value={l.notes ?? ''} placeholder="NONE" onSave={(v) => void run(() => store.put('block_lots', { ...l, notes: v || null }), 'SAVED')} />
       </div>
-      <div className="dim tiny">CART {l.cart ?? 'NOT SET'} // ROOM {l.room ? l.room.toUpperCase() : 'NOT SET'}{l.knocked_by ? ` // KNOCKED BY ${l.knocked_by}` : ''}. CHANGE THEM, SPLIT THE LOT OR LOG PICKS IN MISSION CONTROL.</div>
+      <div className="dim tiny">{sourceLabel(l.spawn_source) ? `SPAWN ${sourceLabel(l.spawn_source)} // ` : ''}CART {l.cart ?? 'NOT SET'} // ROOM {l.room ? l.room.toUpperCase() : 'NOT SET'}{l.knocked_by ? ` // KNOCKED BY ${l.knocked_by}` : ''}. CHANGE THEM, SPLIT THE LOT OR LOG PICKS IN MISSION CONTROL.</div>
       <PhotoStrip table="block_lots" id={l.id} say={say} />
     </div>
   )
@@ -940,7 +987,9 @@ function PlannerTab({ d, set }: { d: XData; set: SetXeno }) {
     }
   }
   const knock = prefs.knock && prefs.knock >= todayIso() ? prefs.knock : nextKnockDay(todayIso())
-  const week = weekSplit(knock)
+  // Only blocks on spawn made here go through plates, masters and G2. Bought spawn lines are listed apart.
+  const need = spawnNeed(lineRows(weekLines(knock)))
+  const week = need.own
   const split = new Map(week.map((x) => [x.key, x.bags]))
   const keys = [...new Set([...week.map((x) => x.key), ...d.strains.filter((s) => s.active).map((s) => s.species_key)])]
   const today = todayIso()
@@ -978,9 +1027,14 @@ function PlannerTab({ d, set }: { d: XData; set: SetXeno }) {
       <div className="xb-gloss tiny">
         <b>WORDS:</b> 75X = THE ALL AMERICAN 75X PRESSURE STERILIZER (AUTOCLAVE) FOR GRAIN. MASTER (G1) = A 4 LB GRAIN BAG GROWN FROM A PLATE; G2 = 6 LB SPAWN BAGS MADE FROM A MASTER; KNOCK = INOCULATING THE BLOCKS (TUESDAY).
       </div>
+      {need.boughtBlocks > 0 && (
+        <div className="xb-fit tiny">
+          BOUGHT SPAWN FOR THIS KNOCK ({Math.round(need.boughtBlocks)} BLOCKS, {need.boughtKg} KG): {need.bought.map((b) => `${b.label} // ${supplierById(b.supplier).name} // ${b.bags} BAGS FOR ${Math.round(b.blocks)} BLOCKS`).join('. ')}. NO PLATES, MASTERS OR G2 ARE NEEDED FOR THESE. A SPECIES BELOW WITH 0 BLOCKS IS FULLY ON BOUGHT SPAWN; TYPE A BLOCK COUNT TO PLAN YOUR OWN SPAWN FOR IT.
+        </div>
+      )}
       <PracticeFields keys={['smallLineRoute', 'spareMasters', 'spareBlockPct', 'bagsPer75xRun', 'runsPerGrainDay']} title="SPAWN PLAN RULES" />
       <div className="dim tiny">
-        FARM RULE (TEXTBOOK <RefText text="t09" />, OUR FARM): EVERY SPECIES GETS ITS OWN MASTER AND G2 LINE EACH WEEK, EVEN WITH FEWER THAN 6 G2 PER MASTER; NEVER MORE THAN 24. STARTS FROM THE SEQUENCE WEEKLY PLAN: {WEEKLY_BAGS} BAGS ON THIS KNOCK'S CROP-PLAN SPLIT (THE SECONDARY SLOT IS THE SPECIES YOU PICK IN PRODUCTION SEQUENCE). CHANGE ANY BLOCK COUNT BELOW. WORKS BACK AT 20 BLOCKS PER G2 (<RefText text={RATIO_SRC.blocksPerG2} />), 12 G2 PER MASTER, NEVER FEWER THAN 6 (<RefText text={RATIO_SRC.g2PerG1} />), 12 MASTERS PER PLATE (<RefText text={RATIO_SRC.g1PerPlate} />), MASTER GROWS ABOUT 2 WEEKS (<RefText text={RATIO_SRC.g1Days} />), G2 HOLDS 2 WEEKS COLD (<RefText text={RATIO_SRC.g2Hold} />). PLATE LEAD TIMES (OYSTERS 8 D, LION'S MANE AND CORAL TOOTH 15 D) ARE FROM THE 100-BAG FARM SCHEDULE. A DATE IN WARNING COLOUR HAS ALREADY PASSED: THAT STEP NEEDED TO BE DONE ALREADY, SO THE KNOCK RELIES ON STOCK ON THE SHELF.
+        FARM RULE (TEXTBOOK <RefText text="t09" />, OUR FARM): EVERY SPECIES GETS ITS OWN MASTER AND G2 LINE EACH WEEK, EVEN WITH FEWER THAN 6 G2 PER MASTER; NEVER MORE THAN 24. STARTS FROM THIS KNOCK'S CROP PLAN: {week.reduce((n, x) => n + x.bags, 0)} BLOCKS ON SPAWN MADE HERE{need.boughtBlocks > 0 ? `, ${Math.round(need.boughtBlocks)} MORE ON BOUGHT SPAWN` : ''} (SET IN THE SPAWN CALCULATOR IN PRODUCTION SEQUENCE). CHANGE ANY BLOCK COUNT BELOW. WORKS BACK AT 20 BLOCKS PER G2 (<RefText text={RATIO_SRC.blocksPerG2} />), 12 G2 PER MASTER, NEVER FEWER THAN 6 (<RefText text={RATIO_SRC.g2PerG1} />), 12 MASTERS PER PLATE (<RefText text={RATIO_SRC.g1PerPlate} />), MASTER GROWS ABOUT 2 WEEKS (<RefText text={RATIO_SRC.g1Days} />), G2 HOLDS 2 WEEKS COLD (<RefText text={RATIO_SRC.g2Hold} />). PLATE LEAD TIMES (OYSTERS 8 D, LION'S MANE AND CORAL TOOTH 15 D) ARE FROM THE 100-BAG FARM SCHEDULE. A DATE IN WARNING COLOUR HAS ALREADY PASSED: THAT STEP NEEDED TO BE DONE ALREADY, SO THE KNOCK RELIES ON STOCK ON THE SHELF.
       </div>
       {rows.map((r) => {
         const p = r.plan

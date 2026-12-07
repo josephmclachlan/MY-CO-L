@@ -1,4 +1,6 @@
 import { Select } from '../components/Select'
+import { cleanBatch } from '../lib/runsActions'
+import { KNOCK_CORE_MAX_C, KNOCK_CORE_NEVER_C } from '../lib/runs'
 import { useStationTabs } from '../nav/StationContext'
 import { HistoryButton } from './History'
 import { PickInput } from '../components/PickInput'
@@ -9,23 +11,26 @@ import { useStore, useTable } from '../store/StoreContext'
 import { useCargo } from '../store/useCargo'
 import { speciesName } from '../store/useLedger'
 import { SPECIES } from '../data/species'
-import { weekSplit } from '../data/cropplan'
+import { weekLines, weekSplit } from '../data/cropplan'
+import { defaultSource, isBoughtSource, sourceChoices, sourceLabel } from '../lib/spawnbuy'
 import { GRADES } from '../data/ledger'
 import { HazardPick } from '../components/HazardPick'
 import { hazardName, type LotLoss } from '../lib/hazard'
-import { addDays, RATIO, todayIso, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
+import { addDays, notFuture, RATIO, todayIso, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
 import { lossLot, setLotStatus } from '../lib/xenoActions'
 import { uuid } from '../lib/store'
 import type { Harvest } from '../lib/ledger'
 import type { CookRun } from '../lib/cook'
-import { board, expectFor, nextFlush, suggestCode, todayList, type BoardRow } from '../lib/mission'
+import { board, expectFor, lotLost, nextFlush, suggestCode, todayList, type BoardRow } from '../lib/mission'
+import { knockFits } from '../lib/roomspace'
+import { usePractice } from '../store/usePractice'
 import { Confirm, Guess } from './CookParts'
 import { Bulk, type BulkMode } from './MissionBulk'
 import { ScanTab } from './MissionScan'
 import { PhotoStrip } from '../components/PhotoStrip'
 import { SplitForm } from './MissionBulk'
 import { ROOM_CHOICES, roomName } from '../lib/records'
-import { setLotPlace } from '../lib/recordsActions'
+import { checkPickKg, setLotPlace } from '../lib/recordsActions'
 import { useRecords } from '../store/useRecords'
 import { useOrders } from '../store/useOrders'
 import { EPS } from '../lib/orders'
@@ -193,12 +198,12 @@ function LotCard({ r, m, say }: { r: BoardRow; m: M; say: Say }) {
         <div className="ck-field">
           <span>FIRST HARVEST</span>
           <b className={FLAG_CLASS[r.harvestFlag]}>{r.harvestOn ?? 'NO DATA'}</b>
-          <em>{r.harvestFlag === 'NO DATA' ? 'NO FIGURE IN SOURCES' : `${r.harvestFlag}${r.harvestFlag === 'PICKING' ? ` // FLUSH ${r.flushesDone} OF ${ex.flushes}` : ''} // ${ex.src}`}</em>
+          <em>{r.harvestFlag === 'NO DATA' ? 'NO FIGURE IN SOURCES' : `${r.harvestFlag}${r.harvestFlag === 'PICKING' ? (ex.flushTest ? ` // FLUSH ${r.flushesDone} // FLUSH TEST: MARK SPENT WHEN DONE` : ` // FLUSH ${r.flushesDone} OF ${ex.flushes}`) : ''} // ${ex.src}`}</em>
         </div>
         <div className="ck-field">
           <span>KG EXPECTED / LOGGED</span>
           <b>{r.expKg === null ? 'NO DATA' : kg1(r.expKg)} / {kg1(r.gotKg)}</b>
-          <em>{r.expKg === null ? '' : `${Math.round((r.gotKg / r.expKg) * 100)}% OF EXPECTED`}{ex.flushGuess ? ' // FLUSH COUNT GUESS' : ''}</em>
+          <em>{r.expKg === null ? '' : `${Math.round((r.gotKg / r.expKg) * 100)}% OF EXPECTED`}{ex.flushTest ? ' // EXPECTED = CATAWBA ONE FLUSH' : ''}</em>
         </div>
       </div>
       <div className="lg-btns">
@@ -208,7 +213,7 @@ function LotCard({ r, m, say }: { r: BoardRow; m: M; say: Say }) {
         <button type="button" className={`btn ${more ? 'on' : ''}`} onClick={() => setMore(!more)}>{more ? 'LESS' : 'PLACE, SPLIT, PHOTOS'}</button>
         <HistoryButton table="block_lots" id={l.id} />
       </div>
-      <div className="dim tiny">CART {l.cart ?? 'NOT SET'} // ROOM {roomName(l.room)}{l.knocked_by ? ` // KNOCKED BY ${l.knocked_by}` : ''}{l.parent_lot_id ? ' // SPLIT FROM ANOTHER LOT' : ''}</div>
+      <div className="dim tiny">{sourceLabel(l.spawn_source) ? `SPAWN ${sourceLabel(l.spawn_source)} // ` : ''}CART {l.cart ?? 'NOT SET'} // ROOM {roomName(l.room)}{l.knocked_by ? ` // KNOCKED BY ${l.knocked_by}` : ''}{l.parent_lot_id ? ' // SPLIT FROM ANOTHER LOT' : ''}</div>
       {more && <LotMore l={l} m={m} say={say} />}
       {lostOpen && (
         <div className="ck-fields">
@@ -228,10 +233,14 @@ function LotMore({ l, m, say }: { l: BlockLot; m: M; say: Say }) {
   const [room, setRoom] = useState(l.room ?? '')
   const [by, setBy] = useState(l.knocked_by ?? '')
   const [dry, setDry] = useState(l.dry_kg_per_block ? String(l.dry_kg_per_block) : '')
+  const [core, setCore] = useState(l.knock_core_c != null ? String(l.knock_core_c) : '')
+  const [bagBatch, setBagBatch] = useState(l.bag_batch ?? '')
   const save = () => {
     const d = dry.trim() ? num(dry) : null
     if (dry.trim() && d === null) return say('DRY KG PER BLOCK MUST BE A NUMBER.', true)
-    return void run(() => setLotPlace(store, l, { cart: cart || null, room: room || null, knocked_by: by || null, dry_kg_per_block: d }), `${l.lot_code} PLACE SAVED`)
+    const c = core.trim() ? num(core) : null
+    if (core.trim() && c === null) return say('CORE TEMPERATURE MUST BE A NUMBER.', true)
+    return void run(() => setLotPlace(store, l, { cart: cart || null, room: room || null, knocked_by: by || null, dry_kg_per_block: d, knock_core_c: c, bag_batch: bagBatch }), `${l.lot_code} PLACE SAVED`)
   }
   return (
     <div className="rc-more">
@@ -246,6 +255,8 @@ function LotMore({ l, m, say }: { l: BlockLot; m: M; say: Say }) {
         </label>
         <label className="ck-field"><span>KNOCKED BY (INITIALS)</span><input value={by} maxLength={4} onChange={(e) => setBy(e.target.value.toUpperCase())} /></label>
         <label className="ck-field"><span>DRY KG PER BLOCK (BLANK = 4 LB)</span><input inputMode="decimal" value={dry} placeholder="1.81" onChange={(e) => setDry(e.target.value)} /></label>
+        <label className="ck-field"><span>BLOCK CORE AT THE KNOCK (°C)</span><input inputMode="decimal" value={core} placeholder="NOT TAKEN" onChange={(e) => setCore(e.target.value)} /></label>
+        <label className="ck-field"><span>GROW BAG BATCH NUMBER</span><input value={bagBatch} maxLength={40} placeholder="NOT SET" onChange={(e) => setBagBatch(e.target.value)} /></label>
       </div>
       <div className="lg-btns"><button type="button" className="btn on" onClick={save}>SAVE PLACE</button></div>
       <SplitForm m={m} lot={l} say={say} />
@@ -337,7 +348,10 @@ function HarvestForm({ m, say }: { m: M; say: Say }) {
     if (k === null || k <= 0) return say(tt('TYPE THE KG PICKED.'), true)
     if (!initials.trim()) return say(tt('TYPE YOUR INITIALS.'), true)
     if (fl < 1 || fl > 9) return say(tt('FLUSH MUST BE 1 TO 9.'), true)
+    const slip = checkPickKg(k, row.lot)
+    if (slip) return say(slip, true)
     try {
+      notFuture(day, 'HARVEST')
       // One UNDO step and one history line, even when the pick also moves the lot to fruiting.
       await store.action(`HARVEST ${row.lot.lot_code}`, async () => {
         if (row.lot.status === 'incubating') await store.put('block_lots', { ...row.lot, status: 'fruiting', to_fruiting_on: row.lot.to_fruiting_on ?? day, room: 'fruiting' })
@@ -416,14 +430,23 @@ function HarvestForm({ m, say }: { m: M; say: Say }) {
 
 function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
   const store = useStore()
+  const practice = usePractice()
   const species = useMemo(() => SPECIES.filter((s) => s.cat || s.plan), [])
   const [sp, setSp] = useState('blue-oyster')
   const [knock, setKnock] = useState(todayIso())
   const [strainId, setStrainId] = useState('')
   const [grainId, setGrainId] = useState('')
   const [cookId, setCookId] = useState('')
+  // The spawn line: white and grey oyster are one species file, so the lot records which spawn it was knocked with.
+  // undefined = follow the plan (first line of the species not logged yet that day); '' = not set.
+  const [srcPick, setSrcPick] = useState<string | undefined>(undefined)
+  const weekPlan = weekLines(knock)
+  const choices = sourceChoices(sp, weekPlan)
+  const source = srcPick ?? defaultSource(sp, weekPlan, m.lots.filter((l) => l.knock_date === knock))
+  const bought = isBoughtSource(source)
   const planned = (() => {
-    const b = weekSplit(knock).find((x) => x.key === sp)?.bags ?? null
+    const line = choices.find((c) => c.source === source)?.planned
+    const b = line ?? (source ? null : weekSplit(knock).find((x) => x.key === sp)?.bags ?? null)
     return b ? Math.round(b) : null
   })()
   const [blocks, setBlocks] = useState('')
@@ -431,6 +454,8 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
   const [notes, setNotes] = useState('')
   const [cart, setCart] = useState('')
   const [by, setBy] = useState(getInitials)
+  const [core, setCore] = useState('')
+  const [bagBatch, setBagBatch] = useState('')
   const autoCode = suggestCode(sp, knock, m.lots)
   const n = num(blocks) ?? planned ?? 0
   const strains = m.strains.filter((s) => s.species_key === sp && s.active !== false)
@@ -439,11 +464,16 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
   const finalCode = (code || autoCode).toUpperCase().trim()
   const dup = m.lots.some((l) => l.lot_code.toUpperCase() === finalCode && l.knock_date === knock)
   const ex = expectFor(sp)
+  // Room space: live blocks already in incubation plus these, against the spaces set in PRODUCTION SEQUENCE.
+  const incNow = m.lots.filter((l) => l.status === 'incubating').reduce((t, l) => t + Math.max(0, l.bag_count - lotLost(m.losses, l.id)), 0)
+  const full = knockFits(Math.floor(n), incNow, practice.roomIncBlocks)
 
   const save = async () => {
     if (!finalCode) return say('TYPE A LOT CODE.', true)
     if (dup) return say(`LOT ${finalCode} ALREADY EXISTS FOR ${knock}.`, true)
     if (!(n > 0)) return say('TYPE HOW MANY BLOCKS.', true)
+    const coreC = core.trim() ? num(core) : null
+    if (core.trim() && (coreC === null || coreC < 5 || coreC > 60)) return say('CORE TEMPERATURE AT THE KNOCK MUST BE 5 TO 60 °C.', true)
     const now = new Date().toISOString()
     const strain = m.strains.find((s) => s.id === (strainId || grain.find((g) => g.id === grainId)?.strain_id)) ?? null
     const row: BlockLot = {
@@ -461,6 +491,9 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
       cart: cart.trim() ? cart.trim().toUpperCase() : null,
       room: 'incubation',
       knocked_by: by.trim() ? by.trim().toUpperCase().slice(0, 4) : null,
+      spawn_source: source || null,
+      knock_core_c: coreC === null ? null : Math.round(coreC * 10) / 10,
+      bag_batch: cleanBatch(bagBatch),
       created_at: now,
       updated_at: now,
     }
@@ -470,6 +503,7 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
       setBlocks('')
       setCode('')
       setNotes('')
+      setCore('')
       done()
     } catch (e) {
       say(e instanceof Error ? e.message.toUpperCase() : 'SAVE FAILED', true)
@@ -483,15 +517,23 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
         <div className="ck-fields">
           <label className="ck-field">
             <span>SPECIES</span>
-            <Select value={sp} onChange={(e) => (setSp(e.target.value), setStrainId(''), setGrainId(''), setCode(''))}>
+            <Select value={sp} onChange={(e) => (setSp(e.target.value), setSrcPick(undefined), setStrainId(''), setGrainId(''), setCode(''))}>
               {species.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
+          </label>
+          <label className="ck-field">
+            <span>SPAWN LINE</span>
+            <Select value={source} onChange={(e) => (setSrcPick(e.target.value), setBlocks(''))}>
+              <option value="">NOT SET</option>
+              {choices.map((c) => <option key={c.source} value={c.source}>{c.label}</option>)}
+            </Select>
+            <em>{!source ? 'WHICH SPAWN THE BLOCKS WERE KNOCKED WITH' : bought ? 'BOUGHT SPAWN: NO GRAIN RUN NEEDED' : 'SPAWN MADE HERE: PICK THE GRAIN RUN BELOW'}</em>
           </label>
           <label className="ck-field"><span>KNOCK DAY</span><PickInput type="date" value={knock} onChange={(e) => (setKnock(e.target.value || todayIso()), setCode(''))} /></label>
           <label className="ck-field">
             <span>BLOCKS</span>
             <input inputMode="numeric" value={blocks} placeholder={planned ? String(planned) : '0'} onChange={(e) => setBlocks(e.target.value)} />
-            <em>{planned ? `WEEKLY PLAN SHARE OF 130 (SEQUENCE) ${planned}` : 'NOT IN THE CROP PLAN, TYPE IT'}</em>
+            <em>{planned ? `THIS WEEK'S PLAN (SEQUENCE): ${planned}` : 'NOT IN THE CROP PLAN, TYPE IT'}</em>
           </label>
           <label className="ck-field">
             <span>LOT CODE</span>
@@ -509,9 +551,9 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
           </label>
           <label className="ck-field">
             <span>GRAIN RUN (G2)</span>
-            <Select value={grainId} onChange={(e) => setGrainId(e.target.value)}>
+            <Select value={grainId} onChange={(e) => (setGrainId(e.target.value), e.target.value && choices.some((c) => c.source === `own-${sp}`) ? setSrcPick(`own-${sp}`) : undefined)}>
               <option value="">NOT SET</option>
-              {grain.map((g) => <option key={g.id} value={g.id}>{g.label ?? `G2 ${g.inoculated_on}`} // {g.bag_count - (g.bags_lost || 0)} BAGS</option>)}
+              {grain.map((g) => <option key={g.id} value={g.id}>{g.label ?? `G2 ${g.inoculated_on}`}{g.grain_mix ? ` // ${g.grain_mix}` : ''} // {g.bag_count - (g.bags_lost || 0)} BAGS</option>)}
             </Select>
           </label>
           <label className="ck-field">
@@ -527,9 +569,18 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
           <label className="ck-field"><span>KNOCKED BY (INITIALS)</span><input value={by} maxLength={4} onChange={(e) => setBy(e.target.value.toUpperCase())} /></label>
           <label className="ck-field"><span>NOTES</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         </div>
+        <div className="ck-fields">
+          <label className="ck-field">
+            <span>BLOCK CORE AT THE KNOCK (°C)</span>
+            <input inputMode="decimal" value={core} placeholder="INFRARED" onChange={(e) => setCore(e.target.value)} />
+            <em className={(num(core) ?? 0) > KNOCK_CORE_MAX_C ? 'lg-warn-text' : ''}>{(num(core) ?? 0) > KNOCK_CORE_NEVER_C ? `OVER ${KNOCK_CORE_NEVER_C} °C: TOO HOT TO KNOCK` : (num(core) ?? 0) > KNOCK_CORE_MAX_C ? `OVER ${KNOCK_CORE_MAX_C} °C: LET THEM COOL` : `BELOW ${KNOCK_CORE_MAX_C} °C, NEVER ABOVE ${KNOCK_CORE_NEVER_C} °C`}</em>
+          </label>
+          <label className="ck-field"><span>GROW BAG BATCH NUMBER</span><input value={bagBatch} maxLength={40} placeholder="AS PRINTED ON THE BOX" onChange={(e) => setBagBatch(e.target.value)} /></label>
+        </div>
         <div className="dim">
           EXPECT MOVE FROM {addDays(knock, ex.moveOpen)}{ex.moveGuess ? ' (GUESS)' : ''}, FIRST HARVEST {ex.firstDays === null ? 'NO DATA' : addDays(knock, ex.firstDays)}.
         </div>
+        {full && <div className="lg-warn" data-testid="room-full">{full} THE LOT STILL SAVES.</div>}
         <button type="button" className="btn on" onClick={() => void save()}>LOG BLOCK LOT</button>
       </div>
     </div>
@@ -538,10 +589,10 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
 
 const GUESS_LIST = [
   'Move-to-fruiting window: species without a stated block incubation range use 14 days (golden, pink, phoenix, comb tooth, king and others).',
-  'Flushes: oysters 1 and lion\'s mane 2 come from your farm notes. Every other species is assumed 1.',
+  'Flushes: every species is IN TEST until you commit a count in PRODUCTION RECORDS > FLUSH TEST (your call, 6 Nov 2026). A lot in test stays open for up to 4 flushes; mark it SPENT when the blocks stop.',
   'Expected kg uses Catawba lb per block for ALL flushes, times surviving blocks. Your own yields replace it as picks are logged.',
-  'Harvest grades A, B and SECONDS (same as TRADE).',
-  'Lot-code letters other than B are first guesses (LOT_LETTER). A second lot of the same species on one day gets -2.',
+  'Harvest grades A or SECONDS (your call, 6 Nov 2026; same as TRADE).',
+  'Lot codes use Catawba letters (your call, 6 Nov 2026): B, L, CT, Y golden, X phoenix, PK, BK, KG, C, P, GF maitake; SH, RS, CM are ours. A second lot of the same species on one day gets -2.',
   'A harvest logged on a lot still marked incubating moves it to fruiting automatically.',
   'Block count prefilled from the species share of the 130-bag week; the split itself is still unconfirmed.',
   'A new lot starts in the INCUBATION room; moving it to fruiting (or its first pick) sets the room to FRUITING. Change either in PLACE, SPLIT, PHOTOS.',

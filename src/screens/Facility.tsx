@@ -8,6 +8,9 @@ import { Confirm, Guess } from './CookParts'
 import { Box, Buttons, copyText, useRun, type Say } from './FacilityParts'
 import { PowerTab, WaterTab } from './FacilityPower'
 import { CheckTab, CleanTab, MaintTab } from './FacilityUpkeep'
+import { EmergencyTab, IncidentsTab } from './FacilitySafety'
+import { PestsTab } from './FacilityPests'
+import { useRole } from '../settings/RoleContext'
 import { useFacility, useFacilityEditor, useReminders, type FacilityData } from '../store/useFacility'
 import {
   ROUTINE,
@@ -28,8 +31,8 @@ import { addDays } from '../lib/xeno'
 // FACILITY LOGS (build G7): power cuts, water, upkeep, cleaning, checklists and reminders.
 // Times are the farm clock (Costa Rica, UTC-6).
 
-export type FacTab = 'STATUS' | 'POWER CUTS' | 'WATER' | 'CHECKLISTS' | 'MAINTENANCE' | 'CLEANING' | 'REMINDERS' | 'GUESSES'
-export const FAC_TABS: FacTab[] = ['STATUS', 'POWER CUTS', 'WATER', 'CHECKLISTS', 'MAINTENANCE', 'CLEANING', 'REMINDERS', 'GUESSES']
+export type FacTab = 'STATUS' | 'POWER CUTS' | 'WATER' | 'CHECKLISTS' | 'MAINTENANCE' | 'CLEANING' | 'INCIDENTS' | 'PESTS' | 'EMERGENCY' | 'REMINDERS' | 'GUESSES'
+export const FAC_TABS: FacTab[] = ['STATUS', 'POWER CUTS', 'WATER', 'CHECKLISTS', 'MAINTENANCE', 'CLEANING', 'INCIDENTS', 'PESTS', 'EMERGENCY', 'REMINDERS', 'GUESSES']
 export interface FacState {
   tab: FacTab
   /** Checklist to open on CHECKLISTS (key). */
@@ -45,11 +48,11 @@ export const FACILITY_GUESSES = [
   'NO GRID = time ICE power was out. ON GENERATOR = part of that time the generator ran. FULLY DARK = no grid and no generator. If the generator only runs the emergency list, the farm is still partly dark: the log counts it as covered.',
   'Generator hours come from the run times you log, or from the meter hours if you type them (the meter wins). Hours after a service day count toward the next service; a run on the service day itself counts as before it.',
   'Fuel: propane in kg, gasoline in litres. Fuel and the cut count belong to the month the cut started; the hours are split by month.',
-  'Water limits per sampling point are working numbers, not Joseph\'s or the textbook\'s: RO feed up to 30 ppm TDS and 5 ppm hardness; humidifier tank bleach 150-250 ppm; raw and mix water up to 500 ppm TDS. Change them on WATER > LIMITS.',
-  'Test frequency: RO feed and humidifier tank weekly, filtered every 2 weeks, raw and mix water monthly. A point you have never tested only nags for the RO feed and the humidifier tank.',
-  'The maintenance schedule (17 jobs) uses working intervals, not the makers\'. Generator oil: every 100 run hours or a year; a first change after 20 hours is a note, not a rule.',
-  'Cleaning targets per room: lab 2 days, packing 3, boiling room 7, fruiting 7, incubation 14.',
-  'Checklists are written from the farm\'s routine (Monday steam run, Tuesday knock, steam hold 4 h from the coldest core at 93 C) and are a draft for Joseph to edit.',
+  'NOT IN YOUR FILES: STARTING POINT. Water pH, TDS and hardness limits are not in any of your sources; only the humidifier tank bleach (150-250 ppm) is. RO feed up to 30 ppm TDS and 5 ppm hardness; raw and mix water up to 500 ppm TDS. Set them from your first real tests on WATER > LIMITS.',
+  'NOT IN YOUR FILES: STARTING POINT. Test frequency: RO feed and humidifier tank weekly, filtered every 2 weeks, raw and mix water monthly. A point you have never tested only nags for the RO feed and the humidifier tank.',
+  'The maintenance schedule (22 jobs) was checked against your sources and approved on 6 Nov 2026; each job\'s note gives its source. Jobs with no source (HEPA pressure, CO2 calibration, filter cartridges, generator) keep working numbers. Generator oil: every 100 run hours or a year.',
+  'Cleaning targets per room (approved 6 Nov 2026): lab 2 days, packing 2, fruiting every day plus a weekly full clean checklist, incubation 7, boiling room 7.',
+  'Checklists follow the farm\'s routine (Monday steam run, Tuesday knock, steam hold 4 h from the coldest core at 93 C). Knock below 32 C core, never above 38 C. The hot cart is unloaded within 3 hours and cools in the lab in front of the HEPA (approved 6 Nov 2026).',
   'Reminders appear in the app and as a count on the main menu. A web page cannot ring a phone that is closed: for that, download the calendar file and open it on the phone (alerts at 08:00 on the day). Phone alerts while the app is open need permission.',
   'Weekly routine reminders follow the week as noted: Mon steam run, Tue knock, Wed grain, Thu cultures, Fri pick and sell, Sat sales, Sun rest.',
   'Reminders show 2 days before they are due. SNOOZE hides one for 1 or 7 days.',
@@ -91,6 +94,7 @@ export function FacilityIndex({ x, set }: { x: FacState; set: SetFac }) {
 export function Facility({ x, set, say, onGo }: { x: FacState; set: SetFac; say: Say; onGo: (screen: GoScreen, tab?: string) => void }) {
   const { sound } = useApp()
   const d = useReminders()
+  const role = useRole()
   const tabs = useStationTabs(FAC_TABS)
   return (
     <div className="cook ledger od mn fc">
@@ -106,6 +110,9 @@ export function Facility({ x, set, say, onGo }: { x: FacState; set: SetFac; say:
       {x.tab === 'CHECKLISTS' && <CheckTab d={d} say={say} key0={x.check} />}
       {x.tab === 'MAINTENANCE' && <MaintTab d={d} say={say} />}
       {x.tab === 'CLEANING' && <CleanTab d={d} say={say} />}
+      {x.tab === 'INCIDENTS' && (role.money ? <IncidentsTab say={say} /> : <div className="ck-box dim">THE INCIDENT LOG IS KEPT BY THE OWNER. TELL THE OWNER WHAT HAPPENED TODAY.</div>)}
+      {x.tab === 'PESTS' && <PestsTab say={say} />}
+      {x.tab === 'EMERGENCY' && <EmergencyTab say={say} onOpenChecklist={() => set({ tab: 'CHECKLISTS', check: 'power' })} />}
       {x.tab === 'REMINDERS' && <RemindersTab d={d} reminders={d.reminders} say={say} onGo={onGo} set={set} />}
       {x.tab === 'GUESSES' && (
         <div className="ck-box">

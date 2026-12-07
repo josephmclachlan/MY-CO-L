@@ -84,12 +84,54 @@ export const FARM: GSection[] = [
         h: 'THE TABS',
         items: [
           ['FLUSH LOG', 'BE% for each lot and flush, with the day the first pins appeared.'],
+          ['WEEKLY HARVEST', 'Kilos picked per species for each week, with the 4-week average. The same shape as Catawba\'s weekly harvest table.'],
+          ['KNOCK CHART', 'Blocks knocked per species for each week and the kilos to expect from them. The same shape as Catawba\'s inoculation chart.'],
+          ['FLUSH TEST', 'Every crop starts in test: lots stay open for up to 4 flushes until you mark them spent. This tab shows what each flush gave (kg per block, share of flush 1, days between flushes) and a suggested count. COMMIT 1-4 sets the count for that species; BACK TO TEST undoes it.'],
           ['SCORECARD', 'Results grouped by strain, cook run, room, week or worker. Pick a grouping at the top.'],
           ['STRAIN TRIALS', 'Put two or more strains side by side and see which wins. START TRIAL begins one.'],
           ['GUESSES', 'The rules the app guessed, for you to check.'],
         ],
       },
-      { h: 'GOOD TO KNOW', text: ['Only complete lots (spent, or all flushes picked) count toward averages. Fading needs at least five finished lots of a strain.'] },
+      { h: 'GOOD TO KNOW', text: ['Only complete lots (spent, or all committed flushes picked; 4 while a crop is in test) count toward averages. Fading needs at least five finished lots of a strain.'] },
+    ],
+  },
+  {
+    key: 'RUNS',
+    title: 'RUN TRENDS (2.7)',
+    group: '2 GROW DECK',
+    module: 'RUNS',
+    what: 'Every production run on one line: what went in, what the rooms were like, what came out and what it earned. Then any of it over time, compared, and projected.',
+    blocks: [
+      {
+        h: 'WORDS TO KNOW',
+        items: [
+          ['RUN', 'One block lot: one knock day, one species and strain, one set of blocks. Its cook, mix, rooms, picks and sales are joined up by the lot code.'],
+          ['HYDRATION', 'How wet the substrate was, as a share of its wet weight. Water / (dry + water). The block recipe is 60% (4 lb dry + 6 lb water in a 10 lb block).'],
+          ['GROWING DONE', 'All flushes picked, spent, or lost. Yield columns count only then.'],
+          ['MONEY IN', 'Growing done, and its kilos sold or written off (or 14 days since the last pick). Money columns count only then.'],
+          ['LINK', 'Two columns that move together. LIKELY means luck alone would do it less than 1 time in 20. It is never called with fewer than 5 runs, and a link is not proof of cause.'],
+        ],
+      },
+      {
+        h: 'THE TABS',
+        items: [
+          ['RUN SHEET', 'Every run, newest first. Pick the columns (INPUTS, CONDITIONS, RESULTS, MONEY) and a species. Tap a run to see all its figures. A figure with * is SO FAR: the run is still going. EXPORT RUN SHEET (CSV) saves every column for a spreadsheet.'],
+          ['TRENDS', 'One column over time, or one against another (for example HYDRATION against BE%), a dot per run with the best-fit line and a plain sentence about the link.'],
+          ['COMPARE', 'Runs grouped by spawn source, grain mix, strain, cook, month, or a number cut into bands (hydration 58-60, 60-62 ...), with the average result of each group.'],
+          ['PROJECT', 'The next 12 weeks of kilos, sales and growing profit, from the lots in the rooms and (switch) the crop plan\'s planned knocks. The table under it says where each species\' figures come from.'],
+          ['SUBSTRATE MIX LOG', 'One line per batch of substrate: the day, the steam cook it went into, the dry weight and water, a measured moisture, the squeeze test and the batch number on the sacks. Every lot from that cook gets its hydration.'],
+          ['OTHER INPUTS', 'Type the block core temperature at the knock and the grow bag batch number on NEW BLOCK LOT (or later under the lot on the LOT BOARD). Type the grain soak hours, simmer minutes and grain batch number on the grain run in XENOGENETICS. A run with a core over 32 °C at the knock is marked.'],
+          ['GUESSES', 'The rules the app guessed, for you to check.'],
+        ],
+      },
+      {
+        h: 'WHERE THE NUMBERS COME FROM',
+        text: [
+          'Nothing new is typed except the mix log. Cook temperature and hold minutes come from STEAM COOKS. The spawn source and grain mix come from the lot and its grain run. Room averages come from LIFE SUPPORT readings between the knock day, the move day and the last pick. Hours without power come from POWER CUTS, yield and BE% from YIELD RECORDS, cost from COST OF GOODS, and sales from every sale that names the lot code.',
+          'Put the lot code on every sale and log the move to fruiting: without them a run\'s money or room columns stay blank. A sale that names several lots is split by the kilos each still had on hand.',
+          'PROJECT uses Catawba\'s figures for a species until it has 5 finished runs of your own, then your own averages (your rule, 6 Dec 2026). The STANDING ORDERS forecast uses the same rule.',
+        ],
+      },
     ],
   },
   {
@@ -106,7 +148,7 @@ export const FARM: GSection[] = [
       {
         h: 'THE LIST',
         items: [
-          ['REORDER', 'Items at or under their reorder point, with how many weeks of stock are left.'],
+          ['REORDER', 'Items at or under their reorder point, with how many weeks of stock are left. An item with no reorder point and no lead time shows LOW once less than one week of use is left.'],
           ['CATEGORY TABS', 'SUBSTRATE, GRAIN AND SPAWN, CULTURE LAB, CLEANING AND PPE, AIR AND WATER.'],
           ['ADD ITEM', 'Add a new item: name, unit and category (OTHER if none fits). Set its reorder point and lead time afterwards on its own page.'],
           ['STOCK TAKE', 'Count a shelf and save all the new numbers at once.'],
@@ -118,9 +160,10 @@ export const FARM: GSection[] = [
         h: 'RECEIVE, USE OR COUNT AN ITEM',
         steps: [
           'Tap the item in the list. Its page opens.',
-          'Use the block you need: RECEIVE DELIVERY (quantity, price per unit, supplier, then BOOK DELIVERY; PRICE ONLY records a price without changing the count), RECORD USE (BOOK USE) or SET COUNT (SAVE COUNT).',
+          'Use the block you need: RECEIVE DELIVERY (quantity, price per unit, supplier and the batch or lot number printed on the sack or box, then BOOK DELIVERY; PRICE ONLY records a price without changing the count), RECORD USE (BOOK USE) or SET COUNT (SAVE COUNT).',
           'The MOVES list shows what you saved, and UNDO reverses it.',
-          'Reorder point and lead time are on the same page under ABOUT THIS ITEM.',
+          'Reorder point, lead time, the supplier and a BACKUP SUPPLIER are on the same page under ABOUT THIS ITEM.',
+          'The batch number shows beside the delivery in MOVES. If a lot of bags or grain turns out bad, it tells you which delivery it came from.',
         ],
       },
       {
@@ -174,37 +217,47 @@ export const FARM: GSection[] = [
     blocks: [
       {
         h: 'WHAT IT DOES',
-        text: ['You say how many bags and which species. The planner shows how the steam box cart fills, how many bags each species gets, and what stock the run uses.'],
+        text: ['The SPAWN SPLIT CALCULATOR: you set the cart load and the blocks of each species. It works out the spawn to order from each supplier, the cost, the cart levels (6 levels of 25) and the expected harvest and sales. It also shows what stock the run uses.'],
       },
       {
         h: 'MAKE A PLAN',
         steps: [
-          'Type the number of bags under BAGS THIS RUN, or tap 130 STANDARD.',
-          'Pick SINGLE (one species) or MULTI (a mix) under SUGGESTED RUNS.',
-          'For a mix, tick the species under SPECIES IN THIS RUN. The ALLOTMENT list shows each share.',
-          'The second slot is a small fixed run (16 bags a week) of one extra species of your pick.',
+          'Type the CART LOAD in blocks, or tap a preset: 30, 60, 130 STANDARD, 132 or 150 FULL CART. Every species keeps its share.',
+          'Change any species with - and + (one bag at a time) or type its blocks. The load follows.',
+          'ADD SPECIES puts another species or supplier in. REMOVE takes one out. SOURCE changes the supplier.',
+          'WHOLE BAGS ONLY keeps each species a whole number of 500 g bags, so no spawn is left over. BLOCKS PER 500 G BAG is 3 (about 167 g a block); change it if you spawn heavier or lighter.',
+          'SPAWN ORDER BY SUPPLIER lists the bags or kg and the cost for each supplier. FungusLab prices add 13% IVA; shipping is extra.',
+          'Press SAVE AS WEEKLY PLAN to make every screen use the split, or SAVE FOR THIS KNOCK for one week only. DECIDED 130 SPLIT puts back 26 white, 26 grey, 46 lion\'s mane, 16 golden, 16 pink.',
           'Press INITIATE PRODUCTION SEQUENCE to run the animation of the plan (optional).',
           'Press COMMIT RUN TO CARGO to book the stock out of the SUPPLY MANIFEST (4.1). The manifest lists the run and can undo it. If it has no counts yet the stock will show as negative: count it first with STOCK TAKE.',
+        ],
+      },
+      {
+        h: 'WILL THE BLOCKS FIT?',
+        text: [
+          'ROOM SPACE compares the blocks in incubation and fruiting with the block spaces on your racks. IN IT NOW counts the live blocks today. THIS PLAN EVERY WEEK is the fullest the room gets once this run is knocked week after week.',
+          'Press CHANGE ROOM SPACES and type how many blocks your racks hold in each room. Fruiting starts at 650, the textbook figure for a 40 foot container. Incubation starts empty, so it has no check until you count your racks. NEW BLOCK LOT (2.2) also warns when a lot would not fit in incubation.',
         ],
       },
     ],
   },
   {
     key: 'FACILITY',
-    title: 'FACILITY LOGS (7.2, 7.5 TO 7.8)',
+    title: 'FACILITY LOGS (7.2, 7.5 TO 7.9)',
     group: '7 ENGINEERING',
     module: 'FACILITY',
     what: 'Power cuts, water tests, upkeep, cleaning, checklists and reminders.',
     blocks: [
       {
         h: 'ITS STATIONS',
-        text: ['Five stations on ENGINEERING open this screen. Each one shows only its own tabs.'],
+        text: ['Six stations on ENGINEERING open this screen. Each one shows only its own tabs.'],
         items: [
           ['7.2 POWER CUTS', 'The POWER CUTS tab.'],
           ['7.5 WATER', 'The WATER tab.'],
           ['7.6 UPKEEP', 'The MAINTENANCE and CLEANING tabs.'],
           ['7.7 CHECKLISTS', 'The CHECKLISTS tab.'],
           ['7.8 REMINDERS', 'The STATUS, REMINDERS and GUESSES tabs.'],
+          ['7.9 SAFETY', 'The INCIDENTS, PESTS and EMERGENCY tabs.'],
         ],
       },
       {
@@ -216,6 +269,9 @@ export const FARM: GSection[] = [
           ['CHECKLISTS', 'Daily or weekly checklists to sign off.'],
           ['MAINTENANCE', 'The upkeep jobs with their intervals and what is overdue.'],
           ['CLEANING', 'The cleaning log with targets per room.'],
+          ['INCIDENTS', 'The log of injuries, near misses, equipment failures, food safety problems and theft. Each one stays open until its cause is fixed.'],
+          ['PESTS', 'Sticky trap counts, sightings and damage, room by room. It shows each room\'s newest count beside the one before, so you can see a rise.'],
+          ['EMERGENCY', 'The emergency sheet: who to call, the facts about the farm that matter in a crisis, and what to do in a power cut, a cooling failure, a flood or an injury.'],
           ['REMINDERS', 'Everything due now or soon. You can snooze or download a phone calendar file.'],
         ],
       },
@@ -229,6 +285,20 @@ export const FARM: GSection[] = [
           'If you forgot to press the button, use LOG A PAST CUT and type the start and end times.',
           'The log counts hours with no grid, hours on the generator and hours fully dark for each month.',
         ],
+      },
+      {
+        h: 'LOG AN INCIDENT OR A NEAR MISS',
+        steps: ['Open SAFETY (7.9). It opens on INCIDENTS.', 'Pick the kind, the day and the room.', 'Write what happened, what you did, and what changes so it does not happen again.', 'Press SAVE. When the cause is fixed press MARK FIXED TODAY.'],
+        text: ['Log a near miss even when nobody was hurt. An incident still open after 7 days shows in REMINDERS.'],
+      },
+      {
+        h: 'LOG A STICKY TRAP COUNT',
+        steps: ['Open SAFETY (7.9) and pick PESTS.', 'Pick what it was and STICKY TRAP COUNT.', 'Pick the day and the room.', 'Type how many were on all the traps together, and how many traps you counted.', 'Write what you did about it and press SAVE.'],
+        text: ['Count on the same day each week, then change the traps. A count that rises by more than a quarter shows in REMINDERS. So do traps that have not been counted for 7 days. For a rat, a chewed sack or bugs in a grain sack, pick SEEN or DAMAGE FOUND instead.'],
+      },
+      {
+        h: 'FILL IN THE EMERGENCY SHEET',
+        steps: ['Open SAFETY (7.9) and pick EMERGENCY.', 'Type a name and a phone number on each line under WHO TO CALL.', 'Fill in THE FARM: fuel on hand, who holds a key, where the backup cultures are, what to save first.', 'Press COPY THE SHEET TO PRINT, paste it into a note, print it and post it in the lab and by the generator.'],
       },
       {
         h: 'GOOD TO KNOW',
@@ -288,7 +358,7 @@ export const FARM: GSection[] = [
         h: 'THE TABS',
         items: [
           ['STRAINS', 'Every strain you hold. REGISTER adds one.'],
-          ['BANK', 'The culture bank: slants and water tubes, due dates, viability checks, T/E tests.'],
+          ['BANK', 'The culture bank: slants and water tubes, due dates, viability checks, T/E tests. FRIDAY CULTURE CHECK lists any strain missing a fresh plate (under 30 days), a slant, a water tube or backup spawn under 6 weeks old.'],
           ['STOCK', 'Cultures and grain runs in stock.'],
           ['LINEAGE', 'A strain\'s family tree. Tap a node to log the next step.'],
           ['PLANNER', 'Works back from the weekly bag run to how many G2, G1 and masters you need.'],

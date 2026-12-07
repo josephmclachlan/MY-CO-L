@@ -1,7 +1,15 @@
 // Mock trials and unit tests for G5 (standing orders, harvest forecast, pick list, WhatsApp text).
 // Joseph's rule (6 Nov 2026): realistic farm data end to end, outputs checked against hand-worked numbers, every write
 // in the edit history, old records surviving price changes / reloads / backup, then stress (orders.stress.test.ts).
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// The hand-worked forecasts below were worked out with picking windows of 7 days (21 for lion's mane).
+// They test the arithmetic, so they keep those windows; the real Catawba windows are checked in their own test.
+vi.mock('../data/ledger', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../data/ledger')>()
+  const ROOM_DAYS = Object.fromEntries(Object.entries(real.ROOM_DAYS).map(([k, v]) => [k, { ...v, pick: k === 'lions-mane' ? 21 : 7 }]))
+  return { ...real, ROOM_DAYS, ROOM_DAYS_OTHER: { first: 30, pick: 14 } }
+})
 import { EDIT_LOG, MemoryBackend, Store, type Row } from './store'
 import type { EditEntry } from './history'
 import type { BlockLot } from './xeno'
@@ -20,6 +28,7 @@ import {
   deliveredFor,
   deliveryDay,
   figuresFor,
+  OWN_MIN_LOTS,
   fillRate,
   forecastAll,
   forecastLot,
@@ -30,7 +39,9 @@ import {
   offers,
   orderLines,
   orderState,
+  lineToPay,
   pickSheetText,
+  weekToCollect,
   pickedByWeek,
   weekPlan,
   weekRowId,
@@ -162,7 +173,7 @@ describe('buyer over-dependence (cap 30%)', () => {
 })
 
 describe('forecast from the lots in the rooms (hand-worked)', () => {
-  it('figures: Catawba until 3 finished own lots, then the farm\'s own average', () => {
+  it('figures: Catawba until 5 finished own lots (Joseph, 6 Dec 2026), then the farm\'s own average', () => {
     const f = figuresFor('blue-oyster', [])
     expect(f.src).toBe('CATAWBA')
     close(f.kgPerBlock as number, BLUE, 6)
@@ -170,14 +181,15 @@ describe('forecast from the lots in the rooms (hand-worked)', () => {
     expect(f.pickDays).toBe(7)
     expect(figuresFor('lions-mane', []).pickDays).toBe(21)
     expect(figuresFor('lions-mane', []).firstDays).toBe(24)
-    // three finished lots: 1.0 kg/block picked on day 20, 1.2 on day 22, 1.1 on day 24 -> own 1.1 kg/block, first pick day 22.
-    const fin = [['a', 40, 40, '2026-05-10'], ['b', 40, 48, '2026-05-12'], ['c', 40, 44, '2026-05-14']].map(([id, n, kg, day]) =>
+    // five finished lots: 1.0 kg/block picked on day 20, 1.2 on day 22, 1.1 on day 24, 1.1 on day 22 twice -> own 1.1 kg/block, first pick day 22.
+    const fin = [['a', 40, 40, '2026-05-10'], ['b', 40, 48, '2026-05-12'], ['c', 40, 44, '2026-05-14'], ['d', 40, 44, '2026-05-12'], ['e', 40, 44, '2026-05-12']].map(([id, n, kg, day]) =>
       allRecords([lot(id as string, `B${id}`, { bag_count: n as number, knock_date: '2026-04-20', status: 'spent' })], [], [harv(`h${id}`, id as string, day as string, kg as number)], [])[0])
     const own = figuresFor('blue-oyster', fin)
     expect(own.src).toBe('OWN')
     close(own.kgPerBlock as number, 1.1, 8)
     expect(own.firstDays).toBe(22)
-    expect(figuresFor('blue-oyster', fin.slice(0, 2)).src).toBe('CATAWBA')
+    expect(figuresFor('blue-oyster', fin.slice(0, 4)).src).toBe('CATAWBA')
+    expect(OWN_MIN_LOTS).toBe(5)
     expect(figuresFor('shiitake', []).src === 'NONE' || figuresFor('shiitake', []).kgPerBlock !== null).toBe(true)
   })
 
@@ -375,6 +387,17 @@ describe('WhatsApp availability and price list', () => {
     const t = whatsappText({ lang: 'EN', week: '2026-11-09', offers: offers(rows, price, name), farm: 'NEGRA BAY BIOLOGICS' })
     expect(t).toBe(['NEGRA BAY BIOLOGICS: fresh mushrooms', 'Week of 9 Nov', '', 'Available this week (kg are approximate):', '- Blue oyster: 9.5 kg, ₡11,500/kg', '', 'Payment on delivery.', 'Message us to reserve.'].join('\n'))
   })
+  it('with IVA: each price also shows with the 13% on top, and one line says so', () => {
+    const t = whatsappText({ lang: 'EN', week: '2026-11-09', offers: [{ species: 'blue-oyster', name: 'Blue oyster', kg: 9.5, price: 13000 }, { species: 'lions-mane', name: "Lion's mane", kg: 2, price: null }], farm: 'F', ivaPct: 13 })
+    expect(t).toContain('- Blue oyster: 9.5 kg, ₡13,000/kg + IVA (₡14,690)')
+    expect(t).toContain("- Lion's mane: 2 kg, price on request")
+    expect(t).toContain('Prices are per kilo plus 13% IVA. In brackets: the price with IVA.')
+    const es = whatsappText({ lang: 'ES', week: '2026-11-09', offers: [{ species: 'blue-oyster', name: 'Blue oyster', kg: 9.5, price: 13000 }], farm: 'F', ivaPct: 13 })
+    expect(es).toContain('₡13.000/kg + IVA (₡14.690)')
+    expect(es).toContain('Precios por kilo más 13% de IVA.')
+    // No price on any line: no IVA note.
+    expect(whatsappText({ lang: 'EN', week: '2026-11-09', offers: [{ species: 'x', name: 'X', kg: 2, price: null }], farm: 'F', ivaPct: 13 })).not.toContain('IVA')
+  })
   it('Spanish text, with a price missing and nothing available', () => {
     const o = [{ species: 'lions-mane', name: "Lion's mane", kg: 3, price: null }, { species: 'blue-oyster', name: 'Blue oyster', kg: 12, price: 11500 }]
     const t = whatsappText({ lang: 'ES', week: '2026-12-07', offers: o, farm: 'NEGRA BAY BIOLOGICS', nameEs: (s) => (s === 'blue-oyster' ? 'Ostra azul' : 'Melena de león') })
@@ -388,8 +411,20 @@ describe('WhatsApp availability and price list', () => {
     expect(s).toContain('CASH ON DELIVERY')
     expect(s).toContain('FRIDAY 2026-11-13')
     expect(s).toContain('SATURDAY 2026-11-14')
-    expect(s).toContain('CASA: 10 KG Blue oyster FRESH @ ₡11500/KG = ₡115000')
-    expect(s).toContain('BRISA: 5 KG Blue oyster FRESH @ ₡11500/KG = ₡57500')
+    // Restaurants pay the price plus 13% IVA: 115,000 + 14,950 = 129,950 to collect.
+    expect(s).toContain('CASA: 10 KG Blue oyster FRESH @ ₡11500/KG = ₡115000 + IVA ₡14950 = COLLECT ₡129950')
+    expect(s).toContain('BRISA: 5 KG Blue oyster FRESH @ ₡11500/KG = ₡57500 + IVA ₡7475 = COLLECT ₡64975')
+    expect(s).toContain('CASH TO COLLECT THIS WEEK: ₡194925')
+    // A private buyer pays the order price, IVA inside: 57,500 x 13/113 = 6,615.
+    const priv = orderLines([order('3', 'DONA ANA', { kg: 5, channel: 'direct' })], [], '2026-11-09')
+    const p = pickSheetText('2026-11-09', rows, priv, name)
+    expect(p).toContain('DONA ANA: 5 KG Blue oyster FRESH @ ₡11500/KG = ₡57500 (COLLECT ₡57500, IVA ₡6615 INSIDE)')
+    expect(lineToPay(priv[0])).toEqual({ total: 57500, iva: 6615, net: 50885 })
+    expect(lineToPay(lines[0])).toEqual({ total: 129950, iva: 14950, net: 115000 })
+    expect(weekToCollect(lines)).toBe(194925)
+    // IVA switched off (rate 0): the old sheet, nothing added.
+    expect(pickSheetText('2026-11-09', rows, lines, name, 0)).toContain('CASA: 10 KG Blue oyster FRESH @ ₡11500/KG = ₡115000\n')
+    expect(pickSheetText('2026-11-09', [], [], name)).not.toContain('CASH TO COLLECT')
   })
 })
 
@@ -536,20 +571,23 @@ describe('mock trial: deliveries become sales paid on the day', () => {
     const lines = () => orderLines(od(st), wk(st), '2026-11-09')
     const L = (id: string) => lines().find((l) => l.order.id === id)!
     expect(fillRate(lines(), sales(st))).toMatchObject({ orderedKg: 17, deliveredKg: 0, pct: 0, lines: 3, done: 0 })
-    // Casa: 9.5 kg delivered instead of 10 -> 9.5 x 11,500 = 109,250
+    // Casa (a restaurant, quoted plus IVA): 9.5 kg delivered instead of 10 -> 9.5 x 11,500 = 109,250, + 13% IVA 14,203 = 123,453 to collect
     const s = await st.action('DELIVER CASA', () => deliverLine(st, L(casa.id), sales(st), 9.5, '2026-11-13', ['B1020']))
-    expect(s).toMatchObject({ order_id: casa.id, buyer: 'Casa Verde', kg: 9.5, amount_crc: 109250, sold_on: '2026-11-13', species_key: 'blue-oyster', channel: 'restaurant', lot_codes: ['B1020'] })
+    expect(s).toMatchObject({ order_id: casa.id, buyer: 'Casa Verde', kg: 9.5, amount_crc: 123453, iva_crc: 14203, sold_on: '2026-11-13', species_key: 'blue-oyster', channel: 'restaurant', lot_codes: ['B1020'] })
     expect(deliveredFor(L(casa.id), sales(st))).toHaveLength(1)
     await expect(st.action('AGAIN', () => deliverLine(st, L(casa.id), sales(st)))).rejects.toThrow('ALREADY HAS A DELIVERY')
     await expect(st.action('ZERO', () => deliverLine(st, L(brisa.id), sales(st), 0))).rejects.toThrow('KG DELIVERED')
-    // all the rest for Friday + Saturday in ONE undo step: Brisa 4 x 13,800 = 55,200; Mar 3 x 11,500 = 34,500
+    // all the rest for Friday + Saturday in ONE undo step: Brisa (a shop, plus IVA) 4 x 13,800 = 55,200 + 7,176 = 62,376;
+    // Mar (the market, one final price with the IVA inside) 3 x 11,500 = 34,500, of which 3,969 is IVA
     const n = await st.action('DELIVER ALL', () => deliverAll(st, lines(), sales(st)))
     expect(n).toBe(2)
     expect(sales(st)).toHaveLength(3)
     const f = fillRate(lines(), sales(st))
     expect(f.done).toBe(3)
     close(f.deliveredKg, 9.5 + 4 + 3, 8)
-    expect(f.deliveredCrc).toBe(109250 + 55200 + 34500)
+    expect(sales(st).find((x) => x.buyer === 'Brisa')).toMatchObject({ amount_crc: 62376, iva_crc: 7176 })
+    expect(sales(st).find((x) => x.buyer === 'Mar')).toMatchObject({ amount_crc: 34500, iva_crc: 3969 })
+    expect(f.deliveredCrc).toBe(123453 + 62376 + 34500)
     close(f.pct as number, (16.5 / 17) * 100, 6)
     await expect(st.action('NONE', () => deliverAll(st, lines(), sales(st)))).rejects.toThrow('NOTHING LEFT')
     expect(await st.undo()).toBe('DELIVER ALL')
@@ -694,5 +732,16 @@ describe('data kept in the backup list', () => {
     const json = JSON.parse(await st.exportJson()) as { tables: Record<string, Row[]> }
     expect(Object.keys(json.tables)).toEqual(expect.arrayContaining(['standing_orders', 'order_weeks']))
     expect(json.tables.order_weeks[0].id).toBe(`${a.id}:2026-11-09`)
+  })
+})
+
+describe("Catawba's picking windows (Joseph, 9 Nov 2026: Catawba is the baseline)", () => {
+  it('the real data uses the 90th percentile first-to-last pick from the 2026 harvest log', async () => {
+    const real = await vi.importActual<typeof import('../data/ledger')>('../data/ledger')
+    expect(real.ROOM_DAYS['blue-oyster']).toEqual({ first: 23, pick: 3 })
+    expect(real.ROOM_DAYS['lions-mane']).toEqual({ first: 24, pick: 4 })
+    expect(real.ROOM_DAYS['comb-tooth']).toEqual({ first: 31, pick: 3 })
+    expect(real.ROOM_DAYS['golden-oyster']).toEqual({ first: 26.5, pick: 6 })
+    expect(real.ROOM_DAYS_OTHER.pick).toBe(5)
   })
 })

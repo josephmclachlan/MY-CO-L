@@ -758,6 +758,8 @@
 .ui-select { position: relative; display: inline-block; max-width: 100%; vertical-align: middle; }
 .ui-select-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; max-width: 100%; min-height: 34px; padding: 5px 8px; font: inherit; color: var(--fg); background: var(--bg-hi); border: 1px solid var(--fg-dim); text-align: left; cursor: pointer; }
 .ui-select-btn:focus-visible, .ui-select.open .ui-select-btn { outline: none; border-color: var(--fg); box-shadow: 0 0 0 1px var(--fg); }
+/* A button that cannot be pressed looks it, on every screen (review 6 Dec 2026: only XENOGENETICS dimmed them). */
+.btn:disabled { opacity: 0.4; cursor: default; }
 .ui-select-btn:disabled { opacity: 0.5; cursor: default; }
 .ui-select-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-select-caret { color: var(--fg-dim); }

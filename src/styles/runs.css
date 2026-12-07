@@ -1,0 +1,52 @@
+/* RUN TRENDS (station 2.7): run card, scatter chart dots, link verdict line. */
+.rt-card {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  margin: 6px 0;
+}
+.rt-card .lg-table td:first-child { white-space: normal; }
+.rt-dot {
+  fill: var(--fg);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+.rt-dot.open {
+  fill: var(--bg);
+  stroke: var(--fg);
+  stroke-width: 1.5;
+}
+.rt-dot.on {
+  filter: drop-shadow(0 0 calc(4px * var(--glow-k, 1)) var(--glow));
+}
+.rt-fit {
+  stroke-dasharray: 6 4;
+}
+.rt-sw {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--fg);
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.rt-sw.open {
+  background: transparent;
+  border: 1.5px solid var(--fg);
+  box-sizing: border-box;
+}
+.rt-link {
+  border: 1px solid var(--fg-faint);
+  padding: 5px 8px;
+  margin: 6px 0;
+  font-size: 0.85em;
+  white-space: normal;
+}
+.rt-link.likely {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+@media (max-width: 700px) {
+  .rt-card { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { useCargoPrefs, useStore, useTable } from './StoreContext'
-import { WEEKLY_BAGS } from '../data/species'
 import { weeklyPlanUse, type UseLine } from '../lib/stockplan'
-import { usePlan, weekSplit } from '../data/cropplan'
+import { usePlan, weekLines } from '../data/cropplan'
+import { CALC_KEY, lineRows, liveCalcSettings, spawnNeed } from '../lib/spawnbuy'
 import { nextKnockDay, todayIso } from '../lib/xeno'
 import { usePractice } from './usePractice'
 import { CATEGORIES } from '../data/cargo'
@@ -41,9 +41,16 @@ export function useCargo() {
   const crop = usePlan()
   const practice = usePractice()
   // One master and G2 line per species, from next knock day's split (t09 Our farm).
+  // The spawn calculator's settings are read on every render (a cheap string), so a change there shows here.
+  const calcRaw = (() => { try { return localStorage.getItem(CALC_KEY) ?? '' } catch { return '' } })()
   const plan = useMemo(
-    () => weeklyPlanUse(WEEKLY_BAGS, { form: prefs.form, soyShare: prefs.soyShare, split: weekSplit(nextKnockDay(todayIso()), crop), spareMasters: practice.spareMasters }),
-    [prefs.form, prefs.soyShare, crop, practice.spareMasters],
+    () => {
+      // Bought spawn lines use kilos of SPAWN; only lines on spawn made here use grain and spawn bags.
+      const lines = weekLines(nextKnockDay(todayIso()), crop)
+      const need = spawnNeed(lineRows(lines), liveCalcSettings())
+      return weeklyPlanUse(lines.reduce((n, x) => n + x.blocks, 0), { form: prefs.form, soyShare: prefs.soyShare, split: need.own, spareMasters: practice.spareMasters, bought: { blocks: need.boughtBlocks, kg: need.boughtKg } })
+    },
+    [prefs.form, prefs.soyShare, crop, practice.spareMasters, calcRaw],
   )
 
   const rows = useMemo<CargoRow[]>(() => {

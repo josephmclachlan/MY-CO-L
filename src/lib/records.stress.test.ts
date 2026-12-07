@@ -111,7 +111,7 @@ describe('stress: random bulk actions keep every invariant', () => {
         expect(new Set(codes).size, 'lot codes stay unique per day').toBe(codes.length)
       } else if (roll < 0.45 && L.length) {
         const picked = L.filter(() => r.chance(0.4))
-        const rows = picked.map((l) => ({ lot: l, kg: r.chance(0.2) ? 0 : Math.round((0.5 + r.next() * 40) * 100) / 100, flush: 1 + r.int(2), grade: r.pick(['A', 'B', 'SECONDS']) }))
+        const rows = picked.map((l) => ({ lot: l, kg: r.chance(0.2) ? 0 : Math.round(Math.min(0.5 + r.next() * 40, l.bag_count * 3) * 100) / 100, flush: 1 + r.int(2), grade: r.pick(['A', 'B', 'SECONDS']) }))
         if (rows.some((x) => x.kg > 0)) {
           const sum = rows.reduce((n, x) => n + x.kg, 0)
           const was = st.rows<Harvest>('harvests').reduce((n, h) => n + Number(h.kg), 0)

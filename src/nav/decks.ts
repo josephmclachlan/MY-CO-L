@@ -57,6 +57,7 @@ export const DECKS: readonly Deck[] = [
       { id: 'cooks', name: 'STEAM COOKS', sub: 'STEAM AND COOK LOG WITH TEMPERATURE CURVES', screen: 'PROPULSION', related: ['grid', 'bills', 'newlot'], words: ['STEAMCOOKS'] },
       { id: 'runplan', name: 'RUN PLANNER', sub: 'BAG RUN PLAN AND WHAT IT NEEDS', screen: 'SEQUENCE', related: ['spawnplan', 'orders', 'manifest'], words: ['RUNPLANNER', 'PLAN'] },
       { id: 'yield', name: 'YIELD RECORDS', sub: 'BE%, SCORECARD AND STRAIN TRIALS', screen: 'YIELD', related: ['species', 'strains', 'cogs'], words: ['YIELDRECORDS'] },
+      { id: 'runs', name: 'RUN TRENDS', sub: 'EVERY RUN: COOK, MIX, ROOMS, YIELD AND PROFIT', screen: 'RUNS', related: ['yield', 'cogs', 'cooks', 'life'], words: ['RUNTRENDS', 'TRENDS BY RUN', 'RUN SHEET'] },
     ],
   },
   {
@@ -95,12 +96,13 @@ export const DECKS: readonly Deck[] = [
     stations: [
       { id: 'sale', name: 'NEW SALE', sub: 'LOG A SALE: KG, BUYER, PRICE', screen: 'TRADE', tabs: ['SALE'], related: ['cold', 'pricebook', 'owed', 'buyers'], words: ['NEWSALE'] },
       { id: 'saleslog', name: 'SALES LOG', sub: 'EVERY SALE, AND TOTALS BY WEEK, SPECIES AND BUYER', screen: 'TRADE', tabs: ['LOG', 'TOTALS', 'GUESSES'], related: ['owed', 'trends', 'pnl'], words: ['SALESLOG'] },
-      { id: 'buyers', name: 'BUYERS', sub: 'WHO BUYS, HOW MUCH AND HOW OFTEN', screen: 'TRADE', tabs: ['BUYERS'], related: ['orders', 'owed', 'trends'] },
+      { id: 'buyers', name: 'BUYER LIST', sub: 'CONTACTS, PROSPECTS, SAMPLES, COMPLAINTS AND FOLLOW-UPS', screen: 'TRADE', tabs: ['BUYERS'], related: ['orders', 'owed', 'trends', 'market'], words: ['BUYERS', 'CLIENTS', 'CUSTOMERS', 'PROSPECTS'] },
       { id: 'orders', name: 'STANDING ORDERS', sub: 'WEEKLY ORDERS, FORECAST AND PICK LIST', screen: 'ORDERS', tabs: ['ORDERS', 'FORECAST', 'PICK', 'GUESSES'], related: ['cold', 'harvest', 'runplan', 'pricelist'], words: ['STANDINGORDERS'] },
       { id: 'pricelist', name: 'PRICE LIST', sub: 'THE WHATSAPP LIST OF WHAT IS FOR SALE', screen: 'ORDERS', tabs: ['LIST'], related: ['pricebook', 'buyers'] },
       { id: 'owed', name: 'MONEY OWED', sub: 'WHO OWES WHAT, AND RECEIPTS', screen: 'MONEY', tabs: ['OWED', 'RECEIPTS'], related: ['saleslog', 'buyers', 'cash'], words: ['MONEYOWED'] },
       { id: 'trends', name: 'SALES TRENDS', sub: 'SALES BY WEEK, SPECIES, CHANNEL AND BUYER', screen: 'MONEY', tabs: ['TRENDS'], related: ['saleslog', 'pnl'], words: ['SALESTRENDS'] },
       { id: 'trace', name: 'TRACE + RECALL', sub: 'FROM A SALE BACK TO ITS LOT, COOK AND STRAIN', screen: 'MONEY', tabs: ['TRACE'], related: ['lots', 'cooks', 'stock', 'buyers'], words: ['TRACE AND RECALL', 'TRACERECALL'] },
+      { id: 'market', name: 'MARKET DAYS', sub: 'KILOS TAKEN, BROUGHT BACK, HOURS AND WHAT A MARKET PAYS', screen: 'TRADE', tabs: ['MARKET'], related: ['sale', 'waste', 'trips', 'buyers'], words: ['MARKET', 'FERIA', 'MARKETDAYS'] },
     ],
   },
   {
@@ -118,6 +120,10 @@ export const DECKS: readonly Deck[] = [
       { id: 'bills', name: 'POWER BILLS', sub: 'ICE ELECTRICITY BILLS', screen: 'LEDGER', tabs: ['bills'], related: ['grid', 'cooks', 'cogs'], words: ['POWERBILLS', 'ICE BILLS'] },
       { id: 'labour', name: 'LABOUR', sub: 'HOURS WORKED, BY TASK', screen: 'LEDGER', tabs: ['labour'], related: ['cogs', 'crew'] },
       { id: 'pricebook', name: 'PRICE BOOK', sub: 'EVERY PRICE AND COST, AND THE EXCHANGE RATE', screen: 'LEDGER', tabs: ['settings'], related: ['manifest', 'pricelist', 'cogs'], words: ['PRICEBOOK', 'EXCHANGE RATE', 'FX'] },
+      { id: 'household', name: 'HOUSEHOLD BUDGET', sub: 'WHAT HOME NEEDS, AND THE BAGS A WEEK THAT PAY IT', screen: 'MONEY', tabs: ['HOME'], related: ['whatif', 'pnl', 'tax'], words: ['HOUSEHOLD', 'HOME BUDGET', 'INCOME GOAL'] },
+      { id: 'tax', name: 'TAX CALENDAR', sub: 'RETURNS, PERMITS AND RENEWALS: WHAT IS DUE WHEN', screen: 'MONEY', tabs: ['TAX'], related: ['pnl', 'cash', 'reminders'], words: ['TAX', 'TAXES', 'HACIENDA', 'IVA', 'COMPLIANCE'] },
+      { id: 'reserve', name: 'REPLACEMENT FUND', sub: 'SAVE NOW TO REPLACE EQUIPMENT AS IT WEARS OUT', screen: 'MONEY', tabs: ['RESERVE'], related: ['cogs', 'pricebook', 'upkeep'], words: ['RESERVE', 'WEAR', 'DEPRECIATION', 'SINKING FUND'] },
+      { id: 'trips', name: 'TRIP LOG', sub: 'KILOMETRES DRIVEN, AND DELIVERY COST PER KILO', screen: 'MONEY', tabs: ['TRIPS'], related: ['cash', 'saleslog', 'cogs'], words: ['TRIPS', 'KM', 'KILOMETRES', 'MILEAGE'] },
     ],
   },
   {
@@ -135,6 +141,7 @@ export const DECKS: readonly Deck[] = [
       { id: 'upkeep', name: 'UPKEEP', sub: 'MAINTENANCE AND CLEANING LOGS', screen: 'FACILITY', tabs: ['MAINTENANCE', 'CLEANING'], related: ['checklists', 'reminders'] },
       { id: 'checklists', name: 'CHECKLISTS', sub: 'DAILY AND WEEKLY SIGN-OFFS', screen: 'FACILITY', tabs: ['CHECKLISTS'], related: ['today', 'reminders'] },
       { id: 'reminders', name: 'REMINDERS', sub: 'THE STATUS BOARD AND EVERYTHING DUE', screen: 'FACILITY', tabs: ['STATUS', 'REMINDERS', 'GUESSES'], related: ['today', 'upkeep'] },
+      { id: 'safety', name: 'SAFETY', sub: 'INCIDENT LOG, PEST LOG AND THE EMERGENCY SHEET', screen: 'FACILITY', tabs: ['INCIDENTS', 'PESTS', 'EMERGENCY'], related: ['cuts', 'checklists', 'upkeep'], words: ['INCIDENTS', 'PESTS', 'EMERGENCY', 'ACCIDENT', 'NEARMISS', 'GNATS', 'TRAPS', 'RATS'] },
     ],
   },
   {
@@ -206,7 +213,8 @@ export function parseNav(raw: string): NavHit | null {
   if (num) {
     const d = DECKS.find((x) => x.num === Number(num[1]))
     if (!d) return { kind: 'bad', text: `NO DECK ${num[1]}. THE DECKS ARE 1 TO ${DECKS.length}: TYPE 0 FOR THE MAIN MENU.` }
-    if (num[2] === undefined) return { kind: 'deck', deck: d }
+    // N.0 is the deck's overview, as the station list shows it (5.0 OVERVIEW).
+    if (num[2] === undefined || Number(num[2]) === 0) return { kind: 'deck', deck: d }
     const st = STATIONS.find((x) => x.deck.id === d.id && x.pos === Number(num[2]))
     if (!st) return { kind: 'bad', text: `${d.name} HAS STATIONS ${d.num}.1 TO ${d.num}.${d.stations.length}.` }
     return { kind: 'station', station: st }

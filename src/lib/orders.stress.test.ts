@@ -8,6 +8,7 @@ import { addDays } from './xeno'
 import { dependence, fillRate, orderLines, type OrderWeek, type StandingOrder } from './orders'
 import { changeTerms, createOrder, deleteOrder, deliverLine, endOrder, restartOrder, setWeekKg } from './ordersActions'
 import { rng } from './testkit'
+import { ivaModeFor, withIva } from './iva'
 
 Store.GROUP_MS = 0
 const SEEDS = Number(process.env.STRESS_SEEDS ?? 3)
@@ -185,7 +186,8 @@ describe('stress: random standing-order changes match an independent model', () 
           continue
         }
         const s = await p
-        expect(s.amount_crc).toBe(Math.round(line.kg * Number(line.order.price_crc_per_kg)))
+        // a business buyer pays the quoted price plus IVA; the market's final price has the IVA inside
+        expect(s.amount_crc).toBe(withIva(Math.round(line.kg * Number(line.order.price_crc_per_kg)), ivaModeFor(line.order.channel, 13), 13).total)
         delivered.add(key)
         count.deliver++
       } else if (st.undoPeek()) {

@@ -10,7 +10,8 @@ import { RefText } from '../manual/ManualLinks'
 import { TypeText } from '../components/TypeText'
 import { CATEGORIES } from '../data/cargo'
 import { ROOMS } from '../data/rooms'
-import { WEEKLY_BAGS } from '../data/species'
+import { usePlan, weekSplit } from '../data/cropplan'
+import { nextKnockDay, todayIso } from '../lib/xeno'
 import {
   fmtCrc,
   fmtQty,
@@ -87,7 +88,11 @@ function Money({ crc, fx, day }: { crc: number; fx: number; day?: string }) {
   )
 }
 
-function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onClose: () => void; say: (t: string, warn?: boolean) => void }) {
+/** The SPENDING line a supplier bill for this kind of item goes on. */
+export const billLine = (category: string): string => (category === 'SUBSTRATE' ? 'substrate' : category === 'GRAIN AND SPAWN' ? 'substrate' : category === 'CULTURE LAB' ? 'cultures' : category === 'AIR AND WATER' ? 'water' : 'other_out')
+export interface CargoBill { line: string; amount: number; who: string; notes: string }
+
+function ItemPanel({ r, moves, onClose, say, onOpenBill }: { r: CargoRow; moves: Move[]; onClose: () => void; say: (t: string, warn?: boolean) => void; onOpenBill?: (b: CargoBill) => void }) {
   const { store, prices } = useCargo()
   const fxNow = useFx().today.rate
   const { sound } = useApp()
@@ -99,6 +104,8 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
   const [price, setPrice] = useState('')
   const [cur, setCur] = useState<'CRC' | 'USD'>('CRC')
   const [supplier, setSupplier] = useState('')
+  const [batch, setBatch] = useState('')
+  const [bill, setBill] = useState<CargoBill | null>(null)
   const planned = !!r.plan
   const hist = priceHistory(item.id, prices)
   const mine = moves.filter((m) => m.item_id === item.id).sort((a, b) => b.moved_at.localeCompare(a.moved_at))
@@ -125,9 +132,13 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
     const p = crcFromInput()
     if (price.trim() && (p === null || p < 0)) return say('PRICE IS NOT A NUMBER.', true)
     void run(async () => {
-      await receive(store, item.id, q, p, supplier.trim() || item.supplier)
+      await receive(store, item.id, q, p, supplier.trim() || item.supplier, null, batch)
+      // The delivery moves stock only. Its cost and IVA go in the books when the supplier's bill is typed on SPENDING.
+      const unit = p ?? (r.last ? Number(r.last.price_crc) : null)
+      setBill(unit !== null && unit > 0 ? { line: /bag/i.test(item.unit) ? 'packaging' : billLine(item.category ?? ''), amount: q * unit, who: (supplier.trim() || item.supplier || '').toUpperCase(), notes: `${fmtQty(q)} ${item.unit.toUpperCase()} ${item.name.toUpperCase()}${batch.trim() ? ` // BATCH ${batch.trim().toUpperCase()}` : ''}`.slice(0, 200) } : null)
       setQty('')
       setPrice('')
+      setBatch('')
     }, `RECEIVED ${fmtQty(q)} ${item.unit.toUpperCase()}`)
   }
   const doUse = () => {
@@ -183,10 +194,17 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
             </span>
           )}
           <input aria-label="Supplier for this delivery" placeholder={item.supplier ? `SUPPLIER (${item.supplier})` : 'SUPPLIER'} value={supplier} onChange={(e) => setSupplier(e.target.value)} />
+          <input aria-label="Supplier batch or lot number" maxLength={40} placeholder="BATCH / LOT NO. ON THE SACK OR BOX" title="The number the supplier prints on the sack, box or invoice. If a lot of bags or grain turns out bad, this finds every delivery from it." value={batch} onChange={(e) => setBatch(e.target.value)} />
           <span className="cg-btns">
             <button type="button" className="btn" onClick={doReceive}>BOOK DELIVERY</button>
             {money && <button type="button" className="btn" onClick={doPrice} title="Log a price without a delivery">PRICE ONLY</button>}
           </span>
+          {money && bill && onOpenBill && (
+            <div className="cg-bill" data-testid="cargo-bill">
+              <span className="tiny">STOCK IS UPDATED. THE COST AND THE IVA GO IN THE BOOKS WHEN YOU TYPE THE SUPPLIER&apos;S BILL.</span>
+              <button type="button" className="btn" onClick={() => onOpenBill(bill)}>TYPE THE BILL NOW ({fmtCrc(bill.amount)})</button>
+            </div>
+          )}
         </div>
         <div className="cg-act">
           <div className="cg-act-t">RECORD USE</div>
@@ -206,6 +224,7 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
         <Field label="LEAD TIME (DAYS)" value={item.lead_time_days === null ? '' : String(item.lead_time_days)} inputMode="numeric" placeholder="NOT SET" onSave={(v) => void patch({ lead_time_days: num(v) === null ? null : Math.round(num(v)!) })} />
         <Field label={`WEEKLY USE (${item.unit}), OVERRIDES PLAN`} value={item.use_per_week === null ? '' : String(item.use_per_week)} inputMode="decimal" placeholder={r.plan ? 'FROM RUN PLAN' : 'FROM HISTORY'} onSave={(v) => void patch({ use_per_week: num(v.replace(',', '.')) })} />
         <Field label="SUPPLIER" value={item.supplier ?? ''} wide placeholder="NOT SET" onSave={(v) => void patch({ supplier: v || null })} />
+        <Field label="BACKUP SUPPLIER (IF THE FIRST FAILS)" value={item.backup_supplier ?? ''} wide placeholder="NOT SET" onSave={(v) => void patch({ backup_supplier: v || null })} />
         <label className="cg-field">
           <span>ROOM</span>
           <Select value={item.room ?? ''} onChange={(e) => void patch({ room: (e.target.value || null) as RoomId | null })}>
@@ -263,7 +282,7 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
               <tr key={m.id}>
                 <td>{m.moved_at.slice(0, 16).replace('T', ' ')}</td>
                 <td className={Number(m.qty) < 0 ? 'warn' : ''}>{Number(m.qty) > 0 ? '+' : ''}{fmtQty(Number(m.qty))}</td>
-                <td>{(m.reason ?? '').toUpperCase()}{m.run_ref ? ` ${m.run_ref}` : ''}</td>
+                <td>{(m.reason ?? '').toUpperCase()}{m.run_ref ? ` ${m.run_ref}` : ''}{m.batch_no ? ` // BATCH ${m.batch_no}` : ''}</td>
                 <td><Confirm label="DELETE" onYes={() => void run(() => store.del('stock_moves', m.id), 'MOVE DELETED')} /></td>
               </tr>
             ))}
@@ -280,9 +299,11 @@ function ItemPanel({ r, moves, onClose, say }: { r: CargoRow; moves: Move[]; onC
   )
 }
 
-export function Cargo({ onOpenSequence, onOpenPrices }: { onOpenSequence: () => void; onOpenPrices: () => void }) {
+export function Cargo({ onOpenSequence, onOpenPrices, onOpenBill }: { onOpenSequence: () => void; onOpenPrices: () => void; onOpenBill?: (b: CargoBill) => void }) {
   const { sound } = useApp()
   const { store, rows, moves, plan, prefs, setPrefs } = useCargo()
+  const crop = usePlan()
+  const weekBags = weekSplit(nextKnockDay(todayIso()), crop).reduce((n, x) => n + x.bags, 0)
   // One exchange rate for the whole app: the day's rate in the PRICE BOOK (it fetches itself when online).
   const fx = useFx()
   useFxSync()
@@ -356,7 +377,9 @@ export function Cargo({ onOpenSequence, onOpenPrices }: { onOpenSequence: () => 
     </button>
   )
 
-  const Panel = (): ReactNode => (opened ? <ItemPanel key={opened.item.id} r={opened} moves={moves} onClose={() => setOpenId(null)} say={say} /> : null)
+  // Called as a function, not mounted as <Panel />: a component made inside this render would be a new type on
+  // every render, so the open item's form (and the TYPE THE BILL NOW box) would reset each time the stock changes.
+  const panel = (): ReactNode => (opened ? <ItemPanel key={opened.item.id} r={opened} moves={moves} onClose={() => setOpenId(null)} say={say} onOpenBill={onOpenBill} /> : null)
 
   return (
     <div className="cargo">
@@ -424,7 +447,7 @@ export function Cargo({ onOpenSequence, onOpenPrices }: { onOpenSequence: () => 
         </table>
       )}
 
-      <div className="section-title" style={{ marginTop: 14 }}>WEEKLY USE FROM THE RUN PLAN // {WEEKLY_BAGS} BAGS</div>
+      <div className="section-title" style={{ marginTop: 14 }}>WEEKLY USE FROM THE RUN PLAN // {weekBags} BAGS</div>
       <div className="cg-plan">
         <label className="cg-field inline">
           <span>SUBSTRATE COMES AS</span>
@@ -479,7 +502,7 @@ export function Cargo({ onOpenSequence, onOpenPrices }: { onOpenSequence: () => 
           {g.list.map((r) => (
             <div key={r.item.id}>
               <Line r={r} />
-              {openId === r.item.id && <Panel />}
+              {openId === r.item.id && panel()}
             </div>
           ))}
         </section>

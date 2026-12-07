@@ -209,6 +209,35 @@ describe('restore', () => {
     const p = await dst.previewBackup(json)
     expect(data(p)).toMatchObject({ add: 0, change: 0, remove: 0, same: 21 })
   })
+  it('a backup from another device does not double the starter stock list', async () => {
+    // each device makes its own starter items under its own ids; the backup's items carry the counts
+    const a = new Store(new MemoryBackend())
+    await a.action('A', async () => {
+      await a.put('items', [
+        { id: 'a-bags', code: 'BAGS', name: 'Grow bags', category: 'SUBSTRATE', unit: 'bags', reorder_point: 200, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+        { id: 'a-soy', code: 'SOY-HULL', name: 'Soy hulls', category: 'SUBSTRATE', unit: 'kg', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+      ])
+      await a.put('stock_moves', { id: 'm1', item_id: 'a-bags', moved_at: '2026-12-01T10:00:00Z', qty: 500, reason: 'delivery', run_ref: null })
+    })
+    const file = await a.exportJson()
+    const b = new Store(new MemoryBackend())
+    await b.action('B', async () => {
+      await b.put('items', [
+        { id: 'b-bags', code: 'BAGS', name: 'Grow bags', category: 'SUBSTRATE', unit: 'bags', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+        { id: 'b-soy', code: 'SOY-HULL', name: 'Soy hulls', category: 'SUBSTRATE', unit: 'kg', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+        // touched on this device (a delivery was logged), so it is kept beside the restored one
+        { id: 'b-grain', code: 'GRAIN', name: 'Grain', category: 'GRAIN AND SPAWN', unit: 'kg', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+        { id: 'b-mine', code: null, name: 'My own item', category: 'SUBSTRATE', unit: 'kg', reorder_point: null, lead_time_days: null, supplier: null, room: null, use_per_week: null, notes: null },
+      ])
+      await b.put('stock_moves', { id: 'm2', item_id: 'b-grain', moved_at: '2026-12-02T10:00:00Z', qty: 25, reason: 'delivery', run_ref: null })
+    })
+    const mine = await dump(b)
+    await b.importJson(file)
+    expect(b.rows('items').map((r) => r.id).sort()).toEqual(['a-bags', 'a-soy', 'b-grain', 'b-mine'])
+    expect(b.rows('stock_moves').map((r) => r.id).sort()).toEqual(['m1', 'm2'])
+    await b.undo() // one step puts the device back as it was
+    expect(await dump(b)).toBe(mine)
+  })
   it('merge keeps records that are only on this device; exact removes them; undo brings them back', async () => {
     const dst = new Store(new MemoryBackend())
     await dst.importJson(json)
@@ -450,25 +479,26 @@ describe('roles and access', () => {
     expect(canSeeMoney('staff')).toBe(false)
   })
   it('PIN rules', () => {
-    for (const ok of ['1234', '123456789012']) expect(validPin(ok)).toBe(true)
-    for (const bad of ['123', '1234567890123', '12a4', '', ' 1234', '12.34']) expect(validPin(bad)).toBe(false)
+    // Joseph 6 Nov 2026: exactly 8 digits.
+    for (const ok of ['12345678', '00000000']) expect(validPin(ok)).toBe(true)
+    for (const bad of ['1234', '1234567', '123456789', '1234a678', '', ' 1234567', '1234.678']) expect(validPin(bad)).toBe(false)
   })
   it('lock needs a PIN first; the right PIN unlocks; the PIN is stored hashed', async () => {
     const k = kv()
     expect(() => lockToStaff(k)).toThrow(/OWNER PIN FIRST/)
-    await expect(setOwnerPin('12', k)).rejects.toThrow(/4 TO 12 DIGITS/)
-    await setOwnerPin('4821', k)
-    expect([...k.m.values()].join('')).not.toContain('4821')
+    await expect(setOwnerPin('12', k)).rejects.toThrow(/8 DIGITS/)
+    await setOwnerPin('48210931', k)
+    expect([...k.m.values()].join('')).not.toContain('48210931')
     expect(lockToStaff(k).role).toBe('staff')
     expect(loadLock(k).role).toBe('staff')
     expect((await unlockWithPin('0000', 1000, k)).ok).toBe(false)
     expect(loadLock(k).role).toBe('staff')
-    expect((await unlockWithPin('4821', 2000, k)).ok).toBe(true)
+    expect((await unlockWithPin('48210931', 2000, k)).ok).toBe(true)
     expect(loadLock(k).role).toBe('owner')
   })
   it('five wrong tries lock the pad for 30 seconds, then it works again', async () => {
     const k = kv()
-    await setOwnerPin('4821', k)
+    await setOwnerPin('48210931', k)
     lockToStaff(k)
     const left: (number | undefined)[] = []
     for (let i = 0; i < PIN_TRIES - 1; i++) left.push((await unlockWithPin('1111', 1000 + i, k)).left)
@@ -476,15 +506,15 @@ describe('roles and access', () => {
     const fifth = await unlockWithPin('1111', 5000, k)
     expect(fifth).toMatchObject({ ok: false, wait: PIN_WAIT_MS / 1000 })
     // even the right PIN is refused during the wait
-    expect(await unlockWithPin('4821', 5000 + 10000, k)).toMatchObject({ ok: false, wait: 20 })
+    expect(await unlockWithPin('48210931', 5000 + 10000, k)).toMatchObject({ ok: false, wait: 20 })
     expect(loadLock(k).role).toBe('staff')
-    expect((await unlockWithPin('4821', 5000 + PIN_WAIT_MS + 1, k)).ok).toBe(true)
+    expect((await unlockWithPin('48210931', 5000 + PIN_WAIT_MS + 1, k)).ok).toBe(true)
   })
   it('a success clears earlier wrong tries; a broken store falls back to owner (never locks everyone out)', async () => {
     const k = kv()
-    await setOwnerPin('4821', k)
+    await setOwnerPin('48210931', k)
     await unlockWithPin('1', 1, k)
-    await unlockWithPin('4821', 2, k)
+    await unlockWithPin('48210931', 2, k)
     expect(loadLock(k).fails).toBe(0)
     k.m.set([...k.m.keys()][0], '{not json')
     expect(loadLock(k)).toEqual({ role: 'owner' })

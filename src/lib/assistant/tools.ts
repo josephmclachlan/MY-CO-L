@@ -408,7 +408,7 @@ const whoOwes: Tool = {
     const o = owed(sales, ctx.today)
     if (!o.buyers.length) return answer(['NOBODY OWES ANYTHING. EVERY SALE IS PAID.'], [C.owed])
     return answer(
-      [`${plural(o.buyers.length, 'BUYER')} OWE ${crcText(o.total)} IN TOTAL:`, ...o.buyers.slice(0, 10).map((b) => `  ${b.buyer.toUpperCase()}  ${crcText(b.crc)}  ${plural(b.n, 'SALE')}, OLDEST ${b.days} DAYS (${b.oldest})`)],
+      [`${plural(o.buyers.length, 'BUYER')} OWE ${crcText(o.total)} IN TOTAL:`, ...o.buyers.slice(0, 10).map((b) => `  ${b.buyer.toUpperCase()}  ${crcText(b.crc)}  ${plural(b.n, 'SALE')}, OLDEST ${b.days} ${b.days === 1 ? 'DAY' : 'DAYS'} (${b.oldest})`)],
       [C.owed],
     )
   },
@@ -531,7 +531,7 @@ const logHarvest: Tool = {
     species: { type: 'string', desc: 'species, only when no lot code was given' },
     kg: { type: 'number', desc: 'kilograms picked' },
     flush: { type: 'number', desc: 'flush number 1-9 (leave out: the next flush)' },
-    grade: { type: 'string', desc: 'A, B or SECONDS (default A)' },
+    grade: { type: 'string', desc: 'A or SECONDS (default A)' },
     initials: { type: 'string', desc: "picker's initials" },
     day: { type: 'string', desc: 'today, yesterday or yyyy-mm-dd (default today)' },
   },

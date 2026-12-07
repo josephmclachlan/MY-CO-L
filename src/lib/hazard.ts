@@ -150,6 +150,17 @@ export function lossCounts(logs: HazardLog[], lotLosses: LotLoss[]): Map<string,
   return m
 }
 
+/** Losses logged without naming what it was (NOT SURE WHAT IT WAS): they still count in the totals. */
+export function unnamedLosses(logs: HazardLog[], lotLosses: LotLoss[]): LossCount {
+  const c: LossCount = { events: 0, bags: 0 }
+  for (const l of [...logs, ...lotLosses]) {
+    if (l.hazard_key) continue
+    c.events += 1
+    c.bags += l.bag_count
+  }
+  return c
+}
+
 /** Find an entry from something typed: id, full name, or a word of its name that is unique (4+ letters). */
 export function findHazard(query: string, list: Hazard[] = HAZARDS): Hazard | undefined {
   const q = query.trim().toUpperCase()

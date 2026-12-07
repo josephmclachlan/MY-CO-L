@@ -146,8 +146,12 @@ export function useDeckPulse(): DeckPulse {
       const p = pnlMonth(m, pnl, bud, sales)
       const cf = cashFlow(cash, bud, settings.startMonth ?? m, today, settings.openingCash, settings.floorMonths)
       fig.bursar = `${monthLabel(m)} PROFIT ${fmtCrc(p.profit)}`
-      alerts.bursar = cf.below.length ? 1 : 0
-      alertText.bursar = cf.below.length ? `CASH UNDER THE FLOOR IN ${plural(cf.below.length, 'MONTH')}` : ''
+      // Tax returns and permit dates that are overdue or close (the same lines REMINDERS shows).
+      const taxDue = rem.reminders.filter((r) => r.key.startsWith('tax:'))
+      const taxLate = taxDue.filter((r) => r.warn).length
+      alerts.bursar = (cf.below.length ? 1 : 0) + taxDue.length
+      alertText.bursar = [cf.below.length ? `CASH UNDER THE FLOOR IN ${plural(cf.below.length, 'MONTH')}` : '', taxLate ? `${taxLate} TAX OR PERMIT DATE${taxLate > 1 ? 'S' : ''} OVERDUE` : taxDue.length ? `${taxDue.length} TAX OR PERMIT DATE${taxDue.length > 1 ? 'S' : ''} COMING UP` : ''].filter(Boolean).join(' // ')
+      if (taxDue.length) badge.tax = taxLate ? `${taxLate} LATE` : `${taxDue.length} DUE`
       const nowM = cf.months.find((x) => x.basis === 'NOW')
       const ends = cf.months.filter((x) => x.basis !== 'PLAN').map((x) => x.end)
       head.bursar = { value: shortCrc(nowM?.end ?? cf.opening), sub: `CASH NOW // ${monthLabel(m)} PROFIT ${shortCrc(p.profit)}`, spark: ends.length > 1 ? ends : undefined, sparkLabel: 'Cash at the end of each month so far' }

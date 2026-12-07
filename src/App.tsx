@@ -41,7 +41,7 @@ import { deckPageKey, guideSectionFor } from './guide/content'
 import { GlovePad } from './components/GlovePad'
 import { useT } from './settings/useT'
 import { useRole } from './settings/RoleContext'
-import { ES_COMMANDS, LANG_NAME, tr, trf } from './lib/i18n'
+import { ES_COMMANDS, LANG_NAME, tr, trf, SPANISH_ON } from './lib/i18n'
 import { backupNag } from './lib/dataExport'
 import { search as runSearch, type Doc as SearchDoc } from './lib/search'
 import { useSearchIndex } from './store/useSearchIndex'
@@ -50,6 +50,7 @@ import { findHazard } from './lib/hazard'
 import { keyFromHash, type Strain } from './lib/xeno'
 import { cartFromHash } from './lib/scan'
 import { useStore, useStoreStatus, useTable } from './store/StoreContext'
+import { usePractice } from './store/usePractice'
 import { useRates } from './store/useRates'
 import { useFxSync } from './store/useFx'
 import { SPECIES } from './data/species'
@@ -64,6 +65,7 @@ import { MANUAL_ON } from './manual/load'
 import type { ManualLoc } from './manual/types'
 import { DeckView, type GoTo } from './screens/Decks'
 import { ColdStore } from './screens/ColdStore'
+import { Runs, RunsIndex, RUNS_START, RUNS_TABS, type RunsState } from './screens/Runs'
 import { DeckNav, RelatedFoot, StationBar, StationDirectory } from './nav/DeckNav'
 import { StationTabsContext } from './nav/StationContext'
 import { DeckPulseProvider } from './nav/useDeckPulse'
@@ -97,6 +99,7 @@ const STAFF_IDX = MODULES.findIndex((m) => m.key === 'STAFF')
 const ASK_IDX = MODULES.findIndex((m) => m.key === 'ASK')
 const GUIDE_IDX = MODULES.findIndex((m) => m.key === 'GUIDE')
 const COLD_IDX = MODULES.findIndex((m) => m.key === 'COLD')
+const RUNS_IDX = MODULES.findIndex((m) => m.key === 'RUNS')
 
 /** Words that start a question or a command for the farm assistant (ASK), when more words follow. */
 const ASK_WORDS = new Set(['ASK', 'HOW', 'WHAT', 'WHATS', "WHAT'S", 'WHO', 'WHOS', "WHO'S", 'WHICH', 'WHEN', 'IS', 'ARE', 'WAS', 'DID', 'DO', 'DOES', 'HAS', 'HAVE', 'ANY', 'TELL', 'SHOW', 'OPEN', 'LIST', 'GIVE', 'LOG', 'ADD', 'RECORD', 'PICKED', 'HARVESTED', 'RECEIVED', 'USED', 'MARK', 'MOVE', 'SET', 'POWER', 'GENERATOR', 'GRID', 'CUANTOS', 'CUANTAS', 'CUANTO', 'QUIEN', 'QUE', 'CUAL'])
@@ -126,6 +129,7 @@ interface Snap {
   dat: DataState
   askS: AskState
   guide: GuideState
+  runs: RunsState
 }
 const sameSpot = (a: Snap, b: View) =>
   a.view.name === b.name && ('idx' in a.view ? a.view.idx : -1) === ('idx' in b ? b.idx : -1) && ('deck' in a.view ? a.view.deck : '') === ('deck' in b ? b.deck : '')
@@ -192,6 +196,8 @@ export default function App() {
   const setAsk = useCallback((p: Partial<AskState> | ((c: AskState) => Partial<AskState>)) => setAskState((c) => ({ ...c, ...(typeof p === 'function' ? p(c) : p) })), [])
   const [guide, setGuideState] = useState<GuideState>(GUIDE_START)
   const setGuide = useCallback((p: Partial<GuideState>) => setGuideState((c) => ({ ...c, ...p })), [])
+  const [runs, setRunsState] = useState<RunsState>(RUNS_START)
+  const setRuns = useCallback((p: Partial<RunsState>) => setRunsState((c) => ({ ...c, ...p })), [])
   const tipMode = useTipMode()
   const { t, tf, lang } = useT()
   const roleInfo = useRole()
@@ -204,11 +210,12 @@ export default function App() {
   const strains = useTable<Strain>('strains')
   const cookRuns = useTable<CookRun>('cook_runs')
   useFxSync() // today's colones per dollar, once a day when online
+  usePractice() // keeps the committed flush counts (FLUSH TEST) live for every screen's maths
   useRates() // keeps the prices and costs from PRICE BOOK live for every screen's maths
   // Back button: the screens you came from, newest last.
   const history = useRef<Snap[]>([])
   const [histLen, setHistLen] = useState(0)
-  const snapNow: Snap = { view, selected, deckSel, specimen, specTab, room: power.selectedRoom, manualLoc, xeno, hazard, cook, ledger, trade, mission, hist, yld, ord, money, fac, atm, srch, dat, askS, guide }
+  const snapNow: Snap = { view, selected, deckSel, specimen, specTab, room: power.selectedRoom, manualLoc, xeno, hazard, cook, ledger, trade, mission, hist, yld, ord, money, fac, atm, srch, dat, askS, guide, runs }
   const snapRef = useRef(snapNow)
   snapRef.current = snapNow
   const alertTimer = useRef<number | null>(null)
@@ -273,6 +280,7 @@ export default function App() {
     setDatState(s.dat)
     setAskState({ ...s.askS, queued: null })
     setGuideState(s.guide)
+    setRunsState(s.runs)
     power.setSelectedRoom(s.room)
     setReply(null)
     setSweep((n) => n + 1)
@@ -358,6 +366,14 @@ export default function App() {
     setMission(p)
     setSelected(MISSION_IDX)
     if (!here) go({ name: 'module', idx: MISSION_IDX }, false)
+    else sound.chirp()
+  }
+  const openRuns = (p: Partial<RunsState>) => {
+    const here = view.name === 'module' && view.idx === RUNS_IDX
+    if (!here) pushHist()
+    setRuns(p)
+    setSelected(RUNS_IDX)
+    if (!here) go({ name: 'module', idx: RUNS_IDX }, false)
     else sound.chirp()
   }
   const openYield = (p: Partial<YieldState>) => {
@@ -453,6 +469,7 @@ export default function App() {
     if (g.screen === 'PROPULSION') return openCook({ sel: g.id ?? null, tab: 'RUN' })
     if (g.screen === 'MISSION') return openMission({ tab: (g.tab as MissionState['tab']) ?? 'BOARD' })
     if (g.screen === 'YIELD') return openYield({ tab: (YIELD_TABS.find((x) => x === g.tab) ?? 'FLUSHES') })
+    if (g.screen === 'RUNS') return openRuns({ tab: (RUNS_TABS.find((x) => x === g.tab) ?? 'SHEET') })
     if (g.screen === 'TRADE') return openTrade({ tab: (TRADE_TABS.find((x) => x === g.tab) ?? 'SALE') })
     if (g.screen === 'ORDERS') return openOrders({ tab: (ORDERS_TABS.find((x) => x === g.tab) ?? 'ORDERS') })
     if (g.screen === 'LEDGER') return openLedger({ sel: 'overview' })
@@ -532,6 +549,8 @@ export default function App() {
         return openFacility({ tab: tab(fac.tab) as FacState['tab'] })
       case 'XENO':
         return openXeno({ tab: tab(xeno.tab) as XenoState['tab'] })
+      case 'RUNS':
+        return openRuns({ tab: tab(runs.tab) as RunsState['tab'] })
       default:
         return openModuleKey(st.screen)
     }
@@ -721,6 +740,7 @@ export default function App() {
       return say(tr(lang, on ? 'GLOVE MODE ON: BIG BUTTONS AND THE NUMBER PAD' : 'GLOVE MODE OFF'))
     }
     if (['SPANISH', 'ES', 'ENGLISH', 'EN', 'LANG', 'LANGUAGE'].includes(cmd)) {
+      if (!SPANISH_ON) return say('THE APP IS ENGLISH ONLY FOR NOW. SPANISH IS SWITCHED OFF.')
       const next = cmd === 'SPANISH' || cmd === 'ES' || arg.startsWith('ES') || arg.startsWith('SPAN') ? 'ES' : cmd === 'ENGLISH' || cmd === 'EN' || arg.startsWith('EN') ? 'EN' : lang === 'ES' ? 'EN' : 'ES'
       update((x) => ({ ...x, lang: next }))
       return say(`${next === 'ES' ? 'IDIOMA' : 'LANGUAGE'} ${LANG_NAME[next]}`)
@@ -803,6 +823,11 @@ export default function App() {
     if (['YIELD', 'RECORDS', 'FLUSH', 'FLUSHES', 'BE'].includes(cmd)) return openYield({ tab: 'FLUSHES' })
     if (['SCORECARD', 'SCORE', 'FADING'].includes(cmd)) return openYield({ tab: 'SCORECARD' })
     if (['TRIAL', 'TRIALS'].includes(cmd)) return openYield({ tab: 'TRIALS' })
+    // Run trends: RUNS, RUNSHEET, COMPARE, PROJECT, MIX, HYDRATION (TRENDS stays SALES TRENDS).
+    if (['RUNS', 'RUNSHEET', 'RUNTRENDS'].includes(cmd)) return openRuns({ tab: 'SHEET' })
+    if (['COMPARE'].includes(cmd)) return openRuns({ tab: 'COMPARE' })
+    if (['PROJECT', 'PROJECTION', 'PROJECTIONS'].includes(cmd)) return openRuns({ tab: 'PROJECT' })
+    if (['MIX', 'MIXES', 'HYDRATION', 'SUBSTRATE'].includes(cmd)) return openRuns({ tab: 'MIXES' })
     const yTab = YIELD_TABS.find((t) => t === cmd)
     if (yTab && view.name === 'module' && view.idx === YIELD_IDX) {
       setYld({ tab: yTab })
@@ -1157,6 +1182,7 @@ export default function App() {
               go({ name: 'module', idx: SEQ_IDX })
             }}
             onOpenPrices={() => openLedger({ sel: 'settings' })}
+            onOpenBill={(b) => openMoney({ tab: 'SPEND', bill: b })}
           />
         )
       else if (view.idx === LEDGER_IDX)
@@ -1186,6 +1212,7 @@ export default function App() {
       else if (view.idx === HISTORY_IDX) content = <History x={hist} set={setHist} say={say} />
       else if (view.idx === TRADE_IDX) content = <Trade x={trade} set={setTrade} say={say} onOpenLedger={() => openLedger({ sel: 'overview' })} onOpenPrices={() => openLedger({ sel: 'settings' })} onOpenOrders={() => openOrders({ tab: 'ORDERS' })} />
       else if (view.idx === MANUAL_IDX) content = <Manual loc={manualLoc} onOpen={openManual} />
+      else if (view.idx === RUNS_IDX) content = <Runs x={runs} set={setRuns} say={say} />
       else if (view.idx === COLD_IDX)
         content = <ColdStore onOpenHarvest={() => openMission({ tab: 'HARVEST' })} onOpenSale={() => openTrade({ tab: 'SALE' })} onOpenWaste={() => openMoney({ tab: 'WASTE' })} onOpenPrices={() => openLedger({ sel: 'settings' })} />
       else content = <Pending mod={MODULES[view.idx]} />
@@ -1210,7 +1237,7 @@ export default function App() {
   if (view.name === 'module' && view.idx === SPEC_IDX)
     hints.module = 'TAP A SPECIES IN THE LIST // LEFT/RIGHT ARROWS OR TYPE A TAB (CLIMATE) // WHY? SHOWS THE SOURCE // F2 MENU'
   if (view.name === 'module' && view.idx === SEQ_IDX)
-    hints.module = 'SET BAGS, PICK SPECIES, THEN INITIATE OR COMMIT RUN TO CARGO // F2 MENU'
+    hints.module = 'SET CART LOAD AND SPECIES, SAVE THE PLAN, THEN INITIATE OR COMMIT RUN TO CARGO // F2 MENU'
   if (view.name === 'module' && view.idx === CARGO_IDX)
     hints.module = 'TAP AN ITEM TO RECEIVE, USE OR COUNT IT // TYPE REORDER OR CARGO // F2 MENU'
 
@@ -1250,6 +1277,8 @@ export default function App() {
     hints.module = 'TAP A CHANGE TO SEE THAT RECORD // UNDO OR CTRL+Z REVERSES THE LAST CHANGE // TYPE SYNC FOR SAVING STATUS // F2 MENU'
   if (view.name === 'module' && view.idx === MANUAL_IDX)
     hints.module = 'PICK A CHAPTER OR SECTION FROM THE CONTENTS // TAP A LINK TO JUMP // BACK RETURNS TO WHERE YOU WERE // F2 MENU'
+  if (view.name === 'module' && view.idx === RUNS_IDX)
+    hints.module = 'ONE RUN = ONE BLOCK LOT // TAP A RUN TO OPEN IT // TRENDS, COMPARE AND PROJECT USE FINISHED RUNS ONLY // F2 MENU'
   if (view.name === 'module' && view.idx === COLD_IDX)
     hints.module = 'ON HAND = PICKED MINUS SOLD FRESH MINUS WRITTEN OFF, OLDEST PICKS FIRST // SHELF LIFE IS IN THE PRICE BOOK // F2 MENU'
 
@@ -1300,6 +1329,8 @@ export default function App() {
                             ? <AskIndex x={askS} set={setAsk} />
                           : view.name === 'module' && view.idx === GUIDE_IDX
                             ? <GuideIndex x={guide} set={setGuide} />
+                          : view.name === 'module' && view.idx === RUNS_IDX
+                            ? <RunsIndex x={runs} set={setRuns} />
                           : undefined
   const indexPanel =
     view.name === 'deck'
@@ -1374,7 +1405,7 @@ export default function App() {
             glove={settings.glove ? <button type="button" className="gl-badge" title={t('Glove mode is on. Tap to switch it off.')} onClick={() => update((x) => ({ ...x, glove: false }))}>{t('GLOVE')} {'\u2715'}</button> : undefined}
             undo={<UndoButton say={say} />}
             tips={<TipsButton />}
-            bodyClass={`view-${view.name}${view.name === 'module' && view.idx === MANUAL_IDX ? ' view-manual' : ''}${view.name === 'module' && (view.idx === VITALS_IDX || view.idx === DECK_IDX) ? ' view-power' : ''}${view.name === 'module' && view.idx === XENO_IDX ? ' view-strip' : ''}${view.name === 'module' && view.idx === SPEC_IDX ? ' view-fullindex' : ''}${view.name === 'module' && view.idx === HAZARD_IDX ? ' view-hazard' : ''}${view.name === 'module' && view.idx === COOK_IDX ? ' view-cook' : ''}${view.name === 'module' && (view.idx === LEDGER_IDX || view.idx === TRADE_IDX || view.idx === MISSION_IDX || view.idx === HISTORY_IDX || view.idx === YIELD_IDX || view.idx === ORDERS_IDX || view.idx === MONEY_IDX || view.idx === FACILITY_IDX || view.idx === ATMOS_IDX || view.idx === SEARCH_IDX || view.idx === DATA_IDX || view.idx === STAFF_IDX || view.idx === ASK_IDX || view.idx === GUIDE_IDX || view.idx === COLD_IDX) ? ' view-ledger' : ''}`}
+            bodyClass={`view-${view.name}${view.name === 'module' && view.idx === MANUAL_IDX ? ' view-manual' : ''}${view.name === 'module' && (view.idx === VITALS_IDX || view.idx === DECK_IDX) ? ' view-power' : ''}${view.name === 'module' && view.idx === XENO_IDX ? ' view-strip' : ''}${view.name === 'module' && view.idx === SPEC_IDX ? ' view-fullindex' : ''}${view.name === 'module' && view.idx === HAZARD_IDX ? ' view-hazard' : ''}${view.name === 'module' && view.idx === COOK_IDX ? ' view-cook' : ''}${view.name === 'module' && (view.idx === LEDGER_IDX || view.idx === TRADE_IDX || view.idx === MISSION_IDX || view.idx === HISTORY_IDX || view.idx === YIELD_IDX || view.idx === ORDERS_IDX || view.idx === MONEY_IDX || view.idx === FACILITY_IDX || view.idx === ATMOS_IDX || view.idx === SEARCH_IDX || view.idx === DATA_IDX || view.idx === STAFF_IDX || view.idx === ASK_IDX || view.idx === GUIDE_IDX || view.idx === COLD_IDX || view.idx === RUNS_IDX) ? ' view-ledger' : ''}`}
           >
             <div key={`${view.name}-${'idx' in view ? view.idx : ''}`}>{content}</div>
           </Shell>

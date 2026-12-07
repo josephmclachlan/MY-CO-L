@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStationTabs } from '../nav/StationContext'
 import { useApp } from '../settings/AppContext'
 import { useStore, useTable } from '../store/StoreContext'
@@ -6,6 +6,8 @@ import { Select } from '../components/Select'
 import { Columns, shortCrc } from '../components/Charts'
 import { PickInput } from '../components/PickInput'
 import { HistoryButton } from './History'
+import { PhotoStrip } from '../components/PhotoStrip'
+import { photoCounts, type Photo } from '../lib/photos'
 import { Confirm, Guess } from './CookParts'
 import { PracticeFields } from './XenoBank'
 import { speciesName, useLedger } from '../store/useLedger'
@@ -16,9 +18,18 @@ import { useRecords } from '../store/useRecords'
 import { CHANNELS, FRESH_SPECIES, LB_KG, YIELD_LB } from '../data/ledger'
 import { STATION } from '../data/farm'
 import { averageSplit, usePlan } from '../data/cropplan'
-import { fmtCrc as crcBase, fmtUsd } from '../lib/cargo'
+import { fmtCrc as crcBase, fmtUsd, type Item, type Move } from '../lib/cargo'
+import { batchKey, knownBatches, lotBatches, lotsOfBatch } from '../lib/batchtrace'
+import type { SubstrateMix } from '../lib/runs'
 import { estimateMid, salePrice } from '../lib/rates'
 import { addDays, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
+import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
+import { goalTax } from '../lib/crtax'
+import { houseTotals } from '../lib/household'
+import { DEFAULT_IVA_PCT, ivaOf, withIva } from '../lib/iva'
+import { HouseholdTab, useHousehold } from './MoneyHome'
+import { ReserveTab, TaxTab, TripsTab } from './MoneyTax'
+import { CART_BLOCKS } from '../lib/spawncalc'
 import { weekOf } from '../lib/ledger'
 import { parseLots, type Sale } from '../lib/trade'
 import { figuresFor } from '../lib/orders'
@@ -35,6 +46,7 @@ import {
   addMonths,
   bookGet,
   bookMonth,
+  bagsForProfit,
   breakEven,
   buyerGaps,
   buyerShare,
@@ -71,8 +83,8 @@ import { addMove, addWaste, deleteMoves, deleteWaste, fillBudget, issueReceipts,
 // the budget, sales trends, the waste log, trace and recall, and the what-if planner.
 // Every amount is in colones first; US$ is at each record's own day's rate, never today's.
 
-export type MoneyTab = 'OWED' | 'RECEIPTS' | 'SPEND' | 'PNL' | 'CASH' | 'BUDGET' | 'TRENDS' | 'WASTE' | 'TRACE' | 'WHATIF' | 'GUESSES'
-export const MONEY_TABS: MoneyTab[] = ['OWED', 'RECEIPTS', 'SPEND', 'PNL', 'CASH', 'BUDGET', 'TRENDS', 'WASTE', 'TRACE', 'WHATIF', 'GUESSES']
+export type MoneyTab = 'OWED' | 'RECEIPTS' | 'SPEND' | 'PNL' | 'CASH' | 'BUDGET' | 'TRENDS' | 'WASTE' | 'TRACE' | 'WHATIF' | 'HOME' | 'TAX' | 'TRIPS' | 'RESERVE' | 'GUESSES'
+export const MONEY_TABS: MoneyTab[] = ['OWED', 'RECEIPTS', 'SPEND', 'PNL', 'CASH', 'BUDGET', 'TRENDS', 'WASTE', 'TRACE', 'WHATIF', 'HOME', 'TAX', 'TRIPS', 'RESERVE', 'GUESSES']
 const TAB_LABEL: Record<MoneyTab, string> = {
   OWED: 'MONEY OWED',
   RECEIPTS: 'RECEIPTS',
@@ -84,6 +96,10 @@ const TAB_LABEL: Record<MoneyTab, string> = {
   WASTE: 'WASTE LOG',
   TRACE: 'TRACE + RECALL',
   WHATIF: 'WHAT-IF PLANNER',
+  HOME: 'HOUSEHOLD BUDGET',
+  TAX: 'TAX CALENDAR',
+  TRIPS: 'TRIP LOG (KM)',
+  RESERVE: 'REPLACEMENT FUND',
   GUESSES: 'GUESSES',
 }
 export interface MoneyState {
@@ -94,9 +110,13 @@ export interface MoneyState {
   sale: string | null
   /** Lot code typed on TRACE. */
   code: string
-  recall: { by: RecallBy; id: string; title: string } | null
+  recall: { by: RecallBy | 'batch'; id: string; title: string } | null
+  /** A supplier bill handed over from CARGO to fill the SPENDING form (cleared once it is in the form). */
+  bill?: BillDraft | null
 }
-export const MONEY_START: MoneyState = { tab: 'OWED', month: null, trendBy: 'species', sale: null, code: '', recall: null }
+/** What CARGO knows about a delivery when it sends the person to type its bill. */
+export interface BillDraft { line: string; amount: number; who: string; notes: string }
+export const MONEY_START: MoneyState = { tab: 'OWED', month: null, trendBy: 'species', sale: null, code: '', recall: null, bill: null }
 type SetMoney = (p: Partial<MoneyState>) => void
 type Say = (t: string, warn?: boolean) => void
 
@@ -219,14 +239,18 @@ export function Money({ x, set, say, onOpenTrade, onOpenLedger }: { x: MoneyStat
       {(x.tab === 'OWED' || x.tab === 'RECEIPTS') && <div className="od-pay" role="note">{PAYMENT_RULE}</div>}
       {x.tab === 'OWED' && <OwedTab d={d} say={say} onOpenTrade={onOpenTrade} set={set} />}
       {x.tab === 'RECEIPTS' && <ReceiptsTab d={d} x={x} set={set} say={say} />}
-      {x.tab === 'SPEND' && <SpendTab d={d} say={say} onOpenLedger={onOpenLedger} />}
+      {x.tab === 'SPEND' && <SpendTab d={d} say={say} onOpenLedger={onOpenLedger} bill={x.bill ?? null} clearBill={() => set({ bill: null })} />}
       {x.tab === 'PNL' && <PnlTab d={d} x={x} set={set} onOpenLedger={onOpenLedger} />}
       {x.tab === 'CASH' && <CashTab d={d} set={set} say={say} />}
       {x.tab === 'BUDGET' && <BudgetTab d={d} x={x} set={set} say={say} />}
       {x.tab === 'TRENDS' && <TrendsTab d={d} x={x} set={set} />}
       {x.tab === 'WASTE' && <WasteTab d={d} say={say} />}
       {x.tab === 'TRACE' && <TraceTab d={d} x={x} set={set} say={say} />}
-      {x.tab === 'WHATIF' && <WhatIfTab d={d} />}
+      {x.tab === 'WHATIF' && <WhatIfTab d={d} set={set} />}
+      {x.tab === 'HOME' && <HouseholdTab say={say} onOpenWhatIf={() => set({ tab: 'WHATIF' })} />}
+      {x.tab === 'TAX' && <TaxTab d={d} say={say} />}
+      {x.tab === 'TRIPS' && <TripsTab d={d} say={say} />}
+      {x.tab === 'RESERVE' && <ReserveTab say={say} />}
       {x.tab === 'GUESSES' && (
         <div className="ck-box">
           <div className="section-title">BEST GUESSES WAITING FOR JOSEPH <Guess /></div>
@@ -258,7 +282,7 @@ function OwedTab({ d, say, onOpenTrade, set }: { d: MoneyData; say: Say; onOpenT
           <div><span>TOTAL OWED</span><b className={o.total > 0 ? 'lg-warn-text' : ''}>{fmtCrc(o.total)}</b></div>
           <div><span>UNPAID SALES</span><b>{o.rows.length}</b></div>
           <div><span>BUYERS ON HOLD</span><b>{o.buyers.length}</b></div>
-          <div><span>OLDEST</span><b>{o.rows.length ? `${o.rows[0].days} DAYS` : '--'}</b></div>
+          <div><span>OLDEST</span><b>{o.rows.length ? `${o.rows[0].days} ${o.rows[0].days === 1 ? 'DAY' : 'DAYS'}` : '--'}</b></div>
         </div>
         {o.rows.length === 0 ? (
           <div className="dim">NOTHING OWED. EVERY SALE WAS PAID ON DELIVERY.</div>
@@ -441,7 +465,7 @@ function ReceiptsTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: Set
 
 // ---------- spending and cash in ----------
 
-function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedger: () => void }) {
+function SpendTab({ d, say, onOpenLedger, bill, clearBill }: { d: MoneyData; say: Say; onOpenLedger: () => void; bill: BillDraft | null; clearBill: () => void }) {
   const run = useRun(say)
   const store = useStore()
   const [day, setDay] = useState(d.today)
@@ -450,24 +474,49 @@ function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedg
   const [amt, setAmt] = useState('')
   const [who, setWho] = useState('')
   const [notes, setNotes] = useState('')
+  const [iva, setIva] = useState('')
+  const [invoice, setInvoice] = useState('')
   const [all, setAll] = useState(false)
+  const [fromCargo, setFromCargo] = useState(false)
+  const allPhotos = useTable<Photo>('photos')
+  const receipts = useMemo(() => photoCounts(allPhotos, 'cash_moves'), [allPhotos])
+  // A delivery booked in CARGO: start the form from it. The IVA and the invoice number still come off the paper bill.
+  useEffect(() => {
+    if (!bill) return
+    setKind('out')
+    setLine(bill.line)
+    setAmt(String(Math.round(bill.amount)))
+    setWho(bill.who)
+    setNotes(bill.notes)
+    setIva('')
+    setInvoice('')
+    setFromCargo(true)
+    clearBill()
+  }, [bill, clearBill])
   const lines = TYPED_LINES.filter((l) => l.kind === kind)
+  // IVA can only be claimed on a real cost of the farm: not on tax paid, owner's pay or loan payments.
+  const canIva = kind === 'out' && (!!LINES.find((l) => l.id === line)?.pnl || line === 'equipment')
+  const ivaAt = (pct: number) => { const a = num(amt); if (a !== null && a > 0) setIva(String(withIva(a, 'inside', pct).iva)) }
   const list = useMemo(() => [...d.moves].sort((a, b) => b.day.localeCompare(a.day) || (b.created_at ?? '').localeCompare(a.created_at ?? '')), [d.moves])
   const m = monthOf(d.today)
   const thisMonth = LINES.filter((l) => bookGet(d.cash, m, l.id)).map((l) => ({ l, v: bookGet(d.cash, m, l.id) }))
   const save = () =>
     void run(`${kind === 'out' ? 'SPENT' : 'CASH IN'} ${fmtCrc(num(amt) ?? 0)} // ${lineLabel(line)}`, async () => {
-      await addMove(store, { day, line, amount: num(amt), who, notes })
+      await addMove(store, { day, line, amount: num(amt), who, notes, iva: canIva ? num(iva) : null, invoice: canIva ? invoice : null })
     }).then((ok) => {
       if (ok) {
         setAmt('')
         setNotes('')
+        setIva('')
+        setInvoice('')
+        setFromCargo(false)
       }
     })
   return (
     <div className="lg-stack">
       <div className="ck-box">
         <div className="section-title">LOG MONEY {kind === 'out' ? 'SPENT' : 'COMING IN'}</div>
+        {fromCargo && <div className="lg-warn" data-testid="bill-from-cargo">FILLED IN FROM THE DELIVERY YOU JUST BOOKED. CHECK THE AMOUNT AGAINST THE PAPER BILL, ADD THE IVA AND THE E-INVOICE NUMBER, THEN SAVE.</div>}
         <Buttons label="Money out or in" value={kind} options={[{ id: 'out', label: 'MONEY OUT' }, { id: 'in', label: 'MONEY IN (NOT A SALE)' }]} onPick={(k) => (setKind(k), setLine(k === 'out' ? 'substrate' : 'loan_in'))} />
         <div className="ck-fields">
           <label className="ck-field"><span>DAY PAID</span><PickInput type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
@@ -482,10 +531,22 @@ function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedg
           <label className="ck-field"><span>₡ AMOUNT</span><input inputMode="decimal" value={amt} placeholder="0" onChange={(e) => setAmt(e.target.value)} />{num(amt) !== null && <em>{fmtUsd(num(amt) as number, d.fx.rate(day))} AT ₡{d.fx.rate(day)} ON {day}</em>}</label>
           <label className="ck-field"><span>{kind === 'out' ? 'PAID TO' : 'FROM'}</span><input value={who} placeholder="OPTIONAL" onChange={(e) => setWho(e.target.value)} /></label>
         </div>
+        {canIva && (
+          <div className="ck-fields ck-quick">
+            <label className="ck-field">
+              <span>IVA ON THE INVOICE ₡ (INSIDE THE AMOUNT)</span>
+              <input inputMode="decimal" aria-label="IVA on the invoice" value={iva} placeholder="0 IF NONE OR NO E-INVOICE" onChange={(e) => setIva(e.target.value)} />
+              <em>
+                <button type="button" className="ck-link" onClick={() => ivaAt(13)}>WORK OUT 13%</button> // <button type="button" className="ck-link" onClick={() => ivaAt(1)}>WORK OUT 1% (FARM INPUT)</button> // <button type="button" className="ck-link" onClick={() => setIva('')}>NONE</button>
+              </em>
+            </label>
+            <label className="ck-field"><span>E-INVOICE NUMBER</span><input value={invoice} maxLength={60} placeholder="OPTIONAL" onChange={(e) => setInvoice(e.target.value)} /><em>IVA ONLY COUNTS AGAINST WHAT YOU OWE HACIENDA WITH AN E-INVOICE IN YOUR NAME.</em></label>
+          </div>
+        )}
         <label className="ck-field"><span>NOTES</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <button type="button" className="btn on lg-save" onClick={save}>SAVE</button>
         <div className="dim tiny">
-          SALES COME FROM NEW SALE. ICE BILLS COME FROM POWER BILLS ({d.bills.length} LOGGED). {d.settings.cargoAsSpend ? 'SUPPLY DELIVERIES COUNT AS SPENT, SO DO NOT TYPE SUPPLY BILLS HERE TOO. ' : ''}
+          SALES COME FROM NEW SALE. ICE BILLS COME FROM POWER BILLS ({d.bills.length} LOGGED). {d.settings.cargoAsSpend ? 'SUPPLY DELIVERIES COUNT AS SPENT, SO DO NOT TYPE SUPPLY BILLS HERE TOO. A DELIVERY CARRIES NO IVA AND NO INVOICE NUMBER: TO CLAIM THE IVA ON SUPPLIES, TURN THAT SWITCH OFF IN THE CASH FLOW SETTINGS AND TYPE EACH SUPPLY BILL HERE. ' : 'TYPE EVERY SUPPLIER BILL HERE WITH ITS IVA AND E-INVOICE NUMBER: A DELIVERY BOOKED IN THE SUPPLY MANIFEST ONLY MOVES STOCK. '}
           {d.settings.hoursAsSpend ? 'LABOUR HOURS COUNT AS WAGES, SO DO NOT TYPE WAGES HERE TOO. ' : ''}
           <button type="button" className="ck-link" onClick={onOpenLedger}>OPEN POWER BILLS</button> // SWITCHES ARE ON THE CASH FLOW TAB.
         </div>
@@ -514,33 +575,46 @@ function SpendTab({ d, say, onOpenLedger }: { d: MoneyData; say: Say; onOpenLedg
             <table className="lg-table rc-table">
               <thead><tr><th>DAY</th><th>LINE</th><th>₡</th><th className="hide-sm">WHO</th><th className="hide-sm">NOTES</th><th /></tr></thead>
               <tbody>
-                {(all ? list.slice(0, 1000) : list.slice(0, 40)).map((mv) => <MoveRow key={mv.id} m={mv} say={say} />)}
+                {(all ? list.slice(0, 1000) : list.slice(0, 40)).map((mv) => <MoveRow key={mv.id} m={mv} say={say} photos={receipts.get(mv.id) ?? 0} />)}
               </tbody>
             </table>
           </div>
         )}
+        {list.length > 0 && <div className="dim tiny">RECEIPT = PHOTOGRAPH THE PAPER RECEIPT OR THE INVOICE ON THE SUPPLIER&apos;S SCREEN. THE PICTURE IS SHRUNK AND KEPT WITH THE ENTRY, IN THE BACKUP TOO. THE E-INVOICE FILES (XML AND PDF) STILL HAVE TO BE KEPT 5 YEARS: A PHOTO DOES NOT REPLACE THEM.</div>}
         {list.length > 40 && <button type="button" className="btn" onClick={() => setAll(!all)}>{all ? 'SHOW THE NEWEST 40' : `SHOW MORE (${Math.min(1000, list.length)})`}</button>}
       </div>
     </div>
   )
 }
 
-function MoveRow({ m, say }: { m: CashMove; say: Say }) {
+function MoveRow({ m, say, photos }: { m: CashMove; say: Say; photos: number }) {
   const run = useRun(say)
   const store = useStore()
   const l = LINES.find((x) => x.id === m.line)
+  const [open, setOpen] = useState(false)
   return (
+    <>
     <tr>
       <td>{m.day}</td>
       <td>{l?.kind === 'in' ? 'IN: ' : ''}{lineLabel(m.line)}</td>
-      <td>{fmtCrc(Number(m.amount_crc))}</td>
-      <td className="hide-sm">{m.who ?? '--'}</td>
-      <td className="hide-sm">{m.notes ?? '--'}</td>
+      <td>{fmtCrc(Number(m.amount_crc))}{ivaOf(m) > 0 ? <small className="dim"> IVA {fmtCrc(ivaOf(m))}</small> : null}</td>
+      <td className="hide-sm mn-wrap">{m.who ?? '--'}</td>
+      <td className="hide-sm mn-wrap">{m.notes ?? '--'}</td>
       <td className="mn-act">
+        <button type="button" className={`btn ${open ? 'on' : ''}`} aria-expanded={open} aria-label={`Receipt photos, ${m.day} ${lineLabel(m.line)}: ${photos}`} onClick={() => setOpen(!open)}>RECEIPT{photos ? ` (${photos})` : ''}</button>
         <HistoryButton table="cash_moves" id={m.id} />
         <Confirm label="DELETE" onYes={() => void run('ENTRY DELETED', async () => { await deleteMoves(store, [m.id]) })} />
       </td>
     </tr>
+    {open && (
+      <tr className="mn-rcpt">
+        <td colSpan={6}>
+          <div className="dim tiny">{m.day} // {lineLabel(m.line)} // {fmtCrc(Number(m.amount_crc))}{m.who ? ` // ${m.who}` : ''}{m.invoice_no ? ` // E-INVOICE ${m.invoice_no}` : ''}{m.notes ? ` // ${m.notes}` : ''}</div>
+          <PhotoStrip table="cash_moves" id={m.id} say={say} title="RECEIPT PHOTOS" add="ADD RECEIPT PHOTO" />
+        </td>
+      </tr>
+    )}
+    </>
   )
 }
 
@@ -607,9 +681,12 @@ function PnlTab({ d, x, set, onOpenLedger }: { d: MoneyData; x: MoneyState; set:
             </tbody>
           </table>
         </div>
+        {bookGet(d.pnl, month, 'cargo') > 0 && bookGet(d.pnl, month, 'substrate') + bookGet(d.pnl, month, 'packaging') + bookGet(d.pnl, month, 'cultures') > 0 && (
+          <div className="lg-warn" data-testid="pnl-twice">STOCK DELIVERIES AND TYPED SUPPLY BILLS ARE BOTH IN THIS MONTH. IF THEY ARE THE SAME PURCHASES THEY COUNT TWICE. KEEP ONE: TYPE THE BILLS ON SPENDING (THEY CARRY THE IVA AND THE INVOICE NUMBER) AND TURN OFF SUPPLY DELIVERIES = SPENT IN THE CASH FLOW SETTINGS.</div>
+        )}
         {!bookGet(d.pnl, month, 'electricity') && month <= now && <div className="dim tiny">NO ICE BILL LOGGED FOR {monthLabel(month)}. <button type="button" className="ck-link" onClick={onOpenLedger}>ADD IT IN POWER BILLS</button></div>}
         {d.unpriced > 0 && <div className="dim tiny">{d.unpriced} SUPPLY DELIVERIES HAVE NO PRICE, SO THEY ARE NOT COUNTED. ADD THE PRICE ON EACH DELIVERY IN THE SUPPLY MANIFEST.</div>}
-        <div className="dim tiny">SALES COUNT IN THE MONTH SOLD (PAID OR NOT). US$ IS EACH RECORD AT ITS OWN DAY&apos;S RATE. EQUIPMENT AND LOANS ARE ON THE CASH FLOW, NOT HERE.</div>
+        <div className="dim tiny">SALES COUNT IN THE MONTH SOLD (PAID OR NOT). SALES AND COSTS ARE SHOWN WITHOUT IVA: IVA CHARGED GOES TO HACIENDA AND IVA ON INVOICES COMES OFF IT (TAX CALENDAR). US$ IS EACH RECORD AT ITS OWN DAY&apos;S RATE. EQUIPMENT AND LOANS ARE ON THE CASH FLOW, NOT HERE.</div>
       </div>
 
       <div className="ck-box">
@@ -761,7 +838,7 @@ function CashTab({ d, set, say }: { d: MoneyData; set: SetMoney; say: Say }) {
             LABOUR HOURS = WAGES: {ms.hoursAsSpend ? 'ON' : 'OFF'}
           </button>
         </div>
-        <div className="dim tiny">TURN A SWITCH OFF WHEN YOU TYPE THOSE BILLS ON SPENDING INSTEAD, SO NOTHING COUNTS TWICE. SAVED FOR THE WHOLE FARM, WITH UNDO.</div>
+        <div className="dim tiny">SUPPLY DELIVERIES ARE OFF BY DEFAULT: SUPPLIER BILLS ARE TYPED ON SPENDING, WHERE THE IVA AND THE INVOICE NUMBER GO. TURN A SWITCH ON ONLY IF YOU DO NOT TYPE THOSE BILLS, OR THEY COUNT TWICE. SAVED FOR THE WHOLE FARM, WITH UNDO.</div>
       </div>
     </div>
   )
@@ -970,6 +1047,7 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
   const surplus = recent.reduce((t, w) => t + w.surplusKg, 0)
   const share = sold + surplus > 0 ? (surplus / (sold + surplus)) * 100 : null
   const lostValue = d.waste.filter((w) => w.logged_on >= recent[0].week && (w.route === 'unsold' || w.route === 'compost')).reduce((t, w) => t + Number(w.kg) * (salePrice(w.species_key, 'fresh', rt).price ?? 0), 0)
+  const sampleValue = d.waste.filter((w) => w.logged_on >= recent[0].week && w.route === 'sample').reduce((t, w) => t + Number(w.kg) * (salePrice(w.species_key, 'fresh', rt).price ?? 0), 0)
   const save = () =>
     void run(`WASTE LOGGED ${num(kg) ?? 0} KG ${sp(species)} // ${WASTE_ROUTES.find((r) => r.id === route)?.label}`, async () => {
       await addWaste(store, { day, species, kg: num(kg), route, lots: parseLots(lots), notes })
@@ -994,7 +1072,7 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
         </div>
         <label className="ck-field"><span>NOTES</span><input value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         <button type="button" className="btn on lg-save" onClick={save}>SAVE</button>
-        <div className="dim tiny">ORDER TO TRY: SELL FRESH, THEN DRY, THEN DONATE (ASK FOR A RECEIPT), COMPOST LAST. NEVER SELL CHEAP TO DUMP SURPLUS.</div>
+        <div className="dim tiny">ORDER TO TRY: SELL FRESH, THEN DRY, THEN DONATE (ASK FOR A RECEIPT), COMPOST LAST. NEVER SELL CHEAP TO DUMP SURPLUS. FREE SAMPLES FOR A CHEF OR SHOP GO HERE TOO: PICK SAMPLES AND TYPE WHO GOT THEM IN NOTES.</div>
       </div>
       <div className="ck-box">
         <div className="section-title">SURPLUS AGAINST THE {line}% WASTE LINE <Guess /></div>
@@ -1003,11 +1081,12 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
           <div><span>FRESH SOLD</span><b>{kgF(sold)} KG</b></div>
           <div><span>SURPLUS</span><b>{kgF(surplus)} KG</b></div>
           <div><span>THROWN OUT, AT LIST PRICE</span><b>{fmtCrc(lostValue)}</b></div>
+          <div><span>SAMPLES GIVEN, AT LIST PRICE</span><b>{fmtCrc(sampleValue)}</b></div>
         </div>
         {share !== null && share > line && <div className="lg-warn">MORE THAN {line}% OF THE CROP DID NOT SELL FRESH. FIND BUYERS OR GROW LESS UNTIL SALES CATCH UP.</div>}
         <div className="rc-wrap">
           <table className="lg-table rc-table mn-waste">
-            <thead><tr><th>WEEK</th><th>SOLD KG</th><th>UNSOLD</th><th>DRIED</th><th>DONATED</th><th>COMPOST</th><th>SURPLUS</th></tr></thead>
+            <thead><tr><th>WEEK</th><th>SOLD KG</th><th>UNSOLD</th><th>DRIED</th><th>DONATED</th><th>COMPOST</th><th>SURPLUS</th><th>SAMPLES</th></tr></thead>
             <tbody>
               {weeks.map((w) => (
                 <tr key={w.week} className={w.over ? 'od-row over' : ''}>
@@ -1018,12 +1097,13 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
                   <td>{kgF(w.byRoute.donated)}</td>
                   <td>{kgF(w.byRoute.compost)}</td>
                   <td>{w.surplusPct === null ? '--' : `${w.surplusPct.toFixed(0)}%${w.over ? ' OVER' : ''}`}</td>
+                  <td>{kgF(w.byRoute.sample)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <div className="dim tiny">SURPLUS = KG LOGGED HERE / (FRESH KG SOLD + KG LOGGED HERE). WEEKS START MONDAY. REPLACE THE {line}% LINE WITH YOUR REAL NUMBER AFTER A FEW MONTHS.</div>
+        <div className="dim tiny">SURPLUS = KG LOGGED HERE / (FRESH KG SOLD + KG LOGGED HERE). SAMPLES GIVEN TO WIN A BUYER ARE COUNTED ON THEIR OWN AND NEVER AGAINST THE LINE. WEEKS START MONDAY. REPLACE THE {line}% LINE WITH YOUR REAL NUMBER AFTER A FEW MONTHS.</div>
       </div>
       <div className="ck-box">
         <div className="section-title">WASTE ENTRIES // {list.length}</div>
@@ -1071,6 +1151,14 @@ function useTraceDb(): TraceDb {
   )
 }
 
+/** The tables that carry supplier batch numbers: substrate mixes, deliveries and the stock list. */
+function useBatchDb() {
+  const mixes = useTable<SubstrateMix>('substrate_mixes')
+  const moves = useTable<Move>('stock_moves')
+  const items = useTable<Item>('items')
+  return { mixes, moves, items }
+}
+
 function Step({ k, children }: { k: string; children: ReactNode }) {
   return (
     <div className="mn-step">
@@ -1089,9 +1177,18 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
   const missing = codes.filter((c) => !db.lots.some((l) => l.lot_code.toUpperCase() === c.toUpperCase()))
   const traced = lots.map((l) => traceLot(l, db))
   const withLots = useMemo(() => [...d.sales].filter((s) => s.lot_codes?.length).sort((a, b) => b.sold_on.localeCompare(a.sold_on)).slice(0, 20), [d.sales])
-  const rec = x.recall ? recallList(d.sales, recallLots(x.recall.by, x.recall.id, db)) : null
+  const bd = useBatchDb()
+  const [batch, setBatch] = useState('')
+  const known = useMemo(() => knownBatches(db.lots, db.grains, bd.mixes, bd.moves, bd.items), [db.lots, db.grains, bd.mixes, bd.moves, bd.items])
+  const recLots = x.recall ? (x.recall.by === 'batch' ? lotsOfBatch(x.recall.id, db.lots, db.grains, bd.mixes) : recallLots(x.recall.by, x.recall.id, db)) : []
+  const rec = x.recall ? recallList(d.sales, recLots) : null
   const recText = rec && x.recall ? recallText(x.recall.title, rec, sp) : ''
   const go = () => set({ code: code.trim().toUpperCase(), sale: null, recall: null })
+  const recallBatch = (no: string) => {
+    const k = batchKey(no)
+    if (!k) return say('TYPE THE BATCH NUMBER FROM THE SACK OR BOX.', true)
+    set({ recall: { by: 'batch', id: k, title: `SUPPLIER BATCH ${k}` } })
+  }
   return (
     <div className="lg-stack">
       <div className="ck-box">
@@ -1122,6 +1219,36 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
         )}
       </div>
 
+      <div className="ck-box" data-testid="batch-recall">
+        <div className="section-title">SUPPLIER BATCH // A BAD SACK OR BOX TO EVERY LOT AND BUYER</div>
+        <div className="ck-fields">
+          <label className="ck-field">
+            <span>SUPPLIER BATCH NUMBER</span>
+            <input value={batch} placeholder="NUMBER ON THE SACK OR BOX" onChange={(e) => setBatch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && recallBatch(batch)} />
+          </label>
+        </div>
+        <div className="lg-btns"><button type="button" className="btn on" onClick={() => recallBatch(batch)}>RECALL THIS BATCH</button></div>
+        {known.length === 0 ? (
+          <div className="dim tiny">NO BATCH NUMBER IS ON RECORD YET. TYPE IT WHEN A DELIVERY IS BOOKED IN (SUPPLY MANIFEST), ON THE SUBSTRATE MIX (RUN TRENDS), ON THE BLOCK LOT (GROW BAG BOX) AND ON THE GRAIN RUN (GRAIN SACK).</div>
+        ) : (
+          <>
+            <div className="dim tiny">OR TAP A BATCH ON RECORD:</div>
+            <div className="rc-wrap">
+              <table className="lg-table rc-table">
+                <thead><tr><th>BATCH</th><th>SEEN ON</th><th>LOTS</th></tr></thead>
+                <tbody>
+                  {known.slice(0, 20).map((k) => (
+                    <tr key={k.no} tabIndex={0} className={x.recall?.by === 'batch' && x.recall.id === k.no ? 'sel' : ''} onClick={() => (setBatch(k.no), recallBatch(k.no))}>
+                      <td>{k.no}</td><td>{k.seen.join(' // ')}</td><td>{k.lots}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+
       {(codes.length > 0) && (
         <div className="ck-box">
           <div className="section-title">CHAIN{sale && !x.code ? ` // SALE ${sale.sold_on} ${(sale.buyer ?? '').toUpperCase()}` : ''}</div>
@@ -1131,16 +1258,19 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
               <Step k="LOT">{t.lot.lot_code} // {sp(t.lot.species_key)} // {t.lot.bag_count} BLOCKS // KNOCKED {t.lot.knock_date} // {t.lot.status.toUpperCase()}</Step>
               <Step k="ROOM">{t.room ? t.room.toUpperCase() : 'NOT RECORDED'}{t.lot.cart ? ` // CART ${t.lot.cart}` : ''}{t.lot.knocked_by ? ` // KNOCKED BY ${t.lot.knocked_by}` : ''}</Step>
               <Step k="COOK">{t.cook ? `${(t.cook.unit_label ?? t.cook.kind).toUpperCase()} // ${(t.cook.started_at ?? '').slice(0, 10) || 'NO START'} // ${t.cook.result.toUpperCase()}${t.cook.max_temp_f ? ` // MAX ${t.cook.max_temp_f}°F` : ''}` : 'NOT LINKED'}</Step>
-              <Step k="SPAWN">{t.grain ? `${t.grain.generation} ${t.grain.label ?? ''} // ${t.grain.inoculated_on} // ${t.grain.status.toUpperCase()}` : 'NOT LINKED'}</Step>
+              <Step k="SPAWN">{t.grain ? `${t.grain.generation} ${t.grain.label ?? ''} // ${t.grain.inoculated_on} // ${t.grain.status.toUpperCase()}` : sourceLabel(t.lot.spawn_source) ? `${isBoughtSource(t.lot.spawn_source) ? 'BOUGHT' : 'MADE HERE'} // ${sourceLabel(t.lot.spawn_source)}` : 'NOT LINKED'}</Step>
               {t.master && <Step k="MASTER">{`G1 ${t.master.label ?? ''} // ${t.master.inoculated_on}`}</Step>}
+              <Step k="BATCHES">{(() => { const b = lotBatches(t.lot, db.grains, bd.mixes); return b.length ? b.map((y) => `${y.kind} ${y.no}`).join(' // ') : 'NONE TYPED (SUBSTRATE MIX LOG, GROW BAG BOX, GRAIN SACK)' })()}</Step>
               <Step k="CULTURE">{t.culture ? `${t.culture.label ?? t.culture.kind.toUpperCase()} // P${t.culture.p_level ?? '?'} // ${t.culture.made_on}` : 'NOT LINKED'}</Step>
               <Step k="STRAIN">{t.strain ? `${t.strain.code}${t.strain.name ? ` ${t.strain.name.toUpperCase()}` : ''}` : 'NOT LINKED'}</Step>
               <Step k="PICKED">{t.harvests.length ? t.harvests.map((h) => `${h.day} F${h.flush} ${h.kg.toFixed(2)} KG`).join(' // ') : 'NO HARVEST LOGGED'}{t.losses ? ` // ${t.losses} BLOCKS LOST` : ''}</Step>
               <div className="lg-btns">
                 <button type="button" className="btn" onClick={() => set({ recall: { by: 'lot', id: t.lot.lot_code, title: `LOT ${t.lot.lot_code}` } })}>RECALL THIS LOT</button>
                 {t.cook && <button type="button" className="btn" onClick={() => set({ recall: { by: 'cook', id: t.cook!.id, title: `COOK RUN ${(t.cook!.unit_label ?? t.cook!.kind).toUpperCase()} ${(t.cook!.started_at ?? '').slice(0, 10)}` } })}>RECALL WHOLE COOK RUN</button>}
+                {!t.grain && t.lot.spawn_source && isBoughtSource(t.lot.spawn_source) && <button type="button" className="btn" onClick={() => set({ recall: { by: 'spawn', id: `${t.lot.spawn_source}|${t.lot.knock_date}`, title: `BOUGHT SPAWN ${sourceLabel(t.lot.spawn_source)} KNOCKED ${t.lot.knock_date}` } })}>RECALL ALL ON THIS BOUGHT SPAWN</button>}
                 {t.grain && <button type="button" className="btn" onClick={() => set({ recall: { by: 'grain', id: (t.master ?? t.grain)!.id, title: `SPAWN ${(t.master ?? t.grain)!.label ?? (t.master ?? t.grain)!.inoculated_on}` } })}>RECALL ALL FROM THIS {t.master ? 'MASTER' : 'SPAWN'}</button>}
                 {t.strain && <button type="button" className="btn" onClick={() => set({ recall: { by: 'strain', id: t.strain!.id, title: `STRAIN ${t.strain!.code}` } })}>RECALL WHOLE STRAIN</button>}
+                {lotBatches(t.lot, db.grains, bd.mixes).map((b) => <button key={`${b.kind}${b.no}`} type="button" className="btn" onClick={() => recallBatch(b.no)}>RECALL {b.kind} BATCH {b.no}</button>)}
               </div>
             </div>
           ))}
@@ -1150,6 +1280,11 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
       {rec && x.recall && (
         <div className="ck-box">
           <div className="section-title">RECALL LIST // {x.recall.title}</div>
+          {x.recall.by === 'batch' && (
+            <div className={recLots.length ? 'dim tiny' : 'lg-warn'} data-testid="batch-lots">
+              {recLots.length ? `LOTS THIS BATCH WENT INTO: ${recLots.map((l) => l.lot_code).join(' ')}. A LOT ONLY SHOWS HERE WHEN THE BATCH NUMBER WAS TYPED ON ITS MIX, ITS GROW BAGS OR ITS GRAIN.` : 'NO LOT CARRIES THIS BATCH NUMBER. IT MAY STILL BE ON THE SHELF, OR THE NUMBER WAS NOT TYPED ON THE MIX, THE BLOCK LOT OR THE GRAIN RUN.'}
+            </div>
+          )}
           <div className="lg-big">
             <div><span>LOTS</span><b>{rec.codes.length}</b></div>
             <div><span>BUYERS</span><b>{rec.rows.length}</b></div>
@@ -1174,7 +1309,7 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
 
 // ---------- what-if planner ----------
 
-function WhatIfTab({ d }: { d: MoneyData }) {
+function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
   const rt = useRates()
   const plan = usePlan()
   const r = useRecords()
@@ -1189,11 +1324,14 @@ function WhatIfTab({ d }: { d: MoneyData }) {
   const [cpb, setCpb] = useState('')
   const [fixed, setFixed] = useState('')
   const [varPct, setVarPct] = useState('60')
+  const [lost, setLost] = useState(String(d.practice.contamTargetPct))
+  const house = useHousehold()
   const [shares, setShares] = useState<Record<string, string>>(() => Object.fromEntries(base.map((s) => [s.key, String(Math.round((s.bags / planBags) * 1000) / 10)])))
   const [prices, setPrices] = useState<Record<string, string>>({})
   const keys = Object.keys(shares)
-  const out = whatIf({
+  const input = {
     bagsPerWeek: num(bags) ?? 0,
+    lostPct: num(lost) ?? 0,
     sellPct: num(sellPct) ?? 0,
     costPerBlock: num(cpb) ?? planPerBlock,
     powerAtPlan: estimateMid(rt),
@@ -1201,14 +1339,25 @@ function WhatIfTab({ d }: { d: MoneyData }) {
     powerVariablePct: num(varPct) ?? 60,
     fixedPerMonth: num(fixed) ?? 0,
     species: keys.map((k) => ({ key: k, sharePct: num(shares[k]) ?? 0, kgPerBlock: figuresFor(k, finished).kgPerBlock, pricePerKg: num(prices[k] ?? '') ?? salePrice(k, 'fresh', rt).price })),
-  })
+  }
+  const out = whatIf(input)
   const fx = d.fx.today.rate
+  const year = Number(d.today.slice(0, 4))
+  // The income goal: each household scenario's monthly need, taxed back to what the farm must clear.
+  const ccss = house.ccssPct ?? 0
+  const goals = house.names.map((name, k) => {
+    const want = houseTotals(house, k).home
+    if (!(want > 0)) return { name, want: null, tax: null, need: null }
+    const tax = goalTax(want, ccss, year)
+    return { name, want, tax, need: bagsForProfit(input, tax.beforeAllYear / 12) }
+  })
   return (
     <div className="lg-stack">
       <div className="ck-box">
         <div className="section-title">WHAT IF // CHANGE A NUMBER, THE RESULT UPDATES</div>
         <div className="ck-fields ck-quick">
           <label className="ck-field"><span>BAGS A WEEK</span><input inputMode="numeric" value={bags} onChange={(e) => setBags(e.target.value)} /></label>
+          <label className="ck-field"><span>BLOCKS LOST % <Guess /></span><input inputMode="decimal" value={lost} onChange={(e) => setLost(e.target.value)} /><em>CONTAMINATION TARGET {d.practice.contamTargetPct}%</em></label>
           <label className="ck-field"><span>% OF CROP SOLD <Guess /></span><input inputMode="decimal" value={sellPct} onChange={(e) => setSellPct(e.target.value)} /><em>{d.settings.wasteLinePct}% WASTE LINE = {100 - d.settings.wasteLinePct}%</em></label>
           <label className="ck-field"><span>SUPPLIES ₡ A BLOCK</span><input inputMode="decimal" value={cpb} placeholder={String(Math.round(planPerBlock))} onChange={(e) => setCpb(e.target.value)} /><em>{cpb ? 'YOUR FIGURE' : `LEDGER PLAN WEEK ${fmtCrc(planPerBlock)}`}{parts.consumables.basis === 'NONE' ? ' (CARGO HAS NO PRICES, SO TOO LOW)' : ''}</em></label>
           <label className="ck-field"><span>OTHER FIXED ₡ A MONTH</span><input inputMode="decimal" value={fixed} placeholder="0" onChange={(e) => setFixed(e.target.value)} /><em>ACCOUNTANT, PERMITS, WAGES NOT PER BLOCK</em></label>
@@ -1252,6 +1401,41 @@ function WhatIfTab({ d }: { d: MoneyData }) {
         </div>
         {out.breakEvenBags === null && <div className="lg-warn">AT THIS MIX AND THESE PRICES EACH BAG COSTS MORE THAN IT SELLS FOR.</div>}
         <div className="dim tiny">US$ AT TODAY&apos;S RATE ₡{fx} (A PLAN, NOT A RECORD). NOTHING HERE IS SAVED.</div>
+        <div className="dim tiny">₡/KG HERE IS WHAT YOU KEEP AFTER IVA. A BUSINESS PAYS THE IVA ON TOP. AT THE FERIA THE IVA IS INSIDE THE FINAL PRICE, SO FOR FERIA KILOS USE THE FINAL PRICE DIVIDED BY {(1 + DEFAULT_IVA_PCT / 100).toFixed(2)}.</div>
+      </div>
+      <div className="ck-box">
+        <div className="section-title">INCOME GOAL // FROM WHAT YOU NEED TO TAKE HOME, BACK TO BAGS A WEEK</div>
+        <div className="dim tiny">
+          EACH SCENARIO OF THE HOUSEHOLD BUDGET, WITH CCSS AND INCOME TAX ADDED, AT THE MIX, PRICES, LOSSES, % SOLD AND COSTS YOU SET ABOVE. PUT FARM OVERHEADS IN "OTHER FIXED" ABOVE.{' '}
+          <button type="button" className="ck-link" onClick={() => set({ tab: 'HOME' })}>OPEN HOUSEHOLD BUDGET</button>
+        </div>
+        <div className="rc-wrap">
+          <table className="lg-table rc-table">
+            <thead><tr><th>GOAL</th><th>IN HAND / MONTH</th><th>INCOME TAX / YEAR</th><th>CCSS / YEAR</th><th>FARM MUST CLEAR / MONTH</th><th>BAGS / WEEK</th><th>KG TO SELL / WEEK</th><th>STEAM CARTS / WEEK</th></tr></thead>
+            <tbody>
+              {goals.map((g) => (
+                <tr key={g.name}>
+                  <td>{g.name}</td>
+                  {g.want === null || g.tax === null ? <td colSpan={7} className="dim">NOTHING TYPED IN HOUSEHOLD BUDGET YET</td> : (
+                    <>
+                      <td>{fmtCrc(g.want)}</td>
+                      <td>{fmtCrc(g.tax.incomeTaxYear)}</td>
+                      <td>{ccss ? fmtCrc(g.tax.ccssYear) : 'NOT SET'}</td>
+                      <td>{fmtCrc(g.tax.beforeAllYear / 12)} <small>({g.tax.effectivePct.toFixed(0)}% GOES TO TAX{ccss ? ' + CCSS' : ''})</small></td>
+                      <td className={g.need === null ? 'lg-warn-text' : ''}>{g.need === null ? 'NEVER AT THESE NUMBERS' : g.need.bags}</td>
+                      <td>{g.need === null ? '--' : kgF(g.need.out.soldKgWeek)}</td>
+                      <td>{g.need === null ? '--' : Math.ceil(g.need.bags / CART_BLOCKS)}</td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {goals.some((g) => g.need && g.need.bags > (num(bags) ?? 0)) && <div className="dim tiny">THE PLAN ABOVE IS {num(bags) ?? 0} BAGS A WEEK. A GOAL THAT NEEDS MORE CAN ALSO BE REACHED BY SELLING MORE OF THE CROP, LOSING FEWER BLOCKS OR A BETTER PRICE: CHANGE THOSE ABOVE AND WATCH THIS TABLE.</div>}
+        <div className="dim tiny">
+          INCOME TAX: PERSONA FISICA BANDS FOR {goals.find((g) => g.tax)?.tax?.bandsYear ?? year}{goals.find((g) => g.tax)?.tax?.bandsExact === false ? ` (NO TABLE FOR ${year} YET: THE NEWEST IS USED)` : ''}, ON A FULL YEAR OF PROFIT. CCSS IS TAKEN OFF BEFORE INCOME TAX. A PLAN, NOT TAX ADVICE: YOUR ACCOUNTANT FILES THE REAL FIGURES.
+        </div>
       </div>
     </div>
   )

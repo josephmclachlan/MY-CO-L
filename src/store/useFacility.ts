@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { pestReminders, type PestEntry } from '../lib/pests'
 import { useStore, useTable } from './StoreContext'
 import { useCargo } from './useCargo'
 import { usePractice } from './usePractice'
@@ -27,6 +28,10 @@ import { saveFacility } from '../lib/facilityActions'
 import { bankStatus } from '../lib/bank'
 import { board, todayList } from '../lib/mission'
 import { owed } from '../lib/money'
+import { alertText, alerts, calendar, type ComplianceItem, type Filing } from '../lib/compliance'
+import { useRole } from '../settings/RoleContext'
+import { dayGap as daysOpen, followText, followUps, type Buyer, type BuyerLog } from '../lib/buyers'
+import { OPEN_NAG_DAYS, incidentLabel, incidentStats, type Incident } from '../lib/incidents'
 import type { Sale } from '../lib/trade'
 import type { BlockLot, Culture, GrainRun, Strain } from '../lib/xeno'
 import type { LotLoss } from '../lib/hazard'
@@ -90,6 +95,13 @@ export function useReminders() {
   const checks = useTable<ViabilityCheck>('viability_checks')
   const tests = useTable<BankTest>('bank_tests')
   const sales = useTable<Sale>('sales')
+  const filings = useTable<Filing>('tax_filings')
+  const dates = useTable<ComplianceItem>('compliance_items')
+  const buyers = useTable<Buyer>('buyers')
+  const buyerLog = useTable<BuyerLog>('buyer_log')
+  const incidents = useTable<Incident>('incidents')
+  const pests = useTable<PestEntry>('pest_log')
+  const role = useRole()
   const practice = usePractice()
   const cargo = useCargo()
   const reminders = useMemo(() => {
@@ -110,11 +122,17 @@ export function useReminders() {
       clean: f.cleanDue,
       checks: f.checkDue,
       owed: ow.buyers.map((b2) => ({ buyer: b2.buyer, crc: b2.crc, days: b2.days })),
+      tax: role.money ? alerts(calendar({ today: f.today, filings, items: dates })).map((r) => ({ key: r.key, text: alertText(r), warn: r.state === 'OVERDUE' && !r.habit, due: r.due })) : [],
+      follow: role.money ? followUps(buyers, buyerLog, f.today, 0).map((x) => ({ key: x.entry.id, text: followText(x), warn: x.left < 0, due: x.entry.follow_up_on as string })) : [],
+      incidents: role.money
+        ? incidentStats(incidents, f.today).open.filter((n) => daysOpen(n.day, f.today) >= OPEN_NAG_DAYS).map((n) => ({ key: n.id, text: `${incidentLabel(n.kind)} OF ${n.day} IS STILL OPEN: FIX THE CAUSE, THEN MARK IT FIXED`, due: n.day }))
+        : [],
+      pests: pestReminders(pests, f.today),
       custom: f.custom,
       openCut: f.summary.open,
       now: f.now,
     })
-  }, [f.today, f.settings, f.board, f.waterDue, f.cleanDue, f.checkDue, f.custom, f.summary.open, f.now, lots, losses, harvests, cultures, grain, strains, checks, tests, sales, practice, cargo.rows])
+  }, [f.today, f.settings, f.board, f.waterDue, f.cleanDue, f.checkDue, f.custom, f.summary.open, f.now, lots, losses, harvests, cultures, grain, strains, checks, tests, sales, practice, cargo.rows, filings, dates, role.money, buyers, buyerLog, incidents, pests])
   // Climate alarms from ATMOSPHERICS (the power cut is already the first reminder).
   const sens = useSensors()
   const all = useMemo(() => {

@@ -2,17 +2,21 @@
 // Pure functions, covered by ledger.test.ts. Screens only draw what this returns.
 //
 // A lot's cost has five parts, each tagged ACTUAL (from logged data), ESTIMATE (from the plan) or NONE:
-//   CONSUMABLES   CARGO use moves in the knock week at the item's last price, else the run plan at last price
+//   CONSUMABLES   CARGO use moves in the knock week at the item's last price, else the run plan at last price,
+//                 plus BOUGHT SPAWN at the spawn calculator's price for each lot's spawn line (review 6 Dec 2026)
 //   COOK ENERGY   PROPULSION runs in the knock week (linked lots first), else the week's planned cooks
 //   ROOM ENERGY   the month's ICE bill less its cook runs, shared by bag-days in the rooms
 //   LABOUR        hours from labour_entries x the hourly rate (switch and rate in LEDGER)
 //   WEAR          optional ₡ per block
 
 import { LB_KG, WEEK_BAGS, YIELD_LB, roomDays } from '../data/ledger'
-import { averageSplit, weekSplit } from '../data/cropplan'
+import { averageSplit, weekLines, lineSpecies } from '../data/cropplan'
 import { estimateMid, rates } from './rates'
 import { plannedPeaks, segKwh, type CookRun } from './cook'
 import { runLines } from './stockplan'
+import { lotRows, spawnNeed } from './spawnbuy'
+import type { CalcSettings } from './spawncalc'
+import type { PlanLine } from '../data/spawnsources'
 import type { Item, Move, Price } from './cargo'
 import type { Row } from './store'
 import type { LotLoss } from './hazard'
@@ -52,6 +56,8 @@ export interface LedgerLot {
   knock_date: string
   status: string
   cook_run_id?: string | null
+  /** The spawn line the blocks were knocked with (src/data/spawnsources.ts). Older lots lack it: the crop plan's lines for the species stand in. */
+  spawn_source?: string | null
 }
 
 export interface LedgerPrefs {
@@ -60,7 +66,7 @@ export interface LedgerPrefs {
   wearOn: boolean
   wearPerBlock: number | null
 }
-export const DEFAULT_LEDGER_PREFS: LedgerPrefs = { labourOn: true, rate: null, wearOn: false, wearPerBlock: null }
+export const DEFAULT_LEDGER_PREFS: LedgerPrefs = { labourOn: false, rate: null, wearOn: true, wearPerBlock: null }
 
 export type Basis = 'ACTUAL' | 'ESTIMATE' | 'MIXED' | 'NONE'
 export interface Part {
@@ -124,6 +130,8 @@ export interface LedgerInput {
   bills: EnergyBill[]
   labour: LabourEntry[]
   prefs: LedgerPrefs
+  /** Spawn calculator settings and crop plan lines for the bought-spawn cost. Left out: this device's saved ones. */
+  spawn?: { settings?: CalcSettings; planLines?: PlanLine[] }
 }
 
 export interface Ledger {
@@ -196,7 +204,8 @@ export function planWeekCookCrc(): number {
 
 /** Bag-days in the rooms in a month of a full 130-bag farm (steady state). */
 export function planBagDaysPerMonth(): number {
-  return averageSplit().reduce((n, s) => n + (s.bags * roomDays(s.key)) / 7, 0) * DAYS_PER_MONTH
+  // The same days the ledger counts for a lot (see window): substrate day to the last pick, in whole days.
+  return averageSplit().reduce((n, s) => n + (s.bags * (Math.ceil(roomDays(s.key)) + 1)) / 7, 0) * DAYS_PER_MONTH
 }
 
 /** Room energy per bag-day for a month with no bill: the package estimate less planned cooks, over a full farm. */
@@ -269,9 +278,11 @@ export function buildLedger(inp: LedgerInput, speciesName: (key: string) => stri
   // ---- consumables ----
   const price = lastPrices(inp.prices)
   const codeToId = new Map(inp.items.filter((i) => i.code).map((i) => [i.code as string, i.id]))
+  // Bought spawn is costed on its own (below), so its stock moves stay out of the pool and are never counted twice.
+  const spawnItem = codeToId.get('SPAWN')
   const useByWeek = new Map<string, { crc: number; unpriced: number; n: number }>()
   for (const m of inp.moves) {
-    if (!(Number(m.qty) < 0) || m.reason === 'count') continue
+    if (!(Number(m.qty) < 0) || m.reason === 'count' || m.item_id === spawnItem) continue
     const w = weekOf(dayOf(m.moved_at))
     const u = useByWeek.get(w) ?? { crc: 0, unpriced: 0, n: 0 }
     const p = price.get(m.item_id)
@@ -282,6 +293,9 @@ export function buildLedger(inp: LedgerInput, speciesName: (key: string) => stri
   }
   for (const [w, u] of useByWeek) if (!byWeek.has(w)) unallocated.consumables += u.crc
   for (const [w, wl] of byWeek) {
+    // What the week's lots need in spawn: bought kilos per spawn line, and the blocks on spawn made here.
+    const rowsOf = (l: LedgerLot) => lotRows([l], inp.spawn?.planLines)
+    const need = spawnNeed(wl.flatMap(rowsOf), inp.spawn?.settings)
     const u = useByWeek.get(w)
     let pool: Part
     if (u && u.n > 0) {
@@ -289,9 +303,8 @@ export function buildLedger(inp: LedgerInput, speciesName: (key: string) => stri
     } else {
       let crc = 0
       let missing = 0
-      const bySp = new Map<string, number>()
-      for (const l of byWeek.get(w) ?? []) bySp.set(l.species_key, (bySp.get(l.species_key) ?? 0) + Number(l.bag_count))
-      for (const line of runLines(weekBags(w), { split: [...bySp].map(([key, bags]) => ({ key, bags })) })) {
+      for (const line of runLines(weekBags(w), { split: need.own, bought: { blocks: need.boughtBlocks, kg: need.boughtKg } })) {
+        if (line.code === 'SPAWN') continue
         const id = codeToId.get(line.code)
         const p = id ? price.get(id) : undefined
         if (p === undefined) missing++
@@ -300,6 +313,22 @@ export function buildLedger(inp: LedgerInput, speciesName: (key: string) => stri
       pool = missing && crc === 0 ? part(0, 'NONE', ['NO PRICES IN CARGO YET']) : part(crc, 'ESTIMATE', ['NO STOCK MOVES THIS WEEK: RUN PLAN AT LAST PRICE', ...(missing ? [`${missing} PLAN ITEM(S) HAVE NO PRICE`] : [])])
     }
     for (const [l, crc] of share(pool.crc, wl, (x) => Number(x.bag_count))) addPart(parts.get(l.id)!.consumables, { ...pool, crc })
+
+    // Bought spawn: whole bags per spawn line over the week, each lot pays for its blocks on that line.
+    // Price: the spawn calculator's (catalogue or typed, with IVA where it is extra), else CARGO's last SPAWN price.
+    const cargoSpawn = spawnItem ? price.get(spawnItem) : undefined
+    for (const l of wl) {
+      let crc = 0
+      let unpriced = false
+      for (const r of rowsOf(l)) {
+        const b = need.bought.find((x) => x.source === r.source)
+        if (!b || b.blocks <= 0) continue
+        const lineCrc = b.crc ?? (cargoSpawn !== undefined ? b.kg * cargoSpawn : null)
+        if (lineCrc === null) unpriced = true
+        else crc += (lineCrc * r.blocks) / b.blocks
+      }
+      if (crc > 0 || unpriced) addPart(parts.get(l.id)!.consumables, part(crc, crc > 0 ? 'ESTIMATE' : 'NONE', [unpriced ? 'BOUGHT SPAWN HAS NO PRICE: TYPE ONE IN THE SPAWN CALCULATOR' : 'BOUGHT SPAWN AT THE SPAWN CALCULATOR PRICE, WHOLE 500 G BAGS']))
+    }
   }
 
   // ---- cook energy ----
@@ -429,7 +458,8 @@ export function buildLedger(inp: LedgerInput, speciesName: (key: string) => stri
 
 /** A standard 130-bag week, all estimates: what the cost should look like before any data exists. */
 export function planWeek(inp: Pick<LedgerInput, 'items' | 'prices' | 'prefs'>, knock: string, speciesName?: (k: string) => string, fxRate?: (day: string) => number): WeekCost {
-  const lots: LedgerLot[] = weekSplit(knock).map((s) => ({ id: `plan-${s.key}`, lot_code: 'PLAN', species_key: s.key, bag_count: s.bags, knock_date: knock, status: 'incubating' }))
+  // One lot per spawn line, so each species carries the cost of its own spawn (white and grey oyster merge as blue).
+  const lots: LedgerLot[] = weekLines(knock).filter((x) => x.blocks > 0).map((x) => ({ id: `plan-${x.id}`, lot_code: 'PLAN', species_key: lineSpecies(x), bag_count: x.blocks, knock_date: knock, status: 'incubating', spawn_source: x.source }))
   const l = buildLedger({ ...inp, lots, losses: [], harvests: [], moves: [], cooks: [], bills: [], labour: [] }, speciesName, fxRate)
   return l.weeks[0]
 }

@@ -1,16 +1,17 @@
 // STANDING ORDERS and HARVEST FORECAST (build G5). Pure functions: no React, no store. Screens hand in rows.
 //
 // Rules from Joseph (6 Nov 2026): every buyer pays cash on delivery (no credit terms, so there is no terms field);
-// one buyer should not be more than 30% of the week's orders (30% is unconfirmed, a setting); money is kept in
+// one buyer should not be more than 30% of the week's orders (Joseph confirmed 30%, 6 Nov 2026; a setting); money is kept in
 // colones and US$ is shown at the day's own rate; the spare-block buffer is kept back from what is promised.
 //
 // Where the forecast numbers come from (shown on screen):
 //  - kg per block and days from knock to first pick: the farm's own finished lots once there are 3 or more of that
 //    species (OWN), else Catawba's real picks (CATAWBA).
-//  - days of picking after the first pick: LEDGER's picking days (7 for most, 21 for lion's mane), a GUESS.
+//  - days of picking after the first pick: LEDGER's picking days, from Catawba's harvest log (a GUESS only for species it lacks).
 //  - kg still to come = expected kg of the lot minus what was already picked, spread evenly over the pick window.
 
 import type { Row } from './store'
+import { DEFAULT_IVA_PCT, ivaModeFor, withIva, type IvaSplit } from './iva'
 import type { Channel } from '../data/ledger'
 import { ROOM_DAYS, ROOM_DAYS_OTHER } from '../data/ledger'
 import { addDays, daysBetween, parseDay, type BlockLot } from './xeno'
@@ -199,15 +200,16 @@ export const capReachable = (buyers: number, capPct: number) => buyers * capPct 
 
 // ---------- the harvest forecast ----------
 
-/** Finished lots of one species before the farm's own figures replace Catawba's. GUESS. */
-export const OWN_MIN_LOTS = 3
+/** Finished lots of one species before the farm's own figures replace Catawba's.
+ *  Joseph, 6 Dec 2026: 5 runs per species (was a guess of 3). RUN TRENDS > PROJECT uses the same number (runstats.ts MIN_RUNS). */
+export const OWN_MIN_LOTS = 5
 
 export interface Figures {
   kgPerBlock: number | null
   firstDays: number
   pickDays: number
   src: 'OWN' | 'CATAWBA' | 'NONE'
-  /** The picking days are a guess either way. */
+  /** True when the species has no Catawba picking days (the fallback is used). */
   pickGuess: boolean
 }
 
@@ -225,7 +227,7 @@ export function figuresFor(species: string, finished: LotRecord[]): Figures {
       firstDays: Math.round(first ?? ex.firstDays ?? ROOM_DAYS_OTHER.first),
       pickDays,
       src: 'OWN',
-      pickGuess: true,
+      pickGuess: !known,
     }
   }
   return {
@@ -233,7 +235,7 @@ export function figuresFor(species: string, finished: LotRecord[]): Figures {
     firstDays: Math.round(ex.firstDays ?? (known ?? ROOM_DAYS_OTHER).first),
     pickDays,
     src: ex.kgPerBlock === null ? 'NONE' : 'CATAWBA',
-    pickGuess: true,
+    pickGuess: !known,
   }
 }
 
@@ -505,6 +507,15 @@ export function fillRate(lines: OrderLine[], sales: OrderSale[]): Fill {
 /** Value of a week's orders in colones. */
 export const weekValue = (lines: OrderLine[]) => lines.reduce((n, l) => n + l.crc, 0)
 
+/**
+ * What to collect at the door for one line. The order's price is per kilo BEFORE IVA for a restaurant, hotel or
+ * shop (the IVA goes on top) and the final price for anyone else (the IVA is inside). Same rule as the sale that
+ * DELIVERED saves, so the pick sheet and the sale never disagree.
+ */
+export const lineToPay = (l: Pick<OrderLine, 'crc' | 'order'>, ivaPct: number = DEFAULT_IVA_PCT): IvaSplit => withIva(l.crc, ivaModeFor(l.order.channel, ivaPct), ivaPct)
+/** Cash to collect for a set of lines, IVA included. */
+export const weekToCollect = (lines: OrderLine[], ivaPct: number = DEFAULT_IVA_PCT) => lines.reduce((n, l) => n + lineToPay(l, ivaPct).total, 0)
+
 // ---------- WhatsApp text: availability and price list ----------
 
 export type Lang = 'EN' | 'ES'
@@ -562,12 +573,15 @@ export interface WhatsIn {
   farm: string
   /** Species names in Spanish; falls back to the English name. */
   nameEs?: (species: string) => string
+  /** The list goes to businesses, who pay the price plus IVA. Above 0, each price also shows with the IVA on top. */
+  ivaPct?: number
 }
 
 /** The message to paste into WhatsApp. Prices in colones, cash on delivery. */
 export function whatsappText(i: WhatsIn): string {
   const d = parseDay(i.week)
   const es = i.lang === 'ES'
+  const pct = i.ivaPct && i.ivaPct > 0 ? i.ivaPct : 0
   const date = es ? `${d.getDate()} de ${MONTHS_ES[d.getMonth()]}` : `${d.getDate()} ${MONTHS_EN[d.getMonth()]}`
   const lines: string[] = []
   lines.push(es ? `${i.farm}: hongos frescos` : `${i.farm}: fresh mushrooms`)
@@ -577,8 +591,13 @@ export function whatsappText(i: WhatsIn): string {
     lines.push(es ? 'Disponible esta semana (kg aproximados):' : 'Available this week (kg are approximate):')
     for (const o of i.offers) {
       const nm = es ? i.nameEs?.(o.species) ?? o.name : o.name
-      const price = o.price ? `${crcText(o.price, i.lang)}/kg` : es ? 'precio a consultar' : 'price on request'
+      const full = o.price && pct > 0 ? ` + IVA (${crcText(withIva(o.price, 'top', pct).total, i.lang)})` : ''
+      const price = o.price ? `${crcText(o.price, i.lang)}/kg${full}` : es ? 'precio a consultar' : 'price on request'
       lines.push(`- ${nm}: ${kgText(o.kg)} kg, ${price}`)
+    }
+    if (pct > 0 && i.offers.some((o) => o.price)) {
+      lines.push('')
+      lines.push(es ? `Precios por kilo más ${pct}% de IVA. Entre paréntesis: el precio con IVA.` : `Prices are per kilo plus ${pct}% IVA. In brackets: the price with IVA.`)
     }
   } else {
     lines.push(es ? 'Esta semana no hay producto libre para nuevos pedidos.' : 'Nothing free for new orders this week.')
@@ -590,7 +609,7 @@ export function whatsappText(i: WhatsIn): string {
 }
 
 /** A plain-text pick and pack sheet for one week (copy to a note or print). */
-export function pickSheetText(week: string, plan: SpeciesWeek[], lines: OrderLine[], nameOf: (species: string) => string): string {
+export function pickSheetText(week: string, plan: SpeciesWeek[], lines: OrderLine[], nameOf: (species: string) => string, ivaPct: number = DEFAULT_IVA_PCT): string {
   const out: string[] = [`PICK AND PACK // WEEK OF ${week}`, PAYMENT_RULE, '']
   out.push('PICK')
   for (const p of plan.filter((r) => r.ordersKg > 0 || r.forecastKg > 0)) {
@@ -603,7 +622,11 @@ export function pickSheetText(week: string, plan: SpeciesWeek[], lines: OrderLin
       day = l.deliveryOn
       out.push(`${DAY_NAMES[l.order.day_of_week - 1]} ${day}`)
     }
-    out.push(`  ${l.order.buyer.toUpperCase()}: ${round2(l.kg)} KG ${nameOf(l.order.species_key)} ${l.order.form.toUpperCase()} @ ₡${Math.round(l.order.price_crc_per_kg)}/KG = ₡${l.crc}`)
+    const v = lineToPay(l, ivaPct)
+    // Business: the IVA goes on top, so the cash to collect is more than kg x price. Others: the price is final.
+    const pay = v.iva > 0 && v.total > l.crc ? ` + IVA ₡${v.iva} = COLLECT ₡${v.total}` : v.iva > 0 ? ` (COLLECT ₡${v.total}, IVA ₡${v.iva} INSIDE)` : ''
+    out.push(`  ${l.order.buyer.toUpperCase()}: ${round2(l.kg)} KG ${nameOf(l.order.species_key)} ${l.order.form.toUpperCase()} @ ₡${Math.round(l.order.price_crc_per_kg)}/KG = ₡${l.crc}${pay}`)
   }
+  if (lines.some((x) => x.kg > 0)) out.push('', `CASH TO COLLECT THIS WEEK: ₡${weekToCollect(lines.filter((x) => x.kg > 0), ivaPct)}`)
   return out.join('\n')
 }

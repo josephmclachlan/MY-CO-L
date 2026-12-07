@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStationTabs } from '../nav/StationContext'
 import { useApp } from '../settings/AppContext'
+import { useMoneySettings } from '../store/useMoney'
 import { useStore } from '../store/StoreContext'
 import { Select } from '../components/Select'
 import { PickInput } from '../components/PickInput'
@@ -35,7 +36,9 @@ import {
   offers,
   orderLines,
   orderState,
+  lineToPay,
   pickSheetText,
+  weekToCollect,
   round2,
   weekValue,
   whatsappText,
@@ -48,6 +51,7 @@ import {
 } from '../lib/orders'
 import { holdFor, owed } from '../lib/money'
 import type { Sale } from '../lib/trade'
+import { SPANISH_ON } from '../lib/i18n'
 import { changeTerms, createOrder, deleteOrder, deliverAll, deliverLine, endOrder, restartOrder, setNote, setWeekKg } from '../lib/ordersActions'
 
 // STANDING ORDERS: what each buyer takes every week, the 1-3 week harvest forecast from the lots in the rooms,
@@ -671,6 +675,7 @@ const STATUS_TEXT = (p: SpeciesWeek) =>
 
 function PickTab({ d, say, rate }: { d: OrdersData; say: Say; rate: (day: string) => number }) {
   const store = useStore()
+  const ivaPct = useMoneySettings().ivaPct
   const run = useRun(say)
   // A line set to 0 kg after it was delivered stays on the list, so the delivery is not hidden.
   const live = d.lines.filter((l) => l.kg > 0 || deliveredFor(l, d.sales).length > 0)
@@ -683,7 +688,7 @@ function PickTab({ d, say, rate }: { d: OrdersData; say: Say; rate: (day: string
     return [...m.entries()]
   }, [live])
   const [msg, setMsg] = useState('')
-  const copy = async () => setMsg((await copyText(pickSheetText(d.week, d.plan, d.lines, sp))) ? 'PICK SHEET COPIED' : 'COULD NOT COPY. SELECT THE TEXT BY HAND.')
+  const copy = async () => setMsg((await copyText(pickSheetText(d.week, d.plan, d.lines, sp, ivaPct))) ? 'PICK SHEET COPIED' : 'COULD NOT COPY. SELECT THE TEXT BY HAND.')
   const rows = d.plan.filter((p) => p.ordersKg > 0 || p.supplyKg > 0)
   return (
     <div className="lg-stack">
@@ -729,13 +734,14 @@ function PickTab({ d, say, rate }: { d: OrdersData; say: Say; rate: (day: string
           <div key={day} className="od-day">
             <div className="od-dayhead">
               <b>{DAY_NAMES[ls[0].order.day_of_week - 1]} {day}</b>
-              <span className="dim">{fmtCrc(weekValue(ls))} // {fmtUsd(weekValue(ls), rate(day))} AT ₡{rate(day)}</span>
+              <span className="dim">{fmtCrc(weekValue(ls))} // {fmtUsd(weekValue(ls), rate(day))} AT ₡{rate(day)}{weekToCollect(ls, ivaPct) !== weekValue(ls) ? ` // COLLECT ${fmtCrc(weekToCollect(ls, ivaPct))} WITH IVA` : ''}</span>
               <button type="button" className="btn" disabled={ls.every((l) => deliveredFor(l, d.sales).length > 0)} onClick={() => void run(async () => void (await deliverAll(store, ls, d.sales)), `${DAY_NAMES[ls[0].order.day_of_week - 1]} ${day}: ALL DELIVERED`)}>DELIVER ALL</button>
             </div>
-            {ls.map((l) => <PackLine key={l.order.id} l={l} sales={d.sales} say={say} now={d.now} />)}
+            {ls.map((l) => <PackLine key={l.order.id} l={l} sales={d.sales} say={say} now={d.now} ivaPct={ivaPct} />)}
           </div>
         ))}
         {dried.length > 0 && <div className="dim tiny">DRIED ORDERS ({dried.length}, {kgF(dried.reduce((n, l) => n + l.kg, 0))} KG) COME FROM THE DRYER, NOT FROM THE FRESH FORECAST. CHECK THE DRIED STOCK BEFORE YOU PROMISE THEM.</div>}
+        <div className="dim tiny">RESTAURANTS, HOTELS AND SHOPS PAY THE ORDER PRICE PLUS {ivaPct}% IVA: THE LAST FIGURE ON THE LINE IS THE CASH TO COLLECT. EVERYONE ELSE PAYS THE ORDER PRICE, IVA INSIDE.</div>
         <div className="dim tiny">DELIVER = LOGS A SALE IN TRADE AT THE ORDER PRICE, PAID ON THE SPOT (CASH ON DELIVERY). TYPE THE REAL KG IF IT WAS DIFFERENT. UNDO REVERSES IT. {fresh.length} FRESH LINES.</div>
         <div className="lg-btns">
           <button type="button" className="btn" onClick={() => void copy()}>COPY PICK SHEET</button>
@@ -746,7 +752,7 @@ function PickTab({ d, say, rate }: { d: OrdersData; say: Say; rate: (day: string
   )
 }
 
-function PackLine({ l, sales, say, now }: { l: OrderLine; sales: OrdersData['sales']; say: Say; now: string }) {
+function PackLine({ l, sales, say, now, ivaPct }: { l: OrderLine; sales: OrdersData['sales']; say: Say; now: string; ivaPct: number }) {
   const store = useStore()
   const run = useRun(say)
   const done = deliveredFor(l, sales)
@@ -771,7 +777,7 @@ function PackLine({ l, sales, say, now }: { l: OrderLine; sales: OrdersData['sal
       <span className="od-who">{o.buyer.toUpperCase()}{o.confirmed ? '' : ' ?'}{l.deliveryOn < now && <em className="od-tag over"> OVERDUE</em>}{hold && <em className="od-tag over" title={`Owes ₡${Math.round(hold.crc).toLocaleString('en-US')} since ${hold.oldest}. Cash on delivery: no delivery until paid.`}> ON HOLD: OWES {fmtCrc(hold.crc)}</em>}</span>
       <span>{sp(o.species_key)}{o.form === 'dried' ? ' DRIED' : ''}</span>
       <span>{round2(l.kg)} KG @ {fmtCrc(Number(o.price_crc_per_kg))}</span>
-      <span>{fmtCrc(l.crc)}</span>
+      <span data-testid="pack-pay">{(() => { const v = lineToPay(l, ivaPct); return v.total > l.crc ? `${fmtCrc(l.crc)} + IVA ${fmtCrc(v.iva)} = ${fmtCrc(v.total)}` : v.iva > 0 ? `${fmtCrc(l.crc)} (IVA INSIDE)` : fmtCrc(l.crc) })()}</span>
       <span className="od-do">
         <input inputMode="decimal" aria-label={`KG delivered to ${o.buyer}`} value={kg} onChange={(e) => setKg(e.target.value)} />
         <button type="button" className="btn" onClick={() => void run(() => deliverLine(store, l, sales, num(kg) ?? NaN), `${o.buyer.toUpperCase()}: DELIVERED ${kg} KG`)}>DELIVERED</button>
@@ -786,7 +792,8 @@ function ListTab({ d, x, set, say }: { d: OrdersData; x: OrdersState; set: SetOr
   const { sound } = useApp()
   const [edited, setEdited] = useState<{ key: string; text: string } | null>(null)
   const offs = useMemo(() => offers(d.plan, (s) => salePrice(s, 'fresh').price, (s) => nice(sp(s))), [d.plan])
-  const text = useMemo(() => whatsappText({ lang: x.lang, week: d.week, offers: offs, farm: STATION.company, nameEs: (s) => NAME_ES[s] ?? nice(sp(s)) }), [x.lang, d.week, offs])
+  const ivaPct = useMoneySettings().ivaPct
+  const text = useMemo(() => whatsappText({ lang: SPANISH_ON ? x.lang : 'EN', week: d.week, offers: offs, farm: STATION.company, nameEs: (s) => NAME_ES[s] ?? nice(sp(s)), ivaPct }), [x.lang, d.week, offs, ivaPct])
   const key = `${x.lang}|${d.week}|${text}`
   const shown = edited && edited.key === key ? edited.text : text
   const [msg, setMsg] = useState('')
@@ -813,10 +820,10 @@ function ListTab({ d, x, set, say }: { d: OrdersData; x: OrdersState; set: SetOr
       </div>
       <div className="ck-box">
         <div className="section-title">MESSAGE</div>
-        <div className="lg-btns" role="group" aria-label="Language">
+        {SPANISH_ON && <div className="lg-btns" role="group" aria-label="Language">
           {(['EN', 'ES'] as Lang[]).map((l) => <button key={l} type="button" className={`btn ${x.lang === l ? 'on' : ''}`} aria-pressed={x.lang === l} onClick={() => (sound.chirp(), set({ lang: l }))}>{l === 'EN' ? 'ENGLISH' : 'ESPAÑOL'}</button>)}
-        </div>
-        {x.lang === 'ES' && <div className="dim tiny">SPANISH NAMES AND WORDING ARE A GUESS: READ THEM BEFORE SENDING. <Guess /></div>}
+        </div>}
+        {SPANISH_ON && x.lang === 'ES' && <div className="dim tiny">SPANISH NAMES AND WORDING ARE A GUESS: READ THEM BEFORE SENDING. <Guess /></div>}
         <label className="ck-field">
           <span>EDIT IT IF YOU LIKE, THEN COPY</span>
           <textarea className="od-text" aria-label="WhatsApp message" rows={Math.min(14, shown.split('\n').length + 1)} value={shown} onChange={(e) => setEdited({ key, text: e.target.value })} />
@@ -835,13 +842,13 @@ function ListTab({ d, x, set, say }: { d: OrdersData; x: OrdersState; set: SetOr
 // ---------- guesses ----------
 
 const GUESS_LIST = [
-  'THE 30% ONE-BUYER CAP: JOSEPH SAID 30% BUT MARKED IT UNCONFIRMED. SHARE = A BUYER\'S ₡ VALUE OF THE WEEK\'S ORDERS / ALL ORDERS. NEAR = 80% OF THE CAP. YOU CAN CHANGE THE CAP ON THE ORDERS SCREEN. A WARNING NEVER BLOCKS A SAVE.',
+  'THE 30% ONE-BUYER CAP: CONFIRMED BY YOU, 6 NOV 2026. SHARE = A BUYER\'S ₡ VALUE OF THE WEEK\'S ORDERS / ALL ORDERS. NEAR = 80% OF THE CAP. YOU CAN CHANGE THE CAP ON THE ORDERS SCREEN. A WARNING NEVER BLOCKS A SAVE.',
   'UNCONFIRMED ORDERS STILL COUNT IN THE PICK LIST (SAFER TO GROW FOR THEM). THEY ARE SHOWN WITH A ? AND SPLIT OUT IN THE TOTALS.',
   'THERE IS NO PAYMENT-TERMS FIELD ANYWHERE: EVERY ORDER IS CASH ON DELIVERY (JOSEPH, 6 NOV 2026). DELIVERING A LINE LOGS A SALE PAID ON THE DAY.',
   'DELIVERY DAY DEFAULTS TO FRIDAY (SELLING DAYS ARE FRIDAY AND SATURDAY). EVERY ORDER CAN HAVE ITS OWN DAY.',
   'AN ORDER\'S PRICE IS FIXED WHEN YOU SAVE IT (THE LIST PRICE AT THAT TIME). A CHANGE OF KG, PRICE OR DAY STARTS FROM A MONDAY AND LEAVES EARLIER WEEKS ON THE OLD TERMS.',
-  'PICKING DAYS AFTER THE FIRST PICK ARE LEDGER\'S GUESS: 7 DAYS FOR MOST SPECIES, 21 FOR LION\'S MANE. KG TO COME IS SPREAD EVENLY OVER THEM (NO SEPARATE FLUSH 1 / FLUSH 2 BUMP).',
-  'KG PER BLOCK AND DAYS TO FIRST PICK USE CATAWBA\'S REAL PICKS UNTIL THE FARM HAS 3 FINISHED LOTS OF A SPECIES, THEN THE FARM\'S OWN AVERAGE.',
+  'PICKING DAYS AFTER THE FIRST PICK COME FROM CATAWBA\'S HARVEST LOG (YOUR CALL, 9 NOV 2026): 3 FOR BLUE AND COMB TOOTH, 4 FOR LION\'S MANE AND PINK, 6 FOR GOLDEN; 5 FOR A SPECIES CATAWBA DOES NOT GROW. KG TO COME IS SPREAD EVENLY OVER THEM (ONE FLUSH, AS AT CATAWBA).',
+  'KG PER BLOCK AND DAYS TO FIRST PICK USE CATAWBA\'S REAL PICKS UNTIL THE FARM HAS 5 FINISHED LOTS OF A SPECIES, THEN THE FARM\'S OWN AVERAGE.',
   'A LOT WHOSE WINDOW IS OVER WITH NOTHING PICKED IS COUNTED AS STARTING TODAY AND FLAGGED LATE. A LOT WITH PICKS AND A FINISHED WINDOW IS TREATED AS FINISHING: NOTHING MORE IS COUNTED.',
   'THE SPARE-BLOCK BUFFER (SETTING, 5%) IS KEPT BACK FROM WHAT IS PROMISED: PROMISABLE = SUPPLY - 5%. ORDERS IN THAT 5% SHOW "USES SPARE"; ORDERS ABOVE THE WHOLE SUPPLY SHOW "SHORT".',
   'DRIED ORDERS ARE NOT CHECKED AGAINST THE FRESH FORECAST (DRYING YIELD IS NOT IN THE SOURCES). THEY ARE LISTED ON THE PACK LIST. FRESH MUSHROOMS ARE NOT CARRIED OVER BETWEEN WEEKS.',

@@ -1,6 +1,7 @@
 // Writes for PRODUCTION RECORDS (build G4). Each function is ONE user action: the screens call them inside
 // store.action(label, ...) so a whole cart or harvest session is a single UNDO step and one history label.
 
+import { cleanBatch } from './runsActions'
 import { uuid, type Store } from './store'
 import type { Harvest } from './ledger'
 import type { LotLoss } from './hazard'
@@ -65,6 +66,14 @@ export interface SessionIn {
   rows: SessionRow[]
 }
 
+/** One pick can never be more than this many kilos per block: a 10 lb block weighs 4.5 kg and gives about 1 kg at best. */
+export const MAX_PICK_KG_PER_BLOCK = 3
+/** A plain sentence when the kilos typed cannot be true for a lot of this size (a slipped decimal: 900 for 9.00). */
+export function checkPickKg(kg: number, lot: Pick<BlockLot, 'lot_code' | 'bag_count'>): string | null {
+  if (!(lot.bag_count > 0) || !(kg > lot.bag_count * MAX_PICK_KG_PER_BLOCK)) return null
+  return `${kg} KG FROM THE ${lot.bag_count} BLOCKS OF ${lot.lot_code} IS ${Math.round((kg / lot.bag_count) * 10) / 10} KG A BLOCK. A BLOCK GIVES ABOUT 1 KG AT BEST. CHECK THE KILOS.`
+}
+
 /** Log many picks at once. A lot still incubating moves to fruiting on the pick day, like the single form does. */
 export async function harvestSession(store: Store, o: SessionIn): Promise<Harvest[]> {
   const who = cleanInitials(o.initials)
@@ -74,6 +83,8 @@ export async function harvestSession(store: Store, o: SessionIn): Promise<Harves
   for (const r of rows) {
     if (!Number.isFinite(r.kg)) throw new Error(`BAD KG FOR ${r.lot.lot_code}.`)
     if (!Number.isInteger(r.flush) || r.flush < 1 || r.flush > 9) throw new Error(`FLUSH FOR ${r.lot.lot_code} MUST BE 1 TO 9.`)
+    const slip = checkPickKg(r.kg, r.lot)
+    if (slip) throw new Error(slip)
   }
   const out: Harvest[] = []
   const moved: BlockLot[] = []
@@ -94,6 +105,8 @@ export interface CartLine {
   grainId: string | null
   blocks: number
   trialId?: string | null
+  /** Spawn line the blocks were knocked with (src/data/spawnsources.ts). */
+  source?: string | null
 }
 export interface CartIn {
   cart: string
@@ -136,6 +149,7 @@ export async function inoculateCart(store: Store, o: CartIn): Promise<BlockLot[]
       knocked_by: cleanInitials(o.by),
       parent_lot_id: null,
       trial_id: l.trialId || null,
+      spawn_source: l.source || null,
       created_at: now,
       updated_at: now,
     })
@@ -189,7 +203,11 @@ export async function bulkLots(store: Store, lots: BlockLot[], ch: BulkChange, l
 
 /** The day pins showed for a flush. Logging the same flush again replaces the date. */
 /** Edit the place and people fields of a lot (cart, room, who knocked it, dry weight). */
-export async function setLotPlace(store: Store, lot: BlockLot, p: { cart?: string | null; room?: string | null; knocked_by?: string | null; dry_kg_per_block?: number | null }): Promise<void> {
+export async function setLotPlace(
+  store: Store,
+  lot: BlockLot,
+  p: { cart?: string | null; room?: string | null; knocked_by?: string | null; dry_kg_per_block?: number | null; knock_core_c?: number | null; bag_batch?: string | null },
+): Promise<void> {
   const next: BlockLot = { ...lot }
   if (p.cart !== undefined) next.cart = cleanCart(p.cart)
   if (p.room !== undefined) next.room = p.room || null
@@ -198,6 +216,11 @@ export async function setLotPlace(store: Store, lot: BlockLot, p: { cart?: strin
     if (p.dry_kg_per_block !== null && !(p.dry_kg_per_block > 0 && p.dry_kg_per_block < 20)) throw new Error('DRY WEIGHT PER BLOCK MUST BE BETWEEN 0 AND 20 KG.')
     next.dry_kg_per_block = p.dry_kg_per_block
   }
+  if (p.knock_core_c !== undefined) {
+    if (p.knock_core_c !== null && !(p.knock_core_c >= 5 && p.knock_core_c <= 60)) throw new Error('CORE TEMPERATURE AT THE KNOCK MUST BE 5 TO 60 °C.')
+    next.knock_core_c = p.knock_core_c === null ? null : Math.round(p.knock_core_c * 10) / 10
+  }
+  if (p.bag_batch !== undefined) next.bag_batch = cleanBatch(p.bag_batch)
   await store.put('block_lots', next)
 }
 

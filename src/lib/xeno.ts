@@ -57,6 +57,10 @@ export interface GrainRun extends Row {
   bag_count: number
   bags_lost: number
   cook_run_id?: string | null // the PROPULSION cook that sterilized this grain
+  grain_mix?: string | null // what the bags are filled with: MILLET, OATS, SORGHUM (MILO), a mix ... (t09: changing grain changes everything downstream, so log it)
+  soak_hours?: number | null // grain hydration: hours the grain soaked before the simmer (RUN TRENDS)
+  simmer_min?: number | null // grain hydration: minutes simmered before draining (RUN TRENDS)
+  grain_batch?: string | null // the supplier's batch number on the grain sack (RUN TRENDS)
   inoculated_on: string
   status: GrainStatus
   cold_since: string | null
@@ -90,9 +94,18 @@ export interface BlockLot extends Row {
   parent_lot_id?: string | null // set when this lot was split off another
   trial_id?: string | null // strain trial this lot belongs to
   dry_kg_per_block?: number | null // overrides the 4 lb dry recipe for BE%
+  spawn_source?: string | null // the spawn line the blocks were knocked with (src/data/spawnsources.ts), e.g. fl-white, bm-grey
+  knock_core_c?: number | null // block core temperature at the knock, °C (checklist: below 32, never above 38)
+  bag_batch?: string | null // the supplier's batch number on the box of grow bags (RUN TRENDS)
   created_at?: string
   updated_at?: string
 }
+
+/**
+ * Grain choices for a spawn run (textbook t09). Joseph, 6 Dec 2026: own spawn runs use mixes of millet, oats or
+ * milo/sorghum. Cap n Stem's standard for all species is 3 rye : 1 sorghum, with lion's mane on oats (F05-0031).
+ */
+export const GRAIN_MIXES = ['MILLET', 'OATS', 'SORGHUM (MILO)', 'MILLET + OATS', 'MILLET + SORGHUM', 'OATS + SORGHUM', 'MILLET + OATS + SORGHUM', 'RYE', 'RYE 3 : SORGHUM 1', 'OTHER (SEE NOTES)'] as const
 
 export const KIND_LABEL: Record<CultureKind, string> = {
   plate: 'PLATE',
@@ -125,6 +138,11 @@ export function isoDay(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 export const todayIso = () => isoDay(new Date())
+/** Refuse a day after today (Catawba's slips: a 2026 pick typed as 2021, 2024 knocks typed as 2026). */
+export function notFuture(day: string, what: string, today = todayIso()): void {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error(`PICK THE ${what} DAY.`)
+  if (day > today) throw new Error(`THE ${what} DAY ${day} IS IN THE FUTURE. TODAY IS ${today}.`)
+}
 export function parseDay(s: string): Date {
   const [y, m, d] = s.split('-').map(Number)
   return new Date(y, (m || 1) - 1, d || 1)
@@ -171,23 +189,28 @@ export const STRAIN_PREFIX: Record<string, string> = {
   'turkey-tail': 'TT',
 }
 
-/** Lot code letter (species letter + knock MMDD). B is Catawba's; the rest are a first guess, editable on each lot. */
+/**
+ * Lot code letters (species letters + knock MMDD), Catawba's scheme (Joseph, 6 Nov 2026):
+ * B blue, L lion's mane, CT coral/comb tooth, Y golden (yellow), X Italian = phoenix (P. pulmonarius),
+ * PK pink, BK black pearl, KG king, C chestnut, P pioppino, GF maitake (grifola).
+ * Catawba grows no shiitake, reishi or cordyceps: SH, RS and CM are ours (same as the strain prefixes).
+ */
 export const LOT_LETTER: Record<string, string> = {
   'blue-oyster': 'B',
   'lions-mane': 'L',
-  'comb-tooth': 'C',
-  'golden-oyster': 'G',
-  'phoenix-oyster': 'P',
-  'pink-oyster': 'K',
-  'black-pearl': 'N',
-  'king-oyster': 'E',
-  chestnut: 'A',
-  pioppino: 'O',
-  shiitake: 'S',
-  maitake: 'M',
-  reishi: 'R',
-  cordyceps: 'Y',
-  'turkey-tail': 'T',
+  'comb-tooth': 'CT',
+  'golden-oyster': 'Y',
+  'phoenix-oyster': 'X',
+  'pink-oyster': 'PK',
+  'black-pearl': 'BK',
+  'king-oyster': 'KG',
+  chestnut: 'C',
+  pioppino: 'P',
+  shiitake: 'SH',
+  maitake: 'GF',
+  reishi: 'RS',
+  cordyceps: 'CM',
+  'turkey-tail': 'TT',
 }
 
 export const speciesOf = (key: string): Species | undefined => SPECIES.find((s) => s.id === key)
@@ -233,13 +256,16 @@ export const ACTIVE_CULTURE: CultureStatus[] = ['clean', 'cold_storage']
 export const isActiveCulture = (c: Culture) => ACTIVE_CULTURE.includes(c.status)
 
 /** Bags of a grain run still on the shelf: made, minus lost, minus used by its children. */
+/** Bags of a grain run already used: G1 masters into G2 runs, G2 bags into block lots. */
+export function grainUsed(g: GrainRun, runs: GrainRun[], lots: BlockLot[]): number {
+  return g.generation === 'G1'
+    ? runs.filter((r) => r.parent_grain_run_id === g.id).reduce((a, r) => a + (r.parent_bags_used ?? 1), 0)
+    : lots.filter((l) => l.grain_run_id === g.id).reduce((a, l) => a + (l.g2_bags_used ?? 0), 0)
+}
+
 export function grainRemaining(g: GrainRun, runs: GrainRun[], lots: BlockLot[]): number {
   if (g.status === 'used_up' || g.status === 'discarded' || g.status === 'contaminated') return 0
-  const used =
-    g.generation === 'G1'
-      ? runs.filter((r) => r.parent_grain_run_id === g.id).reduce((a, r) => a + (r.parent_bags_used ?? 1), 0)
-      : lots.filter((l) => l.grain_run_id === g.id).reduce((a, l) => a + (l.g2_bags_used ?? 0), 0)
-  return Math.max(0, g.bag_count - (g.bags_lost || 0) - used)
+  return Math.max(0, g.bag_count - (g.bags_lost || 0) - grainUsed(g, runs, lots))
 }
 
 export interface PCounts {

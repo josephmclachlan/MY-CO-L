@@ -1,5 +1,6 @@
 // Writes for XENOGENETICS. Screens call these; they build complete rows and hand them to the Store.
 
+import { sourceById } from '../data/spawnsources'
 import { uuid, type Store } from './store'
 import type { HazardLog, LotLoss } from './hazard'
 import { dropExtras } from './recordsActions'
@@ -95,6 +96,8 @@ export interface NewGrain {
   bags: number
   mastersUsed?: number
   inoculated_on?: string
+  /** What the bags are filled with (GRAIN_MIXES or free text). */
+  grainMix?: string | null
   existing: GrainRun[]
 }
 
@@ -121,6 +124,7 @@ export async function addGrainRun(store: Store, o: NewGrain): Promise<GrainRun> 
     label: `${stem}-${n}`,
     result: null,
     notes: null,
+    grain_mix: o.grainMix?.trim() ? o.grainMix.trim().toUpperCase().slice(0, 60) : null,
     created_at: now,
     updated_at: now,
   }
@@ -151,6 +155,8 @@ export async function addLot(store: Store, o: NewLot): Promise<BlockLot> {
     knock_date: o.knock_date || todayIso(),
     status: 'incubating',
     notes: null,
+    // Knocked from a G2 run of ours: spawn made here.
+    spawn_source: sourceById(`own-${o.strain.species_key}`) ? `own-${o.strain.species_key}` : null,
     created_at: now,
     updated_at: now,
   }
@@ -190,8 +196,11 @@ export async function contaminateCulture(store: Store, c: Culture, hazardKey: st
 }
 
 /** Set the grain run's bags lost; the extra bags since the last figure are logged against the entry. */
-export async function lossGrainRun(store: Store, g: GrainRun, bagsLost: number, hazardKey: string | null): Promise<void> {
-  const lost = Math.min(g.bag_count, Math.max(0, Math.floor(bagsLost)))
+export async function lossGrainRun(store: Store, g: GrainRun, bagsLost: number, hazardKey: string | null, used = 0): Promise<void> {
+  const lost = Math.max(0, Math.floor(bagsLost))
+  // A typing slip (99 for 9) must not end the run: more bags than the run has, or than are still on the shelf, is refused.
+  if (lost > g.bag_count) throw new Error(`THIS RUN HAS ${g.bag_count} BAGS. TYPE THE BAGS LOST IN TOTAL.`)
+  if (lost + Math.max(0, used) > g.bag_count) throw new Error(`${used} OF THE ${g.bag_count} BAGS WERE ALREADY USED, SO AT MOST ${g.bag_count - used} CAN BE LOST.`)
   const extra = lost - (g.bags_lost || 0)
   await setGrainStatus(store, g, g.status, lost)
   if (extra > 0) await logHazard(store, { hazard_key: hazardKey, source_kind: 'grain', source_id: g.id, strain_id: g.strain_id, bag_count: extra })

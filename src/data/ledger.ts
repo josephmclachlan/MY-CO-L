@@ -15,7 +15,7 @@ export const BILL_ESTIMATE = { kwh: 4762, source: 'ELECTRICAL PACKAGE: ₡362,00
 // ---------- the crop (farm facts, Joseph 5 Nov 2026) ----------
 
 export const WEEK_BAGS = 130
-// The weekly split (core + rotating secondary slot) lives in src/data/cropplan.ts.
+// The weekly split (spawn lines set in the spawn calculator) lives in src/data/cropplan.ts.
 
 export const LB_KG = 0.45359237
 
@@ -29,21 +29,28 @@ export const YIELD_LB: Record<string, { lb: number; guess?: boolean; note: strin
   'pink-oyster': { lb: 1.44, note: 'CATAWBA RECORDS' },
   chestnut: { lb: 1.41, note: 'CATAWBA RECORDS' },
   pioppino: { lb: 0.86, note: 'CATAWBA RECORDS' },
+  'black-pearl': { lb: 1.15, note: 'CATAWBA RECORDS' },
+  'king-oyster': { lb: 0.86, note: 'CATAWBA RECORDS' },
+  maitake: { lb: 0.67, note: 'CATAWBA RECORDS' },
 }
 
-/** Days a block sits in the rooms, knock to last pick. Knock to first harvest is from the farm facts;
- *  the picking days after it are a GUESS (one flush for oysters about a week; lion's mane two flushes). */
+/** Days a block sits in the rooms, knock to last pick. Both numbers are Catawba's 2026 harvest log (Joseph, 9 Nov 2026:
+ *  Catawba is the baseline for all growth and harvest planning). first = median knock to first harvest;
+ *  pick = days from first to last pick of a lot, 90th percentile (most lots are picked in 0-3 days, one flush). */
 export const ROOM_DAYS: Record<string, { first: number; pick: number }> = {
-  'blue-oyster': { first: 23, pick: 7 },
-  'lions-mane': { first: 24, pick: 21 },
-  'comb-tooth': { first: 31, pick: 7 },
-  'golden-oyster': { first: 26.5, pick: 7 },
-  'phoenix-oyster': { first: 21, pick: 7 },
-  'pink-oyster': { first: 18, pick: 7 },
-  chestnut: { first: 65, pick: 7 },
-  pioppino: { first: 34, pick: 7 },
+  'blue-oyster': { first: 23, pick: 3 },
+  'lions-mane': { first: 24, pick: 4 },
+  'comb-tooth': { first: 31, pick: 3 },
+  'golden-oyster': { first: 26.5, pick: 6 },
+  'phoenix-oyster': { first: 21, pick: 3 }, // Catawba's Italian oyster as the stand-in
+  'pink-oyster': { first: 18, pick: 4 },
+  chestnut: { first: 65, pick: 6 },
+  pioppino: { first: 34, pick: 6 },
+  'black-pearl': { first: 32, pick: 5 },
+  'king-oyster': { first: 36, pick: 7 },
+  maitake: { first: 59, pick: 8 },
 }
-export const ROOM_DAYS_OTHER = { first: 30, pick: 14 } // GUESS for species with no figure
+export const ROOM_DAYS_OTHER = { first: 30, pick: 5 } // GUESS for species with no Catawba figure (pick = Catawba's typical 90th percentile)
 export const roomDays = (key: string) => {
   const d = ROOM_DAYS[key] ?? ROOM_DAYS_OTHER
   return d.first + d.pick
@@ -69,8 +76,8 @@ export const FORMS: { id: Form; label: string }[] = [
   { id: 'other', label: 'OTHER' },
 ]
 
-/** GUESS - REVIEW: grade names. */
-export const GRADES = ['A', 'B', 'SECONDS'] as const
+/** Grades (Joseph, 6 Nov 2026): A or SECONDS only. Old records graded B still show as B. */
+export const GRADES = ['A', 'SECONDS'] as const
 
 /** Species offered on the sale form: the crop plan first, then the rest that have a lot letter. */
 export const SALE_SPECIES = ['blue-oyster', 'lions-mane', 'comb-tooth', 'golden-oyster', 'phoenix-oyster', 'pink-oyster', 'black-pearl', 'king-oyster', 'chestnut', 'pioppino', 'shiitake', 'maitake', 'reishi', 'cordyceps', 'turkey-tail']
@@ -91,25 +98,23 @@ export function formAfterPick<F extends Form>(prev: string, next: string, form: 
   return form
 }
 
-/** Fresh price per kg. Oysters ₡10,000-13,000 (Joseph). Lion's mane and coral +20% is a GUESS. Dried has no default. */
-export const OYSTER_PRICE: [number, number] = [10000, 13000]
-export const PREMIUM = 1.2
-export const PREMIUM_SPECIES = new Set(['lions-mane', 'comb-tooth'])
+/** Fresh price per kg for EVERY species: ₡13,000 (Joseph, 6 Nov 2026). Dried has no default. */
+export const FRESH_PRICE = 13000
 // The price used on the sale form: salePrice() in src/lib/rates.ts (your price, else this default).
 
 // ---------- the guesses, listed on screen ----------
 
 export const LEDGER_GUESSES = [
-  'LABOUR IS PART OF THE COST WHEN THE SWITCH IS ON (DEFAULT ON). THE HOURLY RATE STARTS BLANK, SO LABOUR SHOWS HOURS BUT ₡0 UNTIL YOU TYPE ONE.',
-  'EQUIPMENT WEAR IS OFF BY DEFAULT. TURN IT ON AND TYPE ₡ PER BLOCK.',
+  'LABOUR IS NOT PART OF THE COST (YOUR CALL, 6 NOV 2026). HOURS ARE STILL LOGGED FOR EFFICIENCY. THE SWITCH CAN TURN IT ON.',
+  'EQUIPMENT WEAR IS ON (YOUR CALL, 6 NOV 2026). IT COUNTS ₡0 UNTIL YOU TYPE ₡ PER BLOCK.',
   'ROOM ENERGY: THE BILL LESS THE COOK RUNS, SHARED BY BAG-DAYS IN THE ROOMS. A MONTH WITH NO BILL USES THE PACKAGE ESTIMATE SHARED OVER A FULL 130-BAG FARM.',
-  'DAYS IN THE ROOMS = KNOCK TO FIRST HARVEST (FARM FACTS) PLUS 7 PICKING DAYS (21 FOR LION\'S MANE, TWO FLUSHES).',
+  'DAYS IN THE ROOMS = KNOCK TO FIRST HARVEST PLUS PICKING DAYS, BOTH FROM CATAWBA\'S 2026 HARVEST LOG (YOUR CALL, 9 NOV 2026). PICKING DAYS = FIRST TO LAST PICK OF A LOT, 90TH PERCENTILE: 3-4 FOR BLUE, LION\'S MANE, COMB TOOTH, PINK; 6 FOR GOLDEN.',
   'CONSUMABLES AND COOK ENERGY OF A WEEK ARE SHARED EQUALLY PER BLOCK ACROSS THAT WEEK\'S LOTS (SPAWN IS NOT TRACKED BY SPECIES YET).',
 ]
 
 export const TRADE_GUESSES = [
   'CHANNELS: MARKET, RESTAURANT, SHOP, DIRECT, DELIVERY (PLUS OTHER).',
-  'DEFAULT FRESH PRICE: OYSTERS ₡11,500/KG (MIDDLE OF YOUR ₡10,000-13,000). LION\'S MANE AND CORAL +20% = ₡13,800/KG.',
-  'GRADES: A, B, SECONDS.',
+  'DEFAULT FRESH PRICE: ₡13,000/KG FOR EVERY MUSHROOM (YOUR PRICE, 6 NOV 2026).',
+  'GRADES: A OR SECONDS (YOUR CALL, 6 NOV 2026).',
   'DRIED HAS NO DEFAULT PRICE. TYPE THE ₡ AMOUNT.',
 ]

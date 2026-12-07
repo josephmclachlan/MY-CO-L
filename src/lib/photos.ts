@@ -1,4 +1,4 @@
-// Photos on cultures, grain and block lots (build G4).
+// Photos on cultures, grain and block lots (build G4), and receipt photos on spending lines (6 Dec 2026).
 // A photo is shrunk in the app (longest side 960 px, JPEG) and kept as text in the `photos` table, so it
 // backs up, exports, syncs and shows in the edit history exactly like every other record.
 
@@ -22,7 +22,25 @@ export const MAX_SIDE = 960
 export const JPEG_QUALITY = 0.72
 export const MAX_PER_RECORD = 24
 /** Tables a photo may be attached to. */
-export const PHOTO_TABLES = ['cultures', 'grain_runs', 'block_lots'] as const
+export const PHOTO_TABLES = ['cultures', 'grain_runs', 'block_lots', 'cash_moves'] as const
+export type PhotoTable = (typeof PHOTO_TABLES)[number]
+
+/** Photos per record id, for a count beside each row of a list. */
+export function photoCounts(all: Photo[], table: PhotoTable): Map<string, number> {
+  const m = new Map<string, number>()
+  for (const p of all) if (p.table_name === table) m.set(p.row_id, (m.get(p.row_id) ?? 0) + 1)
+  return m
+}
+
+/** Delete the photos that belong to records about to be deleted. Call it first, inside the same action. */
+export async function dropPhotos(store: Store, table: PhotoTable, ids: string[]): Promise<number> {
+  if (!ids.length) return 0
+  const gone = new Set(ids)
+  await store.ensure('photos')
+  const ph = store.rows<Photo>('photos').filter((p) => p.table_name === table && gone.has(p.row_id)).map((p) => p.id)
+  if (ph.length) await store.del('photos', ph)
+  return ph.length
+}
 
 export function fitSize(w: number, h: number, max = MAX_SIDE): { w: number; h: number } {
   if (!(w > 0 && h > 0)) return { w: 0, h: 0 }

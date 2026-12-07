@@ -27,7 +27,8 @@ export const SEED_ITEMS: SeedItem[] = [
   { code: 'COMBO', name: 'Combo pellets 50:50 (red oak + soy hull)', category: 'SUBSTRATE', unit: 'kg', room: 'packing', supplier: 'Cap n Stem (t23); also Mushroom Media Online (t23)', notes: 'Use these INSTEAD of separate sawdust and soy hulls. Switch CARGO to COMBO PELLETS so weekly use books against this item.' },
 
   // GRAIN AND SPAWN
-  { code: 'GRAIN', name: 'Grain, dry (rye, millet or oats)', category: 'GRAIN AND SPAWN', unit: 'kg', room: 'packing', notes: 'Rye is the forgiving standard, millet gives the most inoculation points, oats are easiest to hydrate (t09). Counted dry, in kg.' },
+  { code: 'GRAIN', name: 'Grain, dry (rye, millet or oats)', category: 'GRAIN AND SPAWN', unit: 'kg', room: 'packing', notes: 'All spawn grain together, counted dry, in kg: millet, oats, sorghum (milo), rye. Rye is the forgiving standard, millet gives the most inoculation points, oats are easiest to hydrate, sorghum sits between millet and rye and draws insects fastest (t09). The mix used is logged on each grain run in XENOGENETICS.' },
+  { code: 'SPAWN', name: 'Grain spawn, bought (500 g bags)', category: 'GRAIN AND SPAWN', unit: 'kg', room: 'outside', supplier: 'FungusLab, Biosmatter', notes: 'Bought spawn, counted in kg. Keeps about 2 weeks at 1-2 C. A run on bought spawn books it here instead of grain and spawn bags. Its cost is worked out per species in the spawn calculator.' },
   { code: 'SPAWN-BAG', name: 'Spawn bags with filter patch (G1 4 lb, G2 6 lb)', category: 'GRAIN AND SPAWN', unit: 'bags', room: 'lab', supplier: 'Unicorn Bags (t23)', notes: 'One bag per G1 master and per G2 (t09).' },
   { code: 'BAG-10', name: 'Grow bags, 10 lb, filter patch (XLS-A)', category: 'GRAIN AND SPAWN', unit: 'bags', room: 'packing', supplier: 'Unicorn Bags (t23)', notes: 'XLS-A is most farms\' standard for a 10 lb block (t23).' },
 

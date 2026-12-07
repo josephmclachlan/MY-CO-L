@@ -19,10 +19,12 @@ export type Row = { id: string } & Record<string, unknown>
  *  sensor_readings is left out on purpose: it grows without limit (CLIMATE > GRAPHS exports it as CSV). */
 export const BACKUP_TABLES = [
   'species', 'strains', 'cultures', 'rooms', 'circuits', 'equipment', 'cook_runs', 'cook_readings',
+  'substrate_mixes',
   'grain_runs', 'block_lots', 'contaminants', 'lot_losses', 'hazard_logs', 'harvests', 'sales', 'sale_lots',
   'items', 'item_prices', 'stock_moves', 'energy_bills', 'labour_entries', 'reference_entries', 'app_settings', 'fx_rates',
   'bank_tests', 'viability_checks', 'strain_trials', 'flush_log', 'photos', 'standing_orders', 'order_weeks',
-  'cash_moves', 'budget_lines', 'waste_log',
+  'cash_moves', 'budget_lines', 'waste_log', 'tax_filings', 'compliance_items', 'trips',
+  'buyers', 'buyer_log', 'market_days', 'incidents', 'pest_log',
   'power_cuts', 'water_tests', 'maint_items', 'maint_log', 'clean_log', 'checklist_runs', 'reminders',
   'sensors', 'ac_log',
   'edit_log',
@@ -573,6 +575,19 @@ export class Store {
           await (opts.exact ? this.write(t, rows, true) : this.put(t, rows))
           counts[t] = rows.length
         }
+      }
+      if (!opts.exact && tables.items?.length) {
+        // Every device makes its own starter stock list, under its own ids. A backup from another device then
+        // brings the same items a second time. The twin that was never touched here (no delivery, no price, no
+        // reorder point) is dropped, so each item shows once and the restored counts stay.
+        for (const t of ['items', 'stock_moves', 'item_prices']) await this.ensure(t)
+        const inFile = new Set(tables.items.map((r) => r.id))
+        const codes = new Set(tables.items.map((r) => r.code).filter((c) => typeof c === 'string' && c))
+        const used = new Set([...this.rows('stock_moves'), ...this.rows('item_prices')].map((r) => r.item_id))
+        const twins = this.rows('items')
+          .filter((r) => !inFile.has(r.id) && codes.has(r.code) && !used.has(r.id) && r.reorder_point == null && r.use_per_week == null && r.lead_time_days == null)
+          .map((r) => r.id)
+        if (twins.length) await this.del('items', twins)
       }
       if (opts.exact) {
         // Children go before parents (reverse of the backup order), so nothing is ever left pointing at a removed parent.

@@ -13,7 +13,7 @@ export type Role = 'owner' | 'staff'
 /** Screens STAFF may open. Money screens, edit history, export, the textbook and COLD STORE (it reads sales) are owner only. */
 export const STAFF_MODULES: readonly string[] = ['SPECIMEN', 'VITALS', 'DECK', 'CARGO', 'XENO', 'HAZARD', 'PROPULSION', 'SEQUENCE', 'MISSION', 'YIELD', 'FACILITY', 'ATMOS', 'SEARCH', 'STAFF', 'ASK', 'GUIDE']
 /** Owner-only screens, listed so the tests and the screen can say it. */
-export const OWNER_ONLY_MODULES: readonly string[] = ['LEDGER', 'TRADE', 'ORDERS', 'MONEY', 'HISTORY', 'DATA', 'MANUAL', 'COLD']
+export const OWNER_ONLY_MODULES: readonly string[] = ['LEDGER', 'TRADE', 'ORDERS', 'MONEY', 'HISTORY', 'DATA', 'MANUAL', 'COLD', 'RUNS']
 
 export const canOpenModule = (role: Role, key: string): boolean => role === 'owner' || STAFF_MODULES.includes(key)
 /** Prices, costs, sales, owed money. */
@@ -76,14 +76,14 @@ export async function hashPin(pin: string, saltHex: string): Promise<string> {
 }
 export const newSalt = () => hex(crypto.getRandomValues(new Uint8Array(16)).buffer as ArrayBuffer)
 
-export const PIN_MIN = 4
-export const PIN_MAX = 12
+export const PIN_MIN = 8 // Joseph 6 Nov 2026: an 8-digit PIN
+export const PIN_MAX = 8
 export const PIN_TRIES = 5
 export const PIN_WAIT_MS = 30000
 export const validPin = (pin: string) => /^\d+$/.test(pin) && pin.length >= PIN_MIN && pin.length <= PIN_MAX
 
 export async function setOwnerPin(pin: string, kv: KV | null = ls()): Promise<DeviceLock> {
-  if (!validPin(pin)) throw new Error(`THE PIN IS ${PIN_MIN} TO ${PIN_MAX} DIGITS.`)
+  if (!validPin(pin)) throw new Error(PIN_MIN === PIN_MAX ? `THE PIN IS ${PIN_MIN} DIGITS.` : `THE PIN IS ${PIN_MIN} TO ${PIN_MAX} DIGITS.`)
   const salt = newSalt()
   const d: DeviceLock = { ...loadLock(kv), salt, hash: await hashPin(pin, salt), fails: 0, until: 0 }
   saveLock(d, kv)
@@ -121,12 +121,16 @@ export async function unlockWithPin(pin: string, now = Date.now(), kv: KV | null
 // ---------- what STAFF may not read ----------
 
 /** Tables with money in them (and the history, which holds old values). Staff read these as empty and cannot write them.
- *  The same list is in migration 0016, where the database refuses them too. */
+ *  The same list is in migration 0016, where the database refuses them too (0019 adds the tax, permit and trip tables). */
 export const STAFF_DENIED_TABLES: readonly string[] = [
   'sales', 'sale_lots', 'item_prices', 'energy_bills', 'labour_entries', 'standing_orders', 'order_weeks',
   'cash_moves', 'budget_lines', 'waste_log', 'fx_rates', 'edit_log',
+  'tax_filings', 'compliance_items', 'trips', 'buyers', 'buyer_log', 'market_days', 'incidents',
 ]
-/** app_settings rows staff may not read: the money plan and the price tables. Practice, facility and sensor settings stay. */
-export const STAFF_HIDDEN_SETTINGS: readonly string[] = ['money', 'rates']
+/** app_settings rows staff may not read: the money plan, the price tables, the household budget and the replacement fund.
+ *  Practice, facility and sensor settings stay. */
+export const STAFF_HIDDEN_SETTINGS: readonly string[] = ['money', 'rates', 'household', 'reserve']
 
-export const staffHideRow = (table: string, r: { id: string }) => table === 'app_settings' && STAFF_HIDDEN_SETTINGS.includes(r.id)
+/** Also hidden from staff: receipt photos of spending lines (rows of `photos` that belong to `cash_moves`; 0021 does the same in the database). */
+export const staffHideRow = (table: string, r: { id: string; table_name?: unknown }) =>
+  (table === 'app_settings' && STAFF_HIDDEN_SETTINGS.includes(r.id)) || (table === 'photos' && r.table_name === 'cash_moves')

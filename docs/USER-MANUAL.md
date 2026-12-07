@@ -34,6 +34,7 @@
 - [STEAM COOKS (2.4)](#steam-cooks-24)
 - [RUN PLANNER (2.5)](#run-planner-25)
 - [YIELD RECORDS (2.6)](#yield-records-26)
+- [RUN TRENDS (2.7)](#run-trends-27)
 
 **3 XENOLAB**
 
@@ -51,20 +52,20 @@
 **5 TRADE DOCK**
 
 - [TRADE DOCK OVERVIEW (5)](#trade-dock-overview-5)
-- [TRADE (5.1 TO 5.3)](#trade-51-to-53)
+- [TRADE (5.1 TO 5.3, 5.9)](#trade-51-to-53-59)
 - [STANDING ORDERS (5.4, 5.5)](#standing-orders-54-55)
 
 **6 BURSAR**
 
 - [BURSAR OVERVIEW (6)](#bursar-overview-6)
-- [MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4)](#money-43-56-to-58-61-to-64)
+- [MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4, 6.9 TO 6.12)](#money-43-56-to-58-61-to-64-69-to-612)
 - [LEDGER (6.5 TO 6.8)](#ledger-65-to-68)
 
 **7 ENGINEERING**
 
 - [ENGINEERING OVERVIEW (7)](#engineering-overview-7)
 - [POWER GRID (7.1)](#power-grid-71)
-- [FACILITY LOGS (7.2, 7.5 TO 7.8)](#facility-logs-72-75-to-78)
+- [FACILITY LOGS (7.2, 7.5 TO 7.9)](#facility-logs-72-75-to-79)
 - [DECK PLAN (7.3)](#deck-plan-73)
 - [LIFE SUPPORT (7.4)](#life-support-74)
 
@@ -131,7 +132,7 @@ A station is one job, like LOG HARVEST or MONEY OWED. It opens the screen for th
 - **3 XENOLAB**: Strains, the culture bank, culture stock, the spawn planner, the species files and the hazard index.
 - **4 CARGO HOLD**: Everything in stock: supplies, fresh mushrooms in the COLD STORE, and surplus or waste.
 - **5 TRADE DOCK**: Selling: new sales, the sales log, buyers, standing orders, the price list, money owed, sales trends, trace and recall. Owner only.
-- **6 BURSAR**: The money side: profit and loss, cash flow, the budget, what-if, cost of goods, power bills, labour and the PRICE BOOK. Owner only.
+- **6 BURSAR**: The money side: profit and loss, cash flow, the budget, what-if, cost of goods, power bills, labour, the PRICE BOOK, the household budget, the tax calendar, the replacement fund and the trip log. Owner only.
 - **7 ENGINEERING**: Power, rooms, climate and upkeep: the power grid, power cuts, the deck plan, life support, water, upkeep, checklists and reminders.
 - **8 MAINFRAME**: The app itself: this guide, the textbook, edit history, the data vault, crew access and tuning.
 
@@ -213,7 +214,7 @@ With wet or gloved hands type GLOVE (or turn it on under TUNE). Buttons get bigg
 
 ### LANGUAGE
 
-Type SPANISH or ESPANOL for Spanish screens, ENGLISH to come back. This guide and the tips are in English. The Spanish screen text was written by Claude and should be read by a native speaker.
+The app is English only for now. Spanish screens are switched off and can be turned back on later.
 
 ## WORDS YOU CAN TYPE
 
@@ -242,7 +243,7 @@ On a screen with tabs, typing a tab name (like CURVE on the cook log) switches t
 - **UNDO, HISTORY, SYNC**: Undo, the change history, the saving status.
 - **BACKUP, EXPORT, RESTORE**: Data safety.
 - **ASK words**: Ask the farm assistant. Anything ending in ? also goes to it.
-- **GLOVE, SPANISH, ENGLISH**: Glove mode and screen language.
+- **GLOVE**: Glove mode: big buttons and a number pad.
 - **THEME name, CLEAN, MUTE**: Look and sound.
 
 ## SAVING, UNDO AND HISTORY
@@ -426,6 +427,7 @@ Type STOCKTAKE to count many stock items and save once.
 - **2.4 STEAM COOKS**: The steam and cook log, with temperature curves and a verdict for each run.
 - **2.5 RUN PLANNER**: This week's bag run and what it needs.
 - **2.6 YIELD RECORDS**: BE% by lot and flush, the scorecard and strain trials.
+- **2.7 RUN TRENDS**: Every run (one block lot) on one line: cook, hydration, rooms, yield, BE, cost, sales and profit, with trends, comparisons and projections.
 
 ## MISSION CONTROL (1.1, 2.1 TO 2.3)
 
@@ -509,16 +511,24 @@ CURVE, READINGS and SHEET show one run. With no run picked they say so and offer
 
 ### WHAT IT DOES
 
-You say how many bags and which species. The planner shows how the steam box cart fills, how many bags each species gets, and what stock the run uses.
+The SPAWN SPLIT CALCULATOR: you set the cart load and the blocks of each species. It works out the spawn to order from each supplier, the cost, the cart levels (6 levels of 25) and the expected harvest and sales. It also shows what stock the run uses.
 
 ### MAKE A PLAN
 
-1. Type the number of bags under BAGS THIS RUN, or tap 130 STANDARD.
-2. Pick SINGLE (one species) or MULTI (a mix) under SUGGESTED RUNS.
-3. For a mix, tick the species under SPECIES IN THIS RUN. The ALLOTMENT list shows each share.
-4. The second slot is a small fixed run (16 bags a week) of one extra species of your pick.
-5. Press INITIATE PRODUCTION SEQUENCE to run the animation of the plan (optional).
-6. Press COMMIT RUN TO CARGO to book the stock out of the SUPPLY MANIFEST (4.1). The manifest lists the run and can undo it. If it has no counts yet the stock will show as negative: count it first with STOCK TAKE.
+1. Type the CART LOAD in blocks, or tap a preset: 30, 60, 130 STANDARD, 132 or 150 FULL CART. Every species keeps its share.
+2. Change any species with - and + (one bag at a time) or type its blocks. The load follows.
+3. ADD SPECIES puts another species or supplier in. REMOVE takes one out. SOURCE changes the supplier.
+4. WHOLE BAGS ONLY keeps each species a whole number of 500 g bags, so no spawn is left over. BLOCKS PER 500 G BAG is 3 (about 167 g a block); change it if you spawn heavier or lighter.
+5. SPAWN ORDER BY SUPPLIER lists the bags or kg and the cost for each supplier. FungusLab prices add 13% IVA; shipping is extra.
+6. Press SAVE AS WEEKLY PLAN to make every screen use the split, or SAVE FOR THIS KNOCK for one week only. DECIDED 130 SPLIT puts back 26 white, 26 grey, 46 lion's mane, 16 golden, 16 pink.
+7. Press INITIATE PRODUCTION SEQUENCE to run the animation of the plan (optional).
+8. Press COMMIT RUN TO CARGO to book the stock out of the SUPPLY MANIFEST (4.1). The manifest lists the run and can undo it. If it has no counts yet the stock will show as negative: count it first with STOCK TAKE.
+
+### WILL THE BLOCKS FIT?
+
+ROOM SPACE compares the blocks in incubation and fruiting with the block spaces on your racks. IN IT NOW counts the live blocks today. THIS PLAN EVERY WEEK is the fullest the room gets once this run is knocked week after week.
+
+Press CHANGE ROOM SPACES and type how many blocks your racks hold in each room. Fruiting starts at 650, the textbook figure for a 40 foot container. Incubation starts empty, so it has no check until you count your racks. NEW BLOCK LOT (2.2) also warns when a lot would not fit in incubation.
 
 ## YIELD RECORDS (2.6)
 
@@ -533,13 +543,46 @@ You say how many bags and which species. The planner shows how the steam box car
 ### THE TABS
 
 - **FLUSH LOG**: BE% for each lot and flush, with the day the first pins appeared.
+- **WEEKLY HARVEST**: Kilos picked per species for each week, with the 4-week average. The same shape as Catawba's weekly harvest table.
+- **KNOCK CHART**: Blocks knocked per species for each week and the kilos to expect from them. The same shape as Catawba's inoculation chart.
+- **FLUSH TEST**: Every crop starts in test: lots stay open for up to 4 flushes until you mark them spent. This tab shows what each flush gave (kg per block, share of flush 1, days between flushes) and a suggested count. COMMIT 1-4 sets the count for that species; BACK TO TEST undoes it.
 - **SCORECARD**: Results grouped by strain, cook run, room, week or worker. Pick a grouping at the top.
 - **STRAIN TRIALS**: Put two or more strains side by side and see which wins. START TRIAL begins one.
 - **GUESSES**: The rules the app guessed, for you to check.
 
 ### GOOD TO KNOW
 
-Only complete lots (spent, or all flushes picked) count toward averages. Fading needs at least five finished lots of a strain.
+Only complete lots (spent, or all committed flushes picked; 4 while a crop is in test) count toward averages. Fading needs at least five finished lots of a strain.
+
+## RUN TRENDS (2.7)
+
+*Every production run on one line: what went in, what the rooms were like, what came out and what it earned. Then any of it over time, compared, and projected.*
+
+### WORDS TO KNOW
+
+- **RUN**: One block lot: one knock day, one species and strain, one set of blocks. Its cook, mix, rooms, picks and sales are joined up by the lot code.
+- **HYDRATION**: How wet the substrate was, as a share of its wet weight. Water / (dry + water). The block recipe is 60% (4 lb dry + 6 lb water in a 10 lb block).
+- **GROWING DONE**: All flushes picked, spent, or lost. Yield columns count only then.
+- **MONEY IN**: Growing done, and its kilos sold or written off (or 14 days since the last pick). Money columns count only then.
+- **LINK**: Two columns that move together. LIKELY means luck alone would do it less than 1 time in 20. It is never called with fewer than 5 runs, and a link is not proof of cause.
+
+### THE TABS
+
+- **RUN SHEET**: Every run, newest first. Pick the columns (INPUTS, CONDITIONS, RESULTS, MONEY) and a species. Tap a run to see all its figures. A figure with * is SO FAR: the run is still going. EXPORT RUN SHEET (CSV) saves every column for a spreadsheet.
+- **TRENDS**: One column over time, or one against another (for example HYDRATION against BE%), a dot per run with the best-fit line and a plain sentence about the link.
+- **COMPARE**: Runs grouped by spawn source, grain mix, strain, cook, month, or a number cut into bands (hydration 58-60, 60-62 ...), with the average result of each group.
+- **PROJECT**: The next 12 weeks of kilos, sales and growing profit, from the lots in the rooms and (switch) the crop plan's planned knocks. The table under it says where each species' figures come from.
+- **SUBSTRATE MIX LOG**: One line per batch of substrate: the day, the steam cook it went into, the dry weight and water, a measured moisture, the squeeze test and the batch number on the sacks. Every lot from that cook gets its hydration.
+- **OTHER INPUTS**: Type the block core temperature at the knock and the grow bag batch number on NEW BLOCK LOT (or later under the lot on the LOT BOARD). Type the grain soak hours, simmer minutes and grain batch number on the grain run in XENOGENETICS. A run with a core over 32 °C at the knock is marked.
+- **GUESSES**: The rules the app guessed, for you to check.
+
+### WHERE THE NUMBERS COME FROM
+
+Nothing new is typed except the mix log. Cook temperature and hold minutes come from STEAM COOKS. The spawn source and grain mix come from the lot and its grain run. Room averages come from LIFE SUPPORT readings between the knock day, the move day and the last pick. Hours without power come from POWER CUTS, yield and BE% from YIELD RECORDS, cost from COST OF GOODS, and sales from every sale that names the lot code.
+
+Put the lot code on every sale and log the move to fruiting: without them a run's money or room columns stay blank. A sale that names several lots is split by the kilos each still had on hand.
+
+PROJECT uses Catawba's figures for a species until it has 5 finished runs of your own, then your own averages (your rule, 6 Dec 2026). The STANDING ORDERS forecast uses the same rule.
 
 ## XENOLAB OVERVIEW (3)
 
@@ -586,7 +629,7 @@ Four stations on XENOLAB open this screen. Each one shows only its own tabs.
 ### THE TABS
 
 - **STRAINS**: Every strain you hold. REGISTER adds one.
-- **BANK**: The culture bank: slants and water tubes, due dates, viability checks, T/E tests.
+- **BANK**: The culture bank: slants and water tubes, due dates, viability checks, T/E tests. FRIDAY CULTURE CHECK lists any strain missing a fresh plate (under 30 days), a slant, a water tube or backup spawn under 6 weeks old.
 - **STOCK**: Cultures and grain runs in stock.
 - **LINEAGE**: A strain's family tree. Tap a node to log the next step.
 - **PLANNER**: Works back from the weekly bag run to how many G2, G1 and masters you need.
@@ -674,7 +717,7 @@ There is no typed-in count. What you have is the sum of every move: deliveries a
 
 ### THE LIST
 
-- **REORDER**: Items at or under their reorder point, with how many weeks of stock are left.
+- **REORDER**: Items at or under their reorder point, with how many weeks of stock are left. An item with no reorder point and no lead time shows LOW once less than one week of use is left.
 - **CATEGORY TABS**: SUBSTRATE, GRAIN AND SPAWN, CULTURE LAB, CLEANING AND PPE, AIR AND WATER.
 - **ADD ITEM**: Add a new item: name, unit and category (OTHER if none fits). Set its reorder point and lead time afterwards on its own page.
 - **STOCK TAKE**: Count a shelf and save all the new numbers at once.
@@ -684,9 +727,10 @@ There is no typed-in count. What you have is the sum of every move: deliveries a
 ### RECEIVE, USE OR COUNT AN ITEM
 
 1. Tap the item in the list. Its page opens.
-2. Use the block you need: RECEIVE DELIVERY (quantity, price per unit, supplier, then BOOK DELIVERY; PRICE ONLY records a price without changing the count), RECORD USE (BOOK USE) or SET COUNT (SAVE COUNT).
+2. Use the block you need: RECEIVE DELIVERY (quantity, price per unit, supplier and the batch or lot number printed on the sack or box, then BOOK DELIVERY; PRICE ONLY records a price without changing the count), RECORD USE (BOOK USE) or SET COUNT (SAVE COUNT).
 3. The MOVES list shows what you saved, and UNDO reverses it.
-4. Reorder point and lead time are on the same page under ABOUT THIS ITEM.
+4. Reorder point, lead time, the supplier and a BACKUP SUPPLIER are on the same page under ABOUT THIS ITEM.
+5. The batch number shows beside the delivery in MOVES. If a lot of bags or grain turns out bad, it tells you which delivery it came from.
 
 ### GOOD TO KNOW
 
@@ -744,14 +788,15 @@ MONEY OWED, SALES TRENDS and TRACE + RECALL are tabs of the MONEY screen. Its pa
 
 - **5.1 NEW SALE**: Log a sale: kilos, buyer and price.
 - **5.2 SALES LOG**: Every sale, and totals by week, species and buyer.
-- **5.3 BUYERS**: Who buys, how much and how often.
+- **5.3 BUYER LIST**: Contacts, prospects, samples, complaints and follow-ups for every buyer.
 - **5.4 STANDING ORDERS**: Weekly orders, the harvest forecast and the pick list.
 - **5.5 PRICE LIST**: The WhatsApp list of what is for sale.
 - **5.6 MONEY OWED**: Who owes what, and receipts.
 - **5.7 SALES TRENDS**: Sales by week, species, channel and buyer.
 - **5.8 TRACE + RECALL**: From a sale back to its lot, cook and strain, and from a lot to every buyer.
+- **5.9 MARKET DAYS**: Kilos taken and brought back, hours, and what a market pays for the day.
 
-## TRADE (5.1 TO 5.3)
+## TRADE (5.1 TO 5.3, 5.9)
 
 *Record sales and see totals and margin.*
 
@@ -759,24 +804,57 @@ MONEY OWED, SALES TRENDS and TRACE + RECALL are tabs of the MONEY screen. Its pa
 
 - **5.1 NEW SALE**: The NEW SALE tab.
 - **5.2 SALES LOG**: The SALES LOG, TOTALS + MARGIN and GUESSES tabs.
-- **5.3 BUYERS**: The BUYERS tab.
+- **5.3 BUYER LIST**: The BUYER LIST tab (BUYERS).
+- **5.9 MARKET DAYS**: The MARKET DAYS tab.
 
 ### RECORD A SALE
 
 1. Open NEW SALE (5.1).
 2. Pick or type the BUYER, the channel (MARKET, RESTAURANT, SHOP, DIRECT, DELIVERY, OTHER), the species and FRESH or DRIED. Turkey tail is sold dried, so picking it switches to DRIED.
 3. Type the weight in KG and the grade. The price per kg box may be empty and show BUILT-IN with a price: leave it for that price, or type your own if this sale differs. Set the built-in prices in PRICE BOOK.
-4. Optionally type the lot codes (B1020 L1022). They are what lets TRACE find who got a lot.
-5. Choose PAID ON DELIVERY or NOT PAID YET.
-6. Press SAVE SALE. UNDO reverses it.
+4. Check the IVA line. A restaurant or shop is set to PRICE + IVA: at 13,000 a kilo the buyer pays 14,690 and you keep 13,000. The market and private buyers are set to IVA INSIDE THE PRICE: one final price. The line shows what the buyer pays, the IVA for Hacienda and what you keep.
+5. Optionally type the e-invoice number and the lot codes (B1020 L1022). Lot codes are what lets TRACE find who got a lot.
+6. Choose PAID ON DELIVERY or NOT PAID YET.
+7. Press SAVE SALE. UNDO reverses it.
 
 ### THE TABS
 
 - **NEW SALE**: The form above.
 - **TOTALS + MARGIN**: Sales by species and channel and the margin against cost.
-- **BUYERS**: Every buyer with what they bought and owe.
+- **BUYER LIST**: One row per buyer or prospect: contact, delivery day, stage, last sale, kilos a week and share of sales. Tap a name to open it. Below it, ALL SALES BY BUYER totals every name in the sales log.
+- **MARKET DAYS**: One line per market: hours, kilos taken and brought back, and the stall fee. It shows what the market paid for each hour of the day.
 - **SALES LOG**: Every sale, newest first.
 - **GUESSES**: Things the app guessed.
+
+### ADD A BUYER OR A PROSPECT
+
+1. Open BUYER LIST (5.3).
+2. Type the name, pick the type and the stage (PROSPECT, BUYING, PAUSED or LOST), and press ADD TO THE LIST.
+3. Tap the name to type the person to ask for, the phone, the delivery day and what they want. Each box saves when you leave it.
+4. A name typed on a sale that is not on the list yet shows ADD TO LIST.
+
+### LOG A SAMPLE, A VISIT OR A COMPLAINT
+
+A follow-up shows at the top of the list and in REMINDERS on its day. Press DONE when you have made the call. For a complaint, write what was wrong and what you did, then use TRACE + RECALL (5.8) to see who else got that lot.
+
+1. Open the buyer on BUYER LIST (5.3).
+2. Under LOG A CONTACT pick what happened.
+3. For a sample, type the species and the fresh kilos. The kilos also go in the WASTE LOG as samples, so the COLD STORE stays right.
+4. Pick a FOLLOW UP ON day if there is a next step.
+5. Press SAVE CONTACT.
+
+### LOG A MARKET DAY
+
+The table shows colones for each hour and the share that came home unsold. Count loading, driving, setting up and packing down in the hours.
+
+1. Log the day's sales first in NEW SALE (5.1) with the channel MARKET.
+2. Open MARKET DAYS (5.9).
+3. Type the hours for the whole day, the kilos taken, the kilos brought back and the stall fee.
+4. Press SAVE MARKET DAY.
+
+### IVA IN THE NUMBERS
+
+The amount on a sale is always the total the buyer pays. Totals, trends, margins and PROFIT AND LOSS count what you keep, with the IVA left out. MONEY OWED, receipts and CASH FLOW show the whole amount. TAX CALENDAR (6.10) shows the IVA you are holding for Hacienda.
 
 ### GOOD TO KNOW
 
@@ -795,8 +873,8 @@ Every buyer pays cash on delivery. A sale marked NOT PAID YET goes onto MONEY OW
 
 - **STANDING ORDERS**: Each buyer's regular order: kg a week, price, delivery day. A buyer who would take more than the cap of the crop (30%) is flagged.
 - **HARVEST FORECAST**: What each lot should give and when, week by week, against the orders.
-- **PICK + PACK LIST**: For a delivery day: what to pick and pack for each buyer, and whether there is enough. COPY PICK SHEET copies it as text.
-- **PRICE LIST (WHATSAPP)**: What is available this week and at what price, as a message. OPEN WHATSAPP sends it from your phone.
+- **PICK + PACK LIST**: For a delivery day: what to pick and pack for each buyer, and whether there is enough. A restaurant, hotel or shop pays the order price plus IVA, and the last figure on its line is the cash to collect. COPY PICK SHEET copies it as text.
+- **PRICE LIST (WHATSAPP)**: What is available this week and at what price, as a message. Each price also shows with the IVA on top. OPEN WHATSAPP sends it from your phone.
 - **GUESSES**: The rules the app guessed: the buyer cap, pick days, default delivery day.
 
 ### ADD A STANDING ORDER
@@ -836,10 +914,14 @@ Changing kilograms, price or day starts a new version on a Monday and keeps the 
 - **6.6 POWER BILLS**: The ICE electricity bills.
 - **6.7 LABOUR**: Hours worked, by task.
 - **6.8 PRICE BOOK**: Every price and cost the app uses, the shelf life of fresh mushrooms, and the exchange rate for each day.
+- **6.9 HOUSEHOLD BUDGET**: What home needs each month, and the bags a week that pay for it after tax.
+- **6.10 TAX CALENDAR**: Tax returns, permits and renewals, with what is due when.
+- **6.11 REPLACEMENT FUND**: What to save each month to replace equipment as it wears out.
+- **6.12 TRIP LOG**: Kilometres driven for the farm, and delivery cost for each kilo sold.
 
-## MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4)
+## MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4, 6.9 TO 6.12)
 
-*Who owes you, receipts, spending, profit and loss, cash flow and what-ifs.*
+*Who owes you, receipts, spending, profit and loss, cash flow, what-ifs, the household budget, the tax calendar, the replacement fund and the trip log.*
 
 ### ITS STATIONS
 
@@ -853,19 +935,27 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **6.2 CASH FLOW**: The 12-MONTH CASH FLOW and SPENDING + CASH IN tabs.
 - **6.3 BUDGET**: The BUDGET tab.
 - **6.4 WHAT-IF**: The WHAT-IF PLANNER tab.
+- **6.9 HOUSEHOLD BUDGET**: The HOUSEHOLD BUDGET tab.
+- **6.10 TAX CALENDAR**: The TAX CALENDAR tab.
+- **6.11 REPLACEMENT FUND**: The REPLACEMENT FUND tab.
+- **6.12 TRIP LOG**: The TRIP LOG (KM) tab.
 
 ### THE TABS
 
 - **MONEY OWED**: Every unpaid sale by buyer and age. Mark one paid or written off.
 - **RECEIPTS**: A numbered receipt for a sale, to copy and send.
-- **SPENDING + CASH IN**: Money out, and money in that is not a sale (loans, workshops).
+- **SPENDING + CASH IN**: Money out, and money in that is not a sale (loans, workshops). Money you take out for the house goes here as OWNER'S PAY: it lowers cash but is not a cost of the farm.
 - **PROFIT AND LOSS**: Income minus costs by month, in colones and US dollars, with a chart of profit for the last 12 months. Tap a month in the chart to open it.
 - **12-MONTH CASH FLOW**: Planned and real cash in and out for twelve months. The chart shows money in (solid) and out (hatched) each month, cash at the month end as a line, and your cash floor as a shaded band.
 - **BUDGET**: The monthly lines you plan. PUT THESE IN ALL 12 MONTHS copies one month across.
 - **SALES TRENDS**: Which species and buyers are rising or falling.
-- **WASTE LOG**: Mushrooms dried, donated, composted or thrown out.
-- **TRACE + RECALL**: Type a lot to see every buyer who got it, or a buyer to see their lots.
-- **WHAT-IF PLANNER**: Change bags, price or costs and see profit and the break-even point.
+- **WASTE LOG**: Mushrooms dried, donated, composted or thrown out, and free SAMPLES given to win a buyer. Samples are counted on their own, not against the waste line.
+- **TRACE + RECALL**: Type a lot to see its whole chain and every buyer who got it. Type a supplier batch number (from a sack of pellets or grain, or a box of bags) to see every lot it went into and every buyer.
+- **WHAT-IF PLANNER**: Change bags, price, blocks lost or costs and see profit and the break-even point. The INCOME GOAL box works back from what you want in hand to bags a week.
+- **HOUSEHOLD BUDGET**: What your household needs each month, in three scenarios side by side. The app adds your CCSS and income tax and shows the bags a week, kilos to sell and steam carts for each one.
+- **TAX CALENDAR**: Every return due to Hacienda and every permit or renewal you add, with the due day. Tap a line to see what to have ready, what filing late costs, and to mark it filed. A return is due even when there is nothing to pay. The IVA box shows the IVA charged on sales, the IVA paid on purchases and what to set aside for the four-month return.
+- **REPLACEMENT FUND**: Your equipment, what each item costs to replace and how long it lasts. It shows what to set aside each month and for each block.
+- **TRIP LOG (KM)**: Kilometres driven for the farm. It shows what delivery costs for each kilo sold.
 - **GUESSES**: The figures the app guessed (age bands, how much power grows with bags, and so on) for you to check.
 
 ### MARK A SALE PAID
@@ -873,6 +963,85 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 1. Open MONEY OWED (5.6).
 2. Tap the buyer's unpaid sale.
 3. Type the day the cash came in and press the save button. The buyer comes off hold when nothing else is owed.
+
+### PLAN THE BAGS A WEEK YOU NEED
+
+1. Open HOUSEHOLD BUDGET (6.9).
+2. Type what each line costs in each scenario. A cell saves when you leave it.
+3. Mark a line FARM if the farm already pays it, so it is not counted twice.
+4. Type your CCSS percentage and the farm overheads.
+5. Read BAGS A WEEK at the bottom for each scenario.
+
+### MARK A TAX RETURN FILED
+
+Anything overdue or due within 21 days shows in REMINDERS (1.2) and on the BURSAR deck. The calendar is a reminder, not tax advice. Lines with a guess mark are for your accountant to confirm.
+
+1. Open TAX CALENDAR (6.10).
+2. Tap the return.
+3. Type the day you filed, what you paid and the receipt number.
+4. Press MARK FILED. The payment is also logged in SPENDING unless you untick the box.
+
+### ADD A PERMIT OR RENEWAL DATE
+
+1. Open TAX CALENDAR (6.10).
+2. Under YOUR OWN DATES, tap a common one or type your own.
+3. Pick the next due day and how many months until it repeats.
+4. Press ADD DATE. When you mark it done it moves to the next due day by itself.
+
+### SAVE FOR NEW EQUIPMENT
+
+This is a savings plan, not tax depreciation, so it needs no invoices.
+
+1. Open REPLACEMENT FUND (6.11).
+2. Type what each item would cost to replace today, and the years it should last.
+3. Press USE THIS AS WEAR IN THE COST OF A BLOCK.
+4. Move the monthly amount into its own account after each month-end.
+
+### LOG A TRIP
+
+Set the colones per kilometre once. The books still use the real fuel invoices you type in SPENDING, so nothing is counted twice.
+
+1. Open TRIP LOG (6.12).
+2. Type the day, the kilometres there and back, and what the trip was for.
+3. Press SAVE TRIP.
+
+### LOG A PURCHASE WITH ITS IVA
+
+IVA only counts against what you owe when the supplier gave an e-invoice in your name. The cost in PROFIT AND LOSS is the amount less that IVA.
+
+Supply bills are typed here too. A delivery booked in the SUPPLY MANIFEST (4.1) only moves stock. After BOOK DELIVERY the manifest offers TYPE THE BILL NOW, which opens this form filled in.
+
+1. Open CASH FLOW (6.2) and pick SPENDING + CASH IN.
+2. Type the day, the line and the whole amount you paid.
+3. Under IVA ON THE INVOICE press WORK OUT 13%, or WORK OUT 1% for a farm input bought at the reduced rate, or type the IVA shown on the invoice.
+4. Type the e-invoice number and press SAVE.
+
+### KEEP A PHOTO OF A RECEIPT
+
+The picture is shrunk and kept with the entry, in the backup too. Deleting the entry deletes its photos. A photo does not replace the e-invoice files, which you still keep for 5 years.
+
+1. Open SPENDING + CASH IN and find the entry under TYPED ENTRIES.
+2. Press RECEIPT on its line.
+3. Press ADD RECEIPT PHOTO and take the picture, or pick one from the computer.
+
+### RECALL A SUPPLIER BATCH
+
+A lot only shows when the batch number was typed: on the delivery, on the substrate mix in RUN TRENDS (2.7), on the block lot for the box of grow bags, or on the grain run for the grain sack.
+
+1. Open TRACE + RECALL (5.8).
+2. Under SUPPLIER BATCH type the number from the sack or box, or tap a batch on record.
+3. Read the lots it went into and the buyers who got product from them.
+4. Press COPY RECALL LIST.
+
+### CLOSE THE MONTH
+
+1. Match the month's e-invoices to the SALES LOG and file supplier invoices.
+2. Type the ICE bill in POWER BILLS (6.6) and check MONEY OWED (5.6).
+3. Count the cash and check the bank balance against 12-MONTH CASH FLOW (6.2). If they differ, something was not logged.
+4. Log what you took out for the house as OWNER'S PAY in SPENDING.
+5. Move the month's amount into the REPLACEMENT FUND (6.11).
+6. Make a backup in DATA VAULT (8.4).
+7. Mark MONTH-END BOOKS done in TAX CALENDAR (6.10).
 
 ### GOOD TO KNOW
 
@@ -886,9 +1055,9 @@ Electricity in the books comes from POWER BILLS (6.6). Supply deliveries and lab
 
 Four stations on BURSAR open this screen. Each one opens its own page of it.
 
-- **6.5 COST OF GOODS**: The OVERVIEW + PLAN WEEK page: what one block and one kilogram cost, split into parts, and the cost of the planned week.
+- **6.5 COST OF GOODS**: The OVERVIEW + PLAN WEEK page: what one block and one kilogram cost, split into parts, and the cost of the planned week. The BLOCK COST SHEET lists every line in one block, and its AFTER LOSSES row shows the cost of each kilo you really sell once lost blocks and unsold mushrooms are taken off.
 - **6.6 POWER BILLS**: The ICE BILLS page. Type in each electricity bill. The app checks the bill against the ICE tariff.
-- **6.7 LABOUR**: The LABOUR HOURS page. Log hours worked. They count toward cost when labour is switched on.
+- **6.7 LABOUR**: The LABOUR + TASK HOURS page. Log hours against a standard task (MIX + BAG, STEAM RUN, KNOCK, HARVEST, PACK and so on). Pick the task and who, then START TIMER and STOP + SAVE when done, or type the hours. HOURS PER TASK shows hours each week, share of all hours, and a rate where there is an output: blocks an hour for knocking, kg an hour for picking and packing. Labour is off in costs by default; the hours are for tracking.
 - **6.8 PRICE BOOK**: Every price and cost the app uses: sale price per kg, electricity tariff, labour rate, wear, the shelf life of fresh mushrooms and the exchange rate. Blank means the built-in number.
 
 ### THE EXCHANGE RATE
@@ -933,6 +1102,7 @@ Owner only.
 - **7.6 UPKEEP**: Maintenance and cleaning logs.
 - **7.7 CHECKLISTS**: Daily and weekly sign-offs.
 - **7.8 REMINDERS**: The status board and everything due.
+- **7.9 SAFETY**: The incident log and the emergency sheet.
 
 ## POWER GRID (7.1)
 
@@ -960,19 +1130,20 @@ Owner only.
 
 This board is a planning tool. Flipping a breaker here does not switch real power. Some room placements are guesses until confirmed.
 
-## FACILITY LOGS (7.2, 7.5 TO 7.8)
+## FACILITY LOGS (7.2, 7.5 TO 7.9)
 
 *Power cuts, water tests, upkeep, cleaning, checklists and reminders.*
 
 ### ITS STATIONS
 
-Five stations on ENGINEERING open this screen. Each one shows only its own tabs.
+Six stations on ENGINEERING open this screen. Each one shows only its own tabs.
 
 - **7.2 POWER CUTS**: The POWER CUTS tab.
 - **7.5 WATER**: The WATER tab.
 - **7.6 UPKEEP**: The MAINTENANCE and CLEANING tabs.
 - **7.7 CHECKLISTS**: The CHECKLISTS tab.
 - **7.8 REMINDERS**: The STATUS, REMINDERS and GUESSES tabs.
+- **7.9 SAFETY**: The INCIDENTS, PESTS and EMERGENCY tabs.
 
 ### THE TABS
 
@@ -982,6 +1153,9 @@ Five stations on ENGINEERING open this screen. Each one shows only its own tabs.
 - **CHECKLISTS**: Daily or weekly checklists to sign off.
 - **MAINTENANCE**: The upkeep jobs with their intervals and what is overdue.
 - **CLEANING**: The cleaning log with targets per room.
+- **INCIDENTS**: The log of injuries, near misses, equipment failures, food safety problems and theft. Each one stays open until its cause is fixed.
+- **PESTS**: Sticky trap counts, sightings and damage, room by room. It shows each room's newest count beside the one before, so you can see a rise.
+- **EMERGENCY**: The emergency sheet: who to call, the facts about the farm that matter in a crisis, and what to do in a power cut, a cooling failure, a flood or an injury.
 - **REMINDERS**: Everything due now or soon. You can snooze or download a phone calendar file.
 
 ### WHEN THE POWER GOES OUT
@@ -992,6 +1166,32 @@ Five stations on ENGINEERING open this screen. Each one shows only its own tabs.
 4. Add fuel used, what was affected, and any losses.
 5. If you forgot to press the button, use LOG A PAST CUT and type the start and end times.
 6. The log counts hours with no grid, hours on the generator and hours fully dark for each month.
+
+### LOG AN INCIDENT OR A NEAR MISS
+
+Log a near miss even when nobody was hurt. An incident still open after 7 days shows in REMINDERS.
+
+1. Open SAFETY (7.9). It opens on INCIDENTS.
+2. Pick the kind, the day and the room.
+3. Write what happened, what you did, and what changes so it does not happen again.
+4. Press SAVE. When the cause is fixed press MARK FIXED TODAY.
+
+### LOG A STICKY TRAP COUNT
+
+Count on the same day each week, then change the traps. A count that rises by more than a quarter shows in REMINDERS. So do traps that have not been counted for 7 days. For a rat, a chewed sack or bugs in a grain sack, pick SEEN or DAMAGE FOUND instead.
+
+1. Open SAFETY (7.9) and pick PESTS.
+2. Pick what it was and STICKY TRAP COUNT.
+3. Pick the day and the room.
+4. Type how many were on all the traps together, and how many traps you counted.
+5. Write what you did about it and press SAVE.
+
+### FILL IN THE EMERGENCY SHEET
+
+1. Open SAFETY (7.9) and pick EMERGENCY.
+2. Type a name and a phone number on each line under WHO TO CALL.
+3. Fill in THE FARM: fuel on hand, who holds a key, where the backup cultures are, what to save first.
+4. Press COPY THE SHEET TO PRINT, paste it into a note, print it and post it in the lab and by the generator.
 
 ### GOOD TO KNOW
 
@@ -1149,7 +1349,7 @@ Type a name under YOUR NAME FOR THE HISTORY so your changes are labelled with it
 
 1. Open GOOGLE SHEET and press SHEETS.NEW to make an empty Google Sheet.
 2. In the sheet open Extensions > Apps Script. Delete what is there. Press COPY SCRIPT in the app and paste it in. Press Save.
-3. Press Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. Press Deploy, then Allow.
+3. Press Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone (not Anyone with Google account). Press Deploy, then Allow.
 4. Copy the Web app URL (it ends in /exec), paste it into SHEET ADDRESS and press SAVE.
 5. Press SYNC NOW. The first sync makes a READ ME tab and one tab per record type.
 
@@ -1193,7 +1393,7 @@ In local mode this lock keeps a helper out of the money screens but is not real 
 
 - **LOOK**: Theme colour, BRIGHTNESS for the whole screen, WIREFRAMES for how bright the species models draw, glass strength (curve, grain, scanlines, glow), CLEAN mode for sunlight.
 - **SOUND**: Sound on or off, the typing sound, chatter or tick mode, volume. TEST buttons play each sound so you can hear it. Sound only plays when something appears on screen.
-- **LANGUAGE AND GLOVES**: English or Spanish, and glove mode.
+- **LANGUAGE AND GLOVES**: Glove mode (the language row is hidden while the app is English only).
 - **SYSTEM**: Replay the boot, test the alarm.
 
 ### GOOD TO KNOW

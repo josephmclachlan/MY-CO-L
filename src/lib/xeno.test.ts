@@ -23,7 +23,7 @@ import {
   type Strain,
 } from './xeno'
 import { addCultures, addGrainRun, addLot, contaminateCulture, loadDemo, lossGrainRun, lossLot, newStrain, removeDemo, setCultureStatus, setGrainStatus } from './xenoActions'
-import { lossCounts, type HazardLog, type LotLoss } from './hazard'
+import { lossCounts, unnamedLosses, type HazardLog, type LotLoss } from './hazard'
 
 const NOW = '2026-11-05'
 
@@ -191,6 +191,10 @@ describe('logging a line in the store', () => {
     const g1 = await addGrainRun(store, { strain: s, generation: 'G1', parentCulture: m, parentRun: null, bags: 4, existing: [] })
     await lossGrainRun(store, g1, 2, 'neurospora')
     await lossGrainRun(store, store.rows<GrainRun>('grain_runs')[0], 3, 'neurospora') // one more bag, not three
+    // a slip of the finger (99 for 3) is refused, and so is losing bags that were already used
+    await expect(lossGrainRun(store, store.rows<GrainRun>('grain_runs')[0], 99, 'neurospora')).rejects.toThrow('THIS RUN HAS 4 BAGS')
+    await expect(lossGrainRun(store, store.rows<GrainRun>('grain_runs')[0], 4, 'neurospora', 1)).rejects.toThrow('AT MOST 3 CAN BE LOST')
+    expect(store.rows<GrainRun>('grain_runs')[0]).toMatchObject({ bags_lost: 3, status: 'incubating' })
     const g2 = await addGrainRun(store, { strain: s, generation: 'G2', parentCulture: null, parentRun: g1, bags: 6, mastersUsed: 1, existing: store.rows<GrainRun>('grain_runs') })
     const lot = await addLot(store, { strain: s, run: g2, lot_code: 'B1105', blocks: 10, g2Used: 1 })
     await lossLot(store, lot, [], 4, 'neurospora', 'seal')
@@ -199,7 +203,10 @@ describe('logging a line in the store', () => {
     const m2 = lossCounts(store.rows<HazardLog>('hazard_logs'), store.rows<LotLoss>('lot_losses'))
     expect(m2.get('trichoderma')).toEqual({ events: 1, bags: 1 })
     expect(m2.get('neurospora')).toEqual({ events: 3, bags: 7 })
+    expect(unnamedLosses(store.rows<HazardLog>('hazard_logs'), store.rows<LotLoss>('lot_losses'))).toEqual({ events: 0, bags: 0 })
     await lossLot(store, lot, store.rows<LotLoss>('lot_losses'), 6, null)
+    // a loss with no cause named still counts
+    expect(unnamedLosses(store.rows<HazardLog>('hazard_logs'), store.rows<LotLoss>('lot_losses'))).toEqual({ events: 1, bags: 6 })
     expect(store.rows<BlockLot>('block_lots').find((l) => l.id === lot.id)?.status).toBe('lost')
   })
 

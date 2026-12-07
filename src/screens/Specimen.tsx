@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../settings/AppContext'
 import { ModelView } from '../components/ModelView'
 import { TypedRows, type Row } from '../components/TypedRows'
-import { FRUIT_ROOM_C, SPECIES, WEEKLY_BAGS, fruitVerdict, planBags, srcLabel } from '../data/species'
-import { CORE, frequencyText, getPlan, usePlan } from '../data/cropplan'
+import { FRUIT_ROOM_C, SPECIES, fruitVerdict, planBags, srcLabel } from '../data/species'
+import { frequencyText, inUsual, planTotal, usePlan } from '../data/cropplan'
 import type { Fact, Species } from '../data/species/types'
 import { LB_TO_KG } from '../lib/runplan'
 import { useTable } from '../store/StoreContext'
@@ -55,8 +55,8 @@ function rowsFor(sp: Species, tab: Tab, strains: Strain[] = [], openHazard?: (id
         {
           id: 'o-plan',
           label: 'CROP PLAN',
-          value: bags ? `${bags} bags of the ${WEEKLY_BAGS}-bag run, ${frequencyText(sp.id)!.toLowerCase()}.` : 'Not in the current crop plan. Pick it for the secondary slot in PRODUCTION SEQUENCE to add it.',
-          why: { s: ['FARM-PLAN'], n: `130-bag split from the farm notes: 52 blue, 46 lion's mane, 16 comb tooth, plus a 16-bag secondary slot you choose in PRODUCTION SEQUENCE.` },
+          value: bags ? `${bags} bags of the ${planTotal()}-bag run, ${frequencyText(sp.id)!.toLowerCase()}.` : 'Not in the current crop plan. Add it in the spawn calculator in PRODUCTION SEQUENCE.',
+          why: { s: ['FARM-PLAN'], n: `Decided 130-block split (Joseph, 3 Dec 2026): 26 white oyster (FungusLab) + 26 grey oyster (Biosmatter), both this blue oyster species file, 46 lion's mane, 16 golden, 16 pink. Change it in the spawn calculator in PRODUCTION SEQUENCE.` },
         },
         ...factRows('o', sp.overview),
         { id: 'o-str', label: 'STRAINS', value: strains.length ? strains.map((s) => `${s.code}${s.name ? ` ${s.name}` : ''}${s.active ? '' : ' (retired)'}`).join(', ') : 'None registered yet. Add them in XENOGENETICS.' },
@@ -96,7 +96,7 @@ function rowsFor(sp: Species, tab: Tab, strains: Strain[] = [], openHazard?: (id
             label: `${bags} BAGS / WEEK`,
             value: `About ${lb(bags * sp.cat.lb)} in a week it runs (${frequencyText(sp.id)!.toLowerCase()}), at Catawba's real ${sp.cat.lb.toFixed(2)} lb per block.`,
             flag: 'ctx',
-            why: { s: ['CATAWBA', 'FARM-PLAN'], n: `Bags come from the 130-bag crop plan and your secondary-slot choice. Cap n Stem's own planning figure is 2 lb per block.` },
+            why: { s: ['CATAWBA', 'FARM-PLAN'], n: `Bags come from the crop plan set in the spawn calculator. Cap n Stem's own planning figure is 2 lb per block.` },
           })
       }
       return [...factRows('y', sp.yield_), ...extra]
@@ -246,7 +246,7 @@ export function SpecimenIndex({ index, onPick }: { index: number; onPick: (i: nu
   usePlan()
   const row = (sp: Species, i: number) => {
     const b = planBags(sp)
-    const part = !!b && !CORE.some((c) => c.key === sp.id) && sp.id !== getPlan().slot
+    const part = !!b && !inUsual(sp.id)
     return (
       <li tabIndex={0} key={sp.id} data-tip={`Open the ${sp.name.toLowerCase()} file: how to grow it, with its climate, timeline and yield.`} className={i === index ? 'sel' : ''} onClick={() => (sound.chirp(), onPick(i))}>
         <span>{String(sp.order).padStart(2, '0')} {sp.name}</span>

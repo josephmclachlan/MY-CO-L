@@ -1,6 +1,6 @@
 // Deck overview figures and COLD STORE, checked against a small farm worked out by hand.
 import { describe, expect, it } from 'vitest'
-import { cohort, coldStore, contamByStrain, costPerKgParts, dueGroups, lastWeeks, ordersDue, pipeline, planKgPerWeek, salesByDay, topBuyers, weeklyKg, weeklySales } from './overview'
+import { cohort, coldStore, saleOverStock, contamByStrain, costPerKgParts, dueGroups, lastWeeks, ordersDue, pipeline, planKgPerWeek, salesByDay, topBuyers, weeklyKg, weeklySales } from './overview'
 import type { Harvest, WeekCost } from './ledger'
 import type { LotLoss } from './hazard'
 import type { OrderWeek, StandingOrder } from './orders'
@@ -72,6 +72,20 @@ describe('COLD STORE', () => {
       { day: '2026-11-06', kg: 1, age: 5 },
       { day: '2026-11-10', kg: 4, age: 1 },
     ])
+  })
+  it('sale guard: flags a fresh sale bigger than what is on hand that day, and stays quiet otherwise', () => {
+    const h = [pick('a', 'l1', '2026-11-06', 5), pick('b', 'l1', '2026-11-10', 4)]
+    const sold = [sale('s', '2026-11-08', 3, 30000)]
+    // on the 11th: 9 picked, 3 sold = 6 on hand
+    expect(saleOverStock('blue-oyster', 6, '2026-11-11', h, lots, sold, [], 7)).toBeNull()
+    const over = saleOverStock('blue-oyster', 8, '2026-11-11', h, lots, sold, [], 7)
+    expect(over?.onHand).toBeCloseTo(6)
+    expect(over?.text).toMatch(/HOLDS 6\.0 KG.*THIS SALE IS 8 KG.*SAVE ANYWAY/)
+    // on the 9th the pick of the 10th does not exist yet: 2 kg on hand
+    expect(saleOverStock('blue-oyster', 3, '2026-11-09', h, lots, sold, [], 7)?.onHand).toBeCloseTo(2)
+    // a species with no picks logged at all is not checked (nothing to check against)
+    expect(saleOverStock('lions-mane', 50, '2026-11-11', h, lots, sold, [], 7)).toBeNull()
+    expect(saleOverStock('blue-oyster', 0, '2026-11-11', h, lots, sold, [], 7)).toBeNull()
   })
   it('moves picks past the shelf life out of ON HAND and into STALE', () => {
     const h = [pick('a', 'l1', '2026-11-01', 6), pick('b', 'l1', '2026-11-11', 2)]

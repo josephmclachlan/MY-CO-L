@@ -11,7 +11,7 @@ export const PLAN_BASE_BAGS = 100
 /** Fruiting room set point from the HVAC plan (1 Nov 2026): 16 C, band 14-17, max 18. */
 export const FRUIT_ROOM_C = 16
 
-/** Bags in a week this species runs, from the crop plan and the chosen secondary-slot rotation (src/data/cropplan.ts). */
+/** Bags in a week this species runs, from the crop plan set in the spawn calculator (src/data/cropplan.ts). */
 export function planBags(sp: Species): number | null {
   return planBagsFor(sp.id)
 }

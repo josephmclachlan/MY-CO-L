@@ -15,6 +15,7 @@ import {
   addMonths,
   bookGet,
   bookMonth,
+  bagsForProfit,
   books,
   breakEven,
   budgetBook,
@@ -51,6 +52,7 @@ import {
   type TraceDb,
   type WasteEntry,
 } from './money'
+import { addPhoto, photoCounts, photosOf, type Photo } from './photos'
 import { addMove, addWaste, deleteMoves, fillBudget, issueReceipts, markOwed, markPaid, saveMoney, seedBudget, setBudget, writeOff } from './moneyActions'
 
 Store.GROUP_MS = 0
@@ -91,7 +93,7 @@ const BUDGET: BudgetLine[] = [
   { id: '2026-10:substrate', month: '2026-10', line: 'substrate', amount_crc: 40000 },
   { id: '2026-10:sales_fresh', month: '2026-10', line: 'sales_fresh', amount_crc: 100000 },
 ]
-const DB: MoneyDb = { sales: S, moves: MOVES, bills: BILLS, labour: LABOUR, stock: STOCK, prices: PRICES, budget: BUDGET, labourRate: 2000, labourOn: true, settings: DEFAULT_MONEY }
+const DB: MoneyDb = { sales: S, moves: MOVES, bills: BILLS, labour: LABOUR, stock: STOCK, prices: PRICES, budget: BUDGET, labourRate: 2000, labourOn: true, settings: { ...DEFAULT_MONEY, cargoAsSpend: true } }
 
 describe('payment state', () => {
   it('a sale saved before G6 is paid on its own day (cash on delivery)', () => {
@@ -220,16 +222,44 @@ describe('12-month cash flow', () => {
   })
 })
 
+describe('income goal: bags a week for a profit target', () => {
+  // One species, 1 kg a block at 10,000 a kg, 80% sold, 5% of blocks lost: a bag sells 0.76 kg = 7,600.
+  // Supplies 2,000 a bag. Power 130,000 a month at 130 bags, half of it per bag: 500 a bag a month, 65,000 fixed.
+  // Other fixed 100,000 a month. A week: bags x (7,600 - 2,000) - bags x 500 / 4.3333 - 165,000 / 4.3333.
+  const base = { bagsPerWeek: 0, sellPct: 80, lostPct: 5, costPerBlock: 2000, powerAtPlan: 130000, planBags: 130, powerVariablePct: 50, fixedPerMonth: 100000, species: [{ key: 'blue-oyster', sharePct: 100, kgPerBlock: 1, pricePerKg: 10000 }] }
+  it('lost blocks cut the crop', () => {
+    const o = whatIf({ ...base, bagsPerWeek: 100 })
+    expect(o.kgWeek).toBeCloseTo(95)
+    expect(o.soldKgWeek).toBeCloseTo(76)
+    expect(o.salesWeek).toBeCloseTo(760000)
+  })
+  it('finds the fewest bags that reach the target', () => {
+    // Profit a month = bags x (5,600 x 4.3333 - 500) - 165,000 = bags x 23,766.67 - 165,000.
+    // Target 2,000,000: bags >= 2,165,000 / 23,766.67 = 91.09 -> 92.
+    const r = bagsForProfit(base, 2_000_000)!
+    expect(r.bags).toBe(92)
+    expect(r.out.profitMonth).toBeGreaterThanOrEqual(2_000_000)
+    expect(whatIf({ ...base, bagsPerWeek: 91 }).profitMonth).toBeLessThan(2_000_000)
+  })
+  it('says never when a bag loses money', () => {
+    expect(bagsForProfit({ ...base, costPerBlock: 9000 }, 100000)).toBeNull()
+  })
+})
+
 describe('break-even', () => {
   it('fixed costs / (price per kg - variable cost per kg), over 3 months', () => {
     const bk = books(DB, rate)
-    // Aug-Oct: revenue 30,000 + 93,600 = 123,600; fixed: 380,000 + 20,000 + 30,000 = 430,000;
-    // variable: 50,000 + 16,000 = 66,000; fresh kg 3 + 4 + 2 = 9. A month: 41,200 / 143,333.33 / 22,000 / 3 kg.
+    // Aug-Oct: revenue 30,000 + 93,600 = 123,600, of which FRESH 30,000 + 46,000 + 27,600 = 103,600 and dried 20,000;
+    // fixed: 380,000 + 20,000 + 30,000 = 430,000; variable: 50,000 + 16,000 = 66,000; fresh kg 3 + 4 + 2 = 9.
+    // A month: fresh 34,533.33 / other 6,666.67 / fixed 143,333.33 / variable 22,000 / 3 kg.
+    // Price per kg is fresh sales over fresh kilos: 103,600 / 9 = 11,511.11 (not 123,600 / 9: dried is not fresh kilos).
+    // The dried sales pay 6,666.67 of the fixed costs: (143,333.33 - 6,666.67) / (11,511.11 - 7,333.33) = 32.7128 kg.
     const be = breakEven(['2026-08', '2026-09', '2026-10'], bk.pnl, S, 0.8)
-    expect(be.pricePerKg).toBeCloseTo(13733.333, 2)
+    expect(be.pricePerKg).toBeCloseTo(11511.111, 2)
     expect(be.varPerKg).toBeCloseTo(7333.333, 2)
-    expect(be.kgPerMonth).toBeCloseTo(143333.333 / 6400, 4) // 22.3958
-    expect(be.blocksPerWeek).toBeCloseTo(22.3958 / 0.8 / (52 / 12), 3)
+    expect(be.kgPerMonth).toBeCloseTo(136666.667 / 4177.778, 3) // 32.7128
+    expect(be.blocksPerWeek).toBeCloseTo(32.7128 / 0.8 / (52 / 12), 3)
+    expect(be.revenueNeeded).toBeCloseTo(32.7128 * 11511.111 + 6666.667, 0)
     expect(be.basis).toBe('ACTUAL')
   })
   it('never breaks even when a kilo costs more than it sells for, and says NONE with no sales', () => {
@@ -404,6 +434,8 @@ describe('what-if planner', () => {
 describe('settings and dates', () => {
   it('bad settings fall back to defaults and are clamped', () => {
     expect(mergeMoney(null)).toEqual(DEFAULT_MONEY)
+    // Joseph, 6 Dec 2026: supply bills are typed on SPENDING with their IVA, so deliveries are not counted as spent by default
+    expect(DEFAULT_MONEY.cargoAsSpend).toBe(false)
     expect(mergeMoney({ floorMonths: 99, wasteLinePct: -5, startMonth: '2026-13x', cargoAsSpend: 'yes' })).toEqual({ ...DEFAULT_MONEY, floorMonths: 24, wasteLinePct: 0 })
   })
   it('month helpers', () => {
@@ -487,6 +519,18 @@ describe('mock trial: November on the farm', () => {
     expect(st.rows('cash_moves').length).toBe(1)
     await st.undo()
     expect(st.rows<CashMove>('cash_moves').find((m) => m.id === spend.id)).toMatchObject({ amount_crc: 60000, line: 'substrate' })
+    // Receipt photos: kept on the entry, deleted with it, and back with it on undo. Another entry's photo stays.
+    const img = { data_url: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', w: 4, h: 3, mime: 'image/jpeg' }
+    const other = st.rows<CashMove>('cash_moves').find((m) => m.id !== spend.id)!
+    await st.action('ADD PHOTO', () => addPhoto(st, 'cash_moves', spend.id, img, [], 'aserradero receipt'))
+    await st.action('ADD PHOTO', () => addPhoto(st, 'cash_moves', spend.id, img, st.rows<Photo>('photos'), 'page 2'))
+    await st.action('ADD PHOTO', () => addPhoto(st, 'cash_moves', other.id, img, st.rows<Photo>('photos')))
+    expect(photoCounts(st.rows<Photo>('photos'), 'cash_moves').get(spend.id)).toBe(2)
+    await st.action('DEL', () => deleteMoves(st, [spend.id]))
+    expect(st.rows<Photo>('photos').map((p) => p.row_id)).toEqual([other.id])
+    await st.undo()
+    expect(photosOf(st.rows<Photo>('photos'), 'cash_moves', spend.id).map((p) => p.caption).sort()).toEqual(['aserradero receipt', 'page 2'])
+    expect(st.rows('cash_moves').length).toBe(2)
 
     // Backup and restore into a new device: the books come out identical.
     const json = await st.exportJson()

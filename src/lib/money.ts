@@ -8,7 +8,7 @@
 //   - every amount is stored in colones; US$ is worked out at the record's OWN day's rate, never today's;
 //   - every buyer pays cash on delivery, no credit terms. A sale not paid on delivery is an exception:
 //     it shows as OWED, and that buyer is ON HOLD (no more deliveries) until it is paid;
-//   - mark any buyer whose share of sales passes the cap (Practice buyerCapPct, 30% unconfirmed).
+//   - mark any buyer whose share of sales passes the cap (Practice buyerCapPct, 30%: Joseph confirmed 6 Nov 2026).
 
 import type { Row } from './store'
 import type { Sale } from './trade'
@@ -19,6 +19,7 @@ import type { CookRun } from './cook'
 import { addDays, parseDay } from './xeno'
 import { weekOf } from './ledger'
 import { buyerKey, EPS, NEAR_OF_CAP } from './orders'
+import { DEFAULT_IVA_PCT, ivaOf, netOf } from './iva'
 
 // ---------- small helpers ----------
 
@@ -83,8 +84,10 @@ export function receiptText({ sale: s, farm, place, speciesName, fx }: ReceiptIn
     '',
     `${speciesName(s.species_key ?? 'unknown')} ${s.form.toUpperCase()}${s.grade ? ` GRADE ${s.grade}` : ''}`,
     `${kg.toFixed(2)} KG x ₡${(kg > 0 ? Math.round(crc / kg) : 0).toLocaleString('en-US')}/KG`,
+    ...(ivaOf(s) > 0 ? [`PRICE ₡${Math.round(crc - ivaOf(s)).toLocaleString('en-US')} + IVA ₡${Math.round(ivaOf(s)).toLocaleString('en-US')}`] : []),
     `TOTAL ₡${Math.round(crc).toLocaleString('en-US')} (ABOUT US$${(crc / fx).toFixed(2)} AT ₡${fx}/US$ ON ${s.sold_on})`,
   ]
+  if (s.invoice_no) lines.push(`E-INVOICE ${s.invoice_no}`)
   if (s.lot_codes?.length) lines.push(`LOTS ${s.lot_codes.join(' ')}`)
   lines.push('')
   if (st === 'paid') lines.push(`PAID IN FULL ${paidDay(s)}. ${PAYMENT_RULE}`)
@@ -179,7 +182,7 @@ export function buyerShare(sales: Sale[], from: string, to: string, capPct: numb
   let unnamed = 0
   for (const s of sales) {
     if (s.sold_on < from || s.sold_on > to || payStatus(s) === 'written_off') continue
-    const c = n(s.amount_crc)
+    const c = netOf(s)
     total += c
     const name = (s.buyer ?? '').trim()
     if (!name) {
@@ -259,7 +262,7 @@ export function trends(sales: Sale[], by: TrendBy, endWeek: string, count = 12):
     if (i === undefined) continue
     const k = trendKey(s, by)
     const t = m.get(k) ?? { crc: weeks.map(() => 0), kg: weeks.map(() => 0), name: by === 'buyer' && (s.buyer ?? '').trim() ? (s.buyer as string).trim() : k }
-    t.crc[i] += n(s.amount_crc)
+    t.crc[i] += netOf(s)
     t.kg[i] += n(s.kg)
     m.set(k, t)
   }
@@ -324,7 +327,7 @@ export function buyerGaps(sales: Sale[], today: string): BuyerGap[] {
     const k = buyerKey(name)
     const b = m.get(k) ?? { name, days: [], crc: 0 }
     b.days.push(s.sold_on)
-    b.crc += n(s.amount_crc)
+    b.crc += netOf(s)
     m.set(k, b)
   }
   const out: BuyerGap[] = []
@@ -346,13 +349,16 @@ export function buyerGaps(sales: Sale[], today: string): BuyerGap[] {
 
 // ---------- the waste log ----------
 
-export type WasteRoute = 'unsold' | 'dried' | 'donated' | 'compost'
+export type WasteRoute = 'unsold' | 'dried' | 'donated' | 'compost' | 'sample'
 /** The surplus steps in order (textbook t22 Our farm surplus plan): sell, dry, donate, compost last. */
 export const WASTE_ROUTES: { id: WasteRoute; label: string }[] = [
   { id: 'unsold', label: 'UNSOLD (THROWN OUT)' },
   { id: 'dried', label: 'DRIED' },
   { id: 'donated', label: 'DONATED' },
   { id: 'compost', label: 'COMPOSTED' },
+  // Not surplus in the bad sense: free samples are how restaurant accounts are won (textbook t22 key rule 11).
+  // Logged here so the kilos are accounted for and the cost of winning buyers can be seen.
+  { id: 'sample', label: 'SAMPLES (GIVEN TO WIN A BUYER)' },
 ]
 export interface WasteEntry extends Row {
   logged_on: string
@@ -381,7 +387,7 @@ export interface WasteWeek {
 export function wasteWeeks(sales: Sale[], waste: WasteEntry[], endWeek: string, count: number, linePct: number): WasteWeek[] {
   const weeks = mondays(weekOf(endWeek), count)
   const idx = new Map(weeks.map((w, i) => [w, i]))
-  const rows: WasteWeek[] = weeks.map((week) => ({ week, soldKg: 0, byRoute: { unsold: 0, dried: 0, donated: 0, compost: 0 }, surplusKg: 0, surplusPct: null, lostKg: 0, over: false }))
+  const rows: WasteWeek[] = weeks.map((week) => ({ week, soldKg: 0, byRoute: { unsold: 0, dried: 0, donated: 0, compost: 0, sample: 0 }, surplusKg: 0, surplusPct: null, lostKg: 0, over: false }))
   for (const s of sales) {
     if (s.form !== 'fresh' || payStatus(s) === 'written_off') continue
     const i = idx.get(weekOf(s.sold_on))
@@ -395,6 +401,7 @@ export function wasteWeeks(sales: Sale[], waste: WasteEntry[], endWeek: string, 
     r.byRoute[route] += n(w.kg)
   }
   for (const r of rows) {
+    // Samples are given on purpose to win buyers: shown in their own column, never counted against the waste line.
     r.surplusKg = r.byRoute.unsold + r.byRoute.dried + r.byRoute.donated + r.byRoute.compost
     r.lostKg = r.byRoute.unsold + r.byRoute.compost
     const all = r.soldKg + r.surplusKg
@@ -461,12 +468,18 @@ export function salesOfLots(sales: Sale[], codes: string[]): Sale[] {
   return sales.filter((s) => (s.lot_codes ?? []).some((c) => want.has(c.toUpperCase()))).sort((a, b) => a.sold_on.localeCompare(b.sold_on) || a.id.localeCompare(b.id))
 }
 
-export type RecallBy = 'lot' | 'cook' | 'grain' | 'strain'
+export type RecallBy = 'lot' | 'cook' | 'grain' | 'strain' | 'spawn'
 
 /** Every lot touched by one lot code, cook run, grain run (a master takes all its G2 children with it) or strain. */
 export function recallLots(by: RecallBy, id: string, db: TraceDb): BlockLot[] {
   if (by === 'lot') return lotsByCode(db.lots, id)
   if (by === 'cook') return db.lots.filter((l) => l.cook_run_id === id)
+  // Bought spawn: id is "<spawn line>|<knock day>". One delivery covers one knock day, so every lot knocked that
+  // day with that spawn line goes with it.
+  if (by === 'spawn') {
+    const [source, day] = id.split('|')
+    return db.lots.filter((l) => l.spawn_source === source && l.knock_date === day)
+  }
   if (by === 'strain') {
     const grains = new Set(db.grains.filter((g) => g.strain_id === id).map((g) => g.id))
     return db.lots.filter((l) => l.strain_id === id || (l.grain_run_id && grains.has(l.grain_run_id)))
@@ -549,6 +562,11 @@ export const LINES: MoneyLine[] = [
   { id: 'bad_debt', kind: 'out', label: 'WRITTEN-OFF SALES', auto: true, pnl: true, fixed: true },
   { id: 'equipment', kind: 'out', label: 'EQUIPMENT BOUGHT (CAPITAL)', pnl: false },
   { id: 'loan_pay', kind: 'out', label: 'LOAN PAYMENTS', pnl: false },
+  // Income tax and IVA paid over to Hacienda: cash only. Profit and loss here is profit BEFORE income tax.
+  { id: 'taxes', kind: 'out', label: 'TAXES PAID TO HACIENDA', pnl: false },
+  // What the owners take out of the business for the household. Not a cost of the farm: profit is what is left
+  // BEFORE it. Logging it keeps the cash figure true and shows if the farm really pays the HOUSEHOLD BUDGET.
+  { id: 'owner_draw', kind: 'out', label: "OWNER'S PAY TAKEN OUT (DRAW)", pnl: false },
 ]
 export const LINE = new Map(LINES.map((l) => [l.id, l]))
 export const lineLabel = (id: string) => LINE.get(id)?.label ?? id.toUpperCase()
@@ -558,7 +576,12 @@ export const TYPED_LINES = LINES.filter((l) => !l.auto)
 export interface CashMove extends Row {
   day: string
   line: string
+  /** What was paid, IVA included. */
   amount_crc: number
+  /** The IVA on the supplier's e-invoice, inside amount_crc: it comes off the IVA owed to Hacienda. Missing = none. */
+  iva_crc?: number | null
+  /** The supplier's e-invoice number. */
+  invoice_no?: string | null
   who: string | null // supplier or source
   notes: string | null
   created_at?: string
@@ -598,9 +621,13 @@ export interface MoneySettings {
   cargoAsSpend: boolean
   /** Count LEDGER labour hours x the hourly rate as wages. Turn off if you log wages paid on SPENDING. */
   hoursAsSpend: boolean
+  /** What a kilometre costs to drive (fuel, tyres, repairs, wear), ₡. null = not typed: the trip log shows km only. */
+  crcPerKm: number | null
+  /** IVA on mushroom sales, %. 13 (Joseph, 6 Dec 2026). 0 = the farm charges no IVA. */
+  ivaPct: number
 }
 export const MONEY_ID = 'money'
-export const DEFAULT_MONEY: MoneySettings = { openingCash: 0, startMonth: null, floorMonths: 3, wasteLinePct: 25, cargoAsSpend: true, hoursAsSpend: true }
+export const DEFAULT_MONEY: MoneySettings = { openingCash: 0, startMonth: null, floorMonths: 3, wasteLinePct: 25, cargoAsSpend: false, hoursAsSpend: true, crcPerKm: null, ivaPct: DEFAULT_IVA_PCT }
 
 export function mergeMoney(saved: unknown): MoneySettings {
   const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<Record<keyof MoneySettings, unknown>>
@@ -612,6 +639,8 @@ export function mergeMoney(saved: unknown): MoneySettings {
     wasteLinePct: num(s.wasteLinePct, DEFAULT_MONEY.wasteLinePct, 0, 100),
     cargoAsSpend: typeof s.cargoAsSpend === 'boolean' ? s.cargoAsSpend : DEFAULT_MONEY.cargoAsSpend,
     hoursAsSpend: typeof s.hoursAsSpend === 'boolean' ? s.hoursAsSpend : DEFAULT_MONEY.hoursAsSpend,
+    crcPerKm: typeof s.crcPerKm === 'number' && Number.isFinite(s.crcPerKm) && s.crcPerKm > 0 ? Math.min(100000, s.crcPerKm) : null,
+    ivaPct: num(s.ivaPct, DEFAULT_MONEY.ivaPct, 0, 100),
   }
 }
 
@@ -692,16 +721,21 @@ export function books(db: MoneyDb, rate: Rate = () => 510): { pnl: Book; cash: B
   for (const s of db.sales) {
     const line = s.form === 'fresh' ? 'sales_fresh' : 'sales_other'
     const c = n(s.amount_crc)
+    // Profit and loss counts what the farm keeps: the IVA inside a sale was never its money (src/lib/iva.ts).
+    const net = netOf(s)
     const st = payStatus(s)
     // Earned when sold; cash when paid. US$ at the sale day either way (the price was agreed that day).
-    both(monthOf(s.sold_on), line, c, s.sold_on, true, st === 'paid', st === 'paid' ? monthOf(paidDay(s) as string) : undefined)
+    both(monthOf(s.sold_on), line, net, s.sold_on, true, false)
+    if (st === 'paid') both(monthOf(s.sold_on), line, c, s.sold_on, false, true, monthOf(paidDay(s) as string))
     // A write-off is a cost in the month it was written off (paid_on holds that day), never cash.
-    if (st === 'written_off') both(monthOf(s.paid_on || s.sold_on), 'bad_debt', c, s.sold_on, true, false)
+    if (st === 'written_off') both(monthOf(s.paid_on || s.sold_on), 'bad_debt', net, s.sold_on, true, false)
   }
   for (const m of db.moves) {
     const l = LINE.get(m.line)
     if (!l || l.auto) continue
-    both(monthOf(m.day), m.line, n(m.amount_crc), m.day, l.pnl, true)
+    // The cost is the amount less the IVA that can be claimed back; the cash that left is the whole amount.
+    if (l.pnl) both(monthOf(m.day), m.line, netOf(m), m.day, true, false)
+    both(monthOf(m.day), m.line, n(m.amount_crc), m.day, false, true)
   }
   for (const b of db.bills) {
     const month = monthOf(b.month)
@@ -850,7 +884,7 @@ export function cashFlow(cash: Book, budget: Book, start: string, today: string,
       } else {
         outLines.set(l.id, v)
         cashOut += v
-        if (l.id !== 'equipment' && l.id !== 'loan_pay') operating += v
+        if (l.id !== 'equipment' && l.id !== 'loan_pay' && l.id !== 'owner_draw') operating += v
       }
     }
     end += cashIn - cashOut
@@ -887,23 +921,32 @@ export interface BreakEven {
 
 const WEEKS_PER_MONTH = 52 / 12
 
-/** Break-even from the average of some months of P&L: fixed costs / (average price per kg - variable cost per kg). */
+/**
+ * Break-even from the average of some months of P&L: fixed costs / (average fresh price per kg - variable cost per kg).
+ * The price per kg is FRESH sales over FRESH kilos. Dried sales, tours and other income are not kilos of fresh
+ * mushrooms, so they are taken off the fixed costs instead (review 6 Dec 2026: before, they were divided by the
+ * fresh kilos and made the price per kg look higher than it is).
+ */
 export function breakEven(months: string[], pnl: Book, sales: Sale[], kgPerBlock: number | null, budget?: Book, budgetKgPerMonth?: number | null): BreakEven {
   let revenue = 0
+  let fresh = 0
   let fixed = 0
   let variable = 0
   let kg = 0
   let basis: BreakEven['basis'] = 'ACTUAL'
   const sum = (b: Book) => {
     revenue = 0
+    fresh = 0
     fixed = 0
     variable = 0
     for (const m of months) {
       for (const l of LINES) {
         if (!l.pnl) continue
         const v = bookGet(b, m, l.id)
-        if (l.kind === 'in') revenue += v
-        else if (l.fixed) fixed += v
+        if (l.kind === 'in') {
+          revenue += v
+          if (l.id === 'sales_fresh') fresh += v
+        } else if (l.fixed) fixed += v
         else variable += v
       }
     }
@@ -920,10 +963,11 @@ export function breakEven(months: string[], pnl: Book, sales: Sale[], kgPerBlock
   const mFixed = fixed / k
   const mVar = variable / k
   const mKg = kg / k
-  const pricePerKg = mKg > 0 ? mRevenue / mKg : null
+  const mOther = (revenue - fresh) / k
+  const pricePerKg = mKg > 0 ? fresh / k / mKg : null
   const varPerKg = mKg > 0 ? mVar / mKg : null
   const unit = pricePerKg !== null && varPerKg !== null ? pricePerKg - varPerKg : null
-  const kgPerMonth = unit !== null && unit > 0 ? mFixed / unit : null
+  const kgPerMonth = unit !== null && unit > 0 ? Math.max(0, mFixed - mOther) / unit : null
   return {
     months,
     revenue: mRevenue,
@@ -934,7 +978,7 @@ export function breakEven(months: string[], pnl: Book, sales: Sale[], kgPerBlock
     varPerKg,
     kgPerMonth,
     blocksPerWeek: kgPerMonth !== null && kgPerBlock ? kgPerMonth / kgPerBlock / WEEKS_PER_MONTH : null,
-    revenueNeeded: kgPerMonth !== null && pricePerKg !== null ? kgPerMonth * pricePerKg : null,
+    revenueNeeded: kgPerMonth !== null && pricePerKg !== null ? kgPerMonth * pricePerKg + mOther : null,
     marginOfSafetyPct: kgPerMonth !== null && kgPerMonth > 0 && mKg > 0 ? ((mKg - kgPerMonth) / kgPerMonth) * 100 : null,
     basis,
   }
@@ -964,6 +1008,8 @@ export interface WhatIfIn {
   powerVariablePct: number
   /** Other fixed costs a month (rent, accountant, permits, wages not per block), ₡. */
   fixedPerMonth: number
+  /** % of blocks lost before they fruit (contamination). Left out = 0. */
+  lostPct?: number
 }
 export interface WhatIfRow {
   key: string
@@ -1009,8 +1055,9 @@ export function whatIf(i: WhatIfIn): WhatIfOut {
   const bags = Math.max(0, Math.round(i.bagsPerWeek))
   const split = splitBags(bags, i.species.map((s) => s.sharePct))
   const sell = Math.min(100, Math.max(0, i.sellPct)) / 100
+  const alive = 1 - Math.min(100, Math.max(0, i.lostPct ?? 0)) / 100
   const rows: WhatIfRow[] = i.species.map((s, k) => {
-    const kg = s.kgPerBlock ? split[k] * s.kgPerBlock : 0
+    const kg = s.kgPerBlock ? split[k] * s.kgPerBlock * alive : 0
     return { key: s.key, bags: split[k], kg, soldKg: kg * sell, sales: kg * sell * (s.pricePerKg ?? 0), noFigure: !s.kgPerBlock || !s.pricePerKg }
   })
   const kgWeek = rows.reduce((t, r) => t + r.kg, 0)
@@ -1053,6 +1100,23 @@ export function whatIf(i: WhatIfIn): WhatIfOut {
   }
 }
 
+/**
+ * INCOME GOAL: the fewest bags a week whose monthly profit reaches `profitPerMonth`, at this mix, these prices and
+ * these costs. null when no number of bags gets there (each bag loses money) or it would take more than `max`.
+ */
+export function bagsForProfit(i: WhatIfIn, profitPerMonth: number, max = 5000): { bags: number; out: WhatIfOut } | null {
+  const at = (bags: number) => whatIf({ ...i, bagsPerWeek: bags })
+  if (!(at(max).profitMonth >= profitPerMonth)) return null
+  let lo = 0
+  let hi = max
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (at(mid).profitMonth >= profitPerMonth) hi = mid
+    else lo = mid + 1
+  }
+  return { bags: lo, out: at(lo) }
+}
+
 // ---------- seed a budget from the sales plan ----------
 
 /** The weekly ₡ of fresh sales the plan expects: kg per species x price, times the sell share. */
@@ -1078,7 +1142,7 @@ export const MONEY_GUESSES = [
   'A BUYER IS SLIPPING AFTER 1.5 TIMES THEIR USUAL GAP BETWEEN ORDERS (AT LEAST 14 DAYS) AND STOPPED AFTER 2 TIMES (AT LEAST 21). NEEDS 2 SALES.',
   'BUYER SHARE IN MONEY IS FROM REAL SALES OF THE LAST 4 WEEKS (STANDING ORDERS SHOWS THE SHARE OF ORDERS). SAME 30% CAP, NEAR AT 80% OF IT.',
   'ICE BILLS COUNT AS PAID IN THE BILL\'S OWN MONTH.',
-  'SUPPLY DELIVERIES COUNT AS SPENT ON THE DELIVERY DAY AT THE ITEM\'S PRICE ON THAT DAY. TURN THIS OFF IF YOU TYPE SUPPLY BILLS ON SPENDING, OR THEY COUNT TWICE.',
+  'SUPPLY BILLS ARE TYPED ON SPENDING WITH THEIR IVA (JOSEPH, 6 DEC 2026), SO DELIVERIES DO NOT COUNT AS SPENT. THE SWITCH IN THE CASH FLOW SETTINGS CAN COUNT THEM AT THE ITEM\'S PRICE INSTEAD; WITH BOTH, SUPPLIES COUNT TWICE.',
   'LABOUR HOURS X THE HOURLY RATE COUNT AS WAGES. TURN THIS OFF IF YOU TYPE WAGES PAID ON SPENDING, OR THEY COUNT TWICE.',
   'EQUIPMENT AND LOAN PAYMENTS ARE CASH ONLY, NOT IN PROFIT AND LOSS. LOANS AND SAVINGS ADDED ARE CASH IN, NOT INCOME.',
   'A WRITTEN-OFF SALE IS A COST IN THE MONTH IT IS WRITTEN OFF.',

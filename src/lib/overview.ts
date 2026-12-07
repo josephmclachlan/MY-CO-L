@@ -2,6 +2,7 @@
 // check each figure against a farm worked out by hand (overview.test.ts).
 
 import { addDays, daysBetween, type BlockLot, type Strain } from './xeno'
+import { netOf } from './iva'
 import { PART_KEYS, weekOf, type Harvest, type PartKey, type WeekCost } from './ledger'
 import type { Sale } from './trade'
 import type { WasteEntry } from './money'
@@ -38,7 +39,7 @@ export function weeklySales(sales: Sale[], today: string, count = 8): { week: st
   for (const s of sales) {
     if (s.pay_status === 'written_off') continue
     const i = at.get(weekOf(s.sold_on))
-    if (i !== undefined) crc[i] += n(s.amount_crc)
+    if (i !== undefined) crc[i] += netOf(s)
   }
   return weeks.map((week, i) => ({ week, crc: crc[i] }))
 }
@@ -55,8 +56,8 @@ export function salesByDay(sales: Sale[], today: string): { day: string; name: s
     let last = 0
     for (const s of sales) {
       if (s.pay_status === 'written_off') continue
-      if (s.sold_on === day) now += n(s.amount_crc)
-      else if (s.sold_on === prev) last += n(s.amount_crc)
+      if (s.sold_on === day) now += netOf(s)
+      else if (s.sold_on === prev) last += netOf(s)
     }
     return { day, name, now, last, future: day > today }
   })
@@ -70,7 +71,7 @@ export function topBuyers(sales: Sale[], today: string, days = 30, count = 5): {
     if (s.sold_on < from || s.sold_on > today || s.pay_status === 'written_off') continue
     const k = (s.buyer ?? '').trim().toUpperCase() || 'WALK-IN'
     const r = by.get(k) ?? { crc: 0, kg: 0 }
-    r.crc += n(s.amount_crc)
+    r.crc += netOf(s)
     r.kg += n(s.kg)
     by.set(k, r)
   }
@@ -355,3 +356,18 @@ export function costPerKgParts(weeks: WeekCost[], count = 8): KgCost | null {
   const parts = Object.fromEntries(PART_KEYS.map((k) => [k, use.reduce((t, w) => t + n(w.all.parts[k]?.crc), 0) / kg])) as Record<PartKey, number>
   return { parts, perKg: PART_KEYS.reduce((t, k) => t + parts[k], 0), kg, weeks: use.length, partial: !done.length }
 }
+
+/**
+ * Sale guard: a fresh sale bigger than what the cold store holds for that species on the sale day.
+ * Returns the words to show, or null when the sale fits or the farm logs no picks for the species at all
+ * (then there is nothing to check against). A warning, not a refusal: a pick may simply not be logged yet.
+ */
+export function saleOverStock(species: string, kg: number, day: string, harvests: Harvest[], lots: BlockLot[], sales: Sale[], waste: WasteEntry[], shelfDays = 7): { onHand: number; text: string } | null {
+  if (!(kg > 0)) return null
+  const mine = new Set(lots.filter((l) => l.species_key === species).map((l) => l.id))
+  if (!harvests.some((h) => mine.has(h.block_lot_id))) return null
+  const onHand = coldStore(harvests, lots, sales, waste, day, shelfDays).species.find((x) => x.species === species)?.onHand ?? 0
+  if (kg <= onHand + 0.05) return null
+  return { onHand, text: `THE COLD STORE HOLDS ${onHand.toFixed(1)} KG OF THIS ON ${day}. THIS SALE IS ${kg} KG. IF A PICK IS NOT LOGGED YET, LOG IT FIRST. TAP SAVE AGAIN TO SAVE ANYWAY.` }
+}
+

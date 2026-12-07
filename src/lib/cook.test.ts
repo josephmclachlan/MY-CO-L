@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  failAdvice,
   analyseRun,
   cToF,
   crParts,
@@ -148,6 +149,9 @@ describe('steam box verdicts', () => {
   it('fails when the slowest core only holds 3 h, even if the box air is fine', () => {
     const rs = [...curve('CORE', 180, 205, 200), ...curve('AIR', 120, 212, 400)]
     const a = analyseRun(run({ ended_at: new Date(T0 + 380 * MIN).toISOString() }), rs)
+    expect(failAdvice(run({ ended_at: new Date(T0 + 380 * MIN).toISOString() }), a)).toMatch(/SMELL THE BAGS.*FIRE THE BOILER AGAIN/)
+    expect(failAdvice(run({ kind: 'pressure_75x' }), a)).toMatch(/RUN THE WHOLE CYCLE AGAIN/)
+    expect(failAdvice(run(), { ...a, verdict: 'pass' })).toBeNull()
     expect(a.slow?.zone).toBe('CORE') // AIR is not judged
     expect(a.verdict).toBe('fail')
     expect(a.verdictText).toMatch(/FAIL/)
@@ -336,12 +340,12 @@ describe('energy and peaks', () => {
     expect(p.hits[0].label).toBe('10:00-12:30')
     expect(p.hits[0].kwh).toBeCloseTo(9 * 2.5, 6) // come-up runs to 13:30, so the whole 2.5 h window is at full 9 kW
   })
-  it('a MegaChef batch of 4 draws 4.8 kW', () => {
+  it('a MegaChef batch of 4 draws 6.4 kW', () => {
     const r = run({ kind: 'megachef', pots: 4, come_up_minutes: 11, cook_minutes: 14, ended_at: null })
     const a = analyseRun(r, [])
     const e = energyFor(r, a)
-    expect(e.watts).toBe(4800)
-    expect(e.kwh).toBeCloseTo(4.8 * (25 / 60), 4)
+    expect(e.watts).toBe(6400)
+    expect(e.kwh).toBeCloseTo(6.4 * (25 / 60), 4)
   })
 })
 

@@ -301,7 +301,7 @@ export function BarList({ rows, fmt = shortNum, max, label, markLabel }: { rows:
       {rows.map((r) => {
         const inner = (
           <>
-            <span className="cx-bar-label">{r.label}</span>
+            <span className="cx-bar-label" title={r.label}>{r.label}</span>
             <span className="cx-track" aria-hidden="true">
               <i className={`cx-fill ${r.warn ? 'warn' : ''}`} style={{ width: `${Math.max(0, Math.min(100, (r.value / top) * 100))}%` }} />
               {r.mark !== undefined && r.mark > 0 && <i className="cx-mark" style={{ left: `${Math.min(100, (r.mark / top) * 100)}%` }} title={markLabel} />}
