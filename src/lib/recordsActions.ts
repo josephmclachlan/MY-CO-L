@@ -267,3 +267,12 @@ export async function dropExtras(store: Store, table: 'cultures' | 'grain_runs' 
     if (kids.length) await store.put('block_lots', kids.map((k) => ({ ...k, parent_lot_id: null })))
   }
 }
+
+// ---------- move a lot to fruiting (shared by the Terminal LOT BOARD and Daily's Move a lot) ----------
+
+/** Move an incubating lot to the fruiting room on `day`. The day it first moved is kept if it already has one. */
+export async function moveToFruiting(store: Store, lot: BlockLot, day: string = todayIso()): Promise<BlockLot> {
+  const next: BlockLot = { ...lot, status: 'fruiting', to_fruiting_on: lot.to_fruiting_on ?? day, room: 'fruiting' }
+  await store.put('block_lots', next)
+  return next
+}

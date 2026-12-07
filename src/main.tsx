@@ -30,7 +30,7 @@ import './styles/runs.css'
 import { PowerProvider } from './power/PowerContext'
 import { StoreProvider } from './store/StoreContext'
 import { SheetAutoSync } from './store/useSheetSync'
-import App from './App'
+import { FaceGate } from './FaceGate'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -38,7 +38,7 @@ createRoot(document.getElementById('root')!).render(
       <RoleProvider>
         <PowerProvider>
           <StoreProvider>
-            <App />
+            <FaceGate />
             <SheetAutoSync />
           </StoreProvider>
         </PowerProvider>

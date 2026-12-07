@@ -7,7 +7,7 @@ import { useStore, useTable } from '../store/StoreContext'
 import { speciesName, useLedger } from '../store/useLedger'
 import { CHANNELS, FORMS, GRADES, SALE_SPECIES, TRADE_GUESSES, formAfterPick, type Channel, type Form } from '../data/ledger'
 import { addDays, costPerKg, weekOf, type Basis } from '../lib/ledger'
-import { between, buyers, byChannel, byProduct, lastSaleTo, lotLooksRight, margin, newSale, parseLots, usdOf, weekly, type Rate, type Sale, type Total } from '../lib/trade'
+import { between, buyers, byChannel, byProduct, lastSaleTo, lotLooksRight, margin, parseLots, usdOf, weekly, type Rate, type Sale, type Total } from '../lib/trade'
 
 /** The ₡ per US$ that turns `crc` into `usd`, for showing an already-converted total. */
 const eff = (crc: number, usd: number, fallback: number) => (crc > 0 && usd > 0 ? crc / usd : fallback)
@@ -17,11 +17,12 @@ import { Money, Tag } from './Ledger'
 import { salePrice } from '../lib/rates'
 import { useFx, useFxSync } from '../store/useFx'
 import { useRates } from '../store/useRates'
-import { holdFor, nextReceiptNo, owed, PAYMENT_RULE, payStatus, paidDay } from '../lib/money'
+import { holdFor, owed, PAYMENT_RULE, payStatus, paidDay } from '../lib/money'
 import { todayIso, type BlockLot } from '../lib/xeno'
 import type { Harvest } from '../lib/ledger'
 import type { WasteEntry } from '../lib/money'
 import { saleOverStock } from '../lib/overview'
+import { saleRow } from '../lib/saleRow'
 import { BuyersTab, MarketTab } from './TradeBuyers'
 import { IVA_MODES, ivaModeFor, ivaOf, netOf, withIva, type IvaMode } from '../lib/iva'
 import { useMoneySettings } from '../store/useMoney'
@@ -194,23 +195,7 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
       setOverOk(overKey)
       return say(over.text, true)
     }
-    const row = newSale({
-      sold_on: day,
-      buyer: buyer.trim() || null,
-      channel,
-      species_key: sp,
-      form,
-      grade,
-      kg: k,
-      amount_crc: amt,
-      iva_crc: split && split.iva > 0 ? split.iva : null,
-      invoice_no: invoice.trim().slice(0, 60) || null,
-      lot_codes: codes.length ? codes : null,
-      notes: notes.trim() || null,
-      pay_status: unpaid ? 'owed' : 'paid',
-      paid_on: unpaid ? null : day,
-      receipt_no: nextReceiptNo(sales, day),
-    })
+    const row = saleRow({ day, buyer, channel, species: sp, form, grade, kg: k, pricePerKg: pr, amount: num(amount), ivaMode, ivaPct, lotCodes: codes, notes, invoiceNo: invoice, owed: unpaid, existing: sales })
     try {
       const msg = `SALE SAVED ${row.receipt_no} // ${k} KG ${speciesName(sp)} // ${fmtCrc(amt)}${row.buyer ? ` // ${row.buyer.toUpperCase()}` : ''}${unpaid ? ' // OWED' : ''}`
       await store.action(msg, () => store.put('sales', row))

@@ -30,7 +30,7 @@ import { ScanTab } from './MissionScan'
 import { PhotoStrip } from '../components/PhotoStrip'
 import { SplitForm } from './MissionBulk'
 import { ROOM_CHOICES, roomName } from '../lib/records'
-import { checkPickKg, setLotPlace } from '../lib/recordsActions'
+import { checkPickKg, moveToFruiting, setLotPlace } from '../lib/recordsActions'
 import { useRecords } from '../store/useRecords'
 import { useOrders } from '../store/useOrders'
 import { EPS } from '../lib/orders'
@@ -177,7 +177,7 @@ function LotCard({ r, m, say }: { r: BoardRow; m: M; say: Say }) {
   const [more, setMore] = useState(false)
   const l = r.lot
   const ex = r.ex
-  const move = () => run(() => store.put('block_lots', { ...l, status: 'fruiting', to_fruiting_on: todayIso(), room: 'fruiting' }), `${l.lot_code} MOVED TO FRUITING`)
+  const move = () => run(() => moveToFruiting(store, l, todayIso()), `${l.lot_code} MOVED TO FRUITING`)
   const spent = () => run(() => setLotStatus(store, l, 'spent'), `${l.lot_code} MARKED SPENT`)
   const lost = async () => {
     const blocks = num(n) ?? r.blocks

@@ -19,8 +19,10 @@
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.2.6",
+    "@fontsource/inter": "^5.3.1",
     "@fontsource/michroma": "^5.2.6",
     "@fontsource/share-tech-mono": "^5.2.6",
+    "@fontsource/space-grotesk": "^5.3.1",
     "@fontsource/vt323": "^5.2.6",
     "@supabase/supabase-js": "^2.76.0",
     "jsqr": "^1.4.0",
