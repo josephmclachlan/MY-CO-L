@@ -1,0 +1,79 @@
+// The Terminal speaks in capitals ("MOVE LM-47 TO FRUITING // DAY 19"). Daily shows the same words in
+// sentence case. Codes (anything with a digit), units and a short list of names stay as they are.
+
+const KEEP = new Set(['IVA', 'ICE', 'CSV', 'PDF', 'SINPE', 'CCSS', 'INS', 'UV', 'CO2', 'RH', 'AC', 'UPS', 'ZIP', 'MY/CO/L', 'BE', 'P&L', 'USD', 'CRC', 'PIN', 'OK', 'TT', 'LM', 'PH', 'BO', 'GO', 'PK', 'G1', 'G2', 'P0', 'P1', 'P2', 'EN', 'ES', 'WhatsApp', 'TribuCR', 'D-104', 'D-101', 'REA', 'PYMPA', 'MEIC', 'MAG', 'SENASA', 'CCSS.'])
+const NAMES = new Map([
+  ['CATAWBA', 'Catawba'],
+  ['WHATSAPP', 'WhatsApp'],
+  ['HACIENDA', 'Hacienda'],
+  ['GOVEE', 'Govee'],
+  ['LENNOX', 'Lennox'],
+  ['GOOGLE', 'Google'],
+  ['MONDAY', 'Monday'],
+  ['TUESDAY', 'Tuesday'],
+  ['WEDNESDAY', 'Wednesday'],
+  ['THURSDAY', 'Thursday'],
+  ['FRIDAY', 'Friday'],
+  ['SATURDAY', 'Saturday'],
+  ['SUNDAY', 'Sunday'],
+  ['JOSEPH', 'Joseph'],
+  ["LION'S", "Lion's"],
+])
+const UNITS = new Map([
+  ['KG', 'kg'],
+  ['G', 'g'],
+  ['L', 'L'],
+  ['KM', 'km'],
+  ['KWH', 'kWh'],
+  ['KW', 'kW'],
+  ['WK', 'wk'],
+  ['D', 'd'],
+  ['H', 'h'],
+  ['MIN', 'min'],
+  ['C', 'C'],
+  ['°C', '°C'],
+  ['PPM', 'ppm'],
+])
+
+function word(w: string, first: boolean): string {
+  const core = w.replace(/^[("'¿¡]+|[)"'.,:;!?]+$/g, '')
+  if (!core) return w
+  const lead = w.slice(0, w.indexOf(core))
+  const tail = w.slice(w.indexOf(core) + core.length)
+  let out: string
+  if (KEEP.has(core) || /\d/.test(core) || /^[₡$]/.test(core)) out = core
+  else if (NAMES.has(core)) out = NAMES.get(core)!
+  else if (UNITS.has(core)) out = UNITS.get(core)!
+  else if (core !== core.toUpperCase()) out = core // already mixed case: someone typed it that way
+  else {
+    const low = core.toLowerCase()
+    out = first ? low.charAt(0).toUpperCase() + low.slice(1) : low
+  }
+  return lead + out + tail
+}
+
+/** "MOVE LM-47 TO FRUITING // DAY 19, LATE" -> "Move LM-47 to fruiting · day 19, late". */
+export function plain(text: string | null | undefined): string {
+  if (!text) return ''
+  const parts = text.replace(/\s*\/\/\s*/g, ' · ').split(/(\s+)/)
+  let first = true
+  const out: string[] = []
+  for (const p of parts) {
+    if (/^\s+$/.test(p) || p === '') {
+      out.push(p)
+      continue
+    }
+    out.push(word(p, first))
+    first = /[.!?:]$/.test(p) && !/\d[.:]$/.test(p) ? true : p === '·' ? true : false
+  }
+  return out.join('')
+}
+
+/** A Terminal error thrown by a shared action, shown in Daily's words. */
+export function plainError(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e ?? '')
+  return plain(m) || 'That did not save. Try again.'
+}
+
+/** Title case for a species name: "LION'S MANE" -> "Lion's mane". */
+export const sentence = (s: string) => plain(s)

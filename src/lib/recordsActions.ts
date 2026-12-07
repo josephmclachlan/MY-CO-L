@@ -267,3 +267,66 @@ export async function dropExtras(store: Store, table: 'cultures' | 'grain_runs' 
     if (kids.length) await store.put('block_lots', kids.map((k) => ({ ...k, parent_lot_id: null })))
   }
 }
+
+// ---------- move a lot to fruiting (shared by the Terminal LOT BOARD and Daily's Move a lot) ----------
+
+/** Move an incubating lot to the fruiting room on `day`. The day it first moved is kept if it already has one. */
+export async function moveToFruiting(store: Store, lot: BlockLot, day: string = todayIso()): Promise<BlockLot> {
+  const next: BlockLot = { ...lot, status: 'fruiting', to_fruiting_on: lot.to_fruiting_on ?? day, room: 'fruiting' }
+  await store.put('block_lots', next)
+  return next
+}
+
+// ---------- one new block lot (Terminal NEW BLOCK LOT and Daily's New block lot) ----------
+
+export interface NewLotIn {
+  code: string
+  species: string
+  knock: string
+  blocks: number
+  strainId: string | null
+  grainId: string | null
+  cookId: string | null
+  source: string | null
+  cart?: string | null
+  by?: string | null
+  notes?: string | null
+  coreC?: number | null
+  bagBatch?: string | null
+  lots: BlockLot[]
+  strains: Strain[]
+  grain: GrainRun[]
+}
+
+/** The new lot row, checked the same way for both faces. Throws a plain sentence when something is missing. */
+export function newLotRow(i: NewLotIn): BlockLot {
+  const code = i.code.toUpperCase().trim()
+  if (!code) throw new Error('TYPE A LOT CODE.')
+  if (i.lots.some((l) => l.lot_code.toUpperCase() === code && l.knock_date === i.knock)) throw new Error(`LOT ${code} ALREADY EXISTS FOR ${i.knock}.`)
+  if (!(i.blocks > 0)) throw new Error('TYPE HOW MANY BLOCKS.')
+  if (i.coreC !== null && i.coreC !== undefined && !(i.coreC >= 5 && i.coreC <= 60)) throw new Error('CORE TEMPERATURE AT THE KNOCK MUST BE 5 TO 60 °C.')
+  const now = nowIso()
+  const strain = i.strains.find((s) => s.id === (i.strainId || i.grain.find((g) => g.id === i.grainId)?.strain_id)) ?? null
+  const n = Math.floor(i.blocks)
+  return {
+    id: uuid(),
+    lot_code: code,
+    species_key: i.species,
+    strain_id: strain?.id ?? null,
+    grain_run_id: i.grainId || null,
+    g2_bags_used: i.grainId ? Math.ceil(n / RATIO.blocksPerG2) : null,
+    cook_run_id: i.cookId || null,
+    bag_count: n,
+    knock_date: i.knock,
+    status: 'incubating',
+    notes: (i.notes ?? '').trim() || null,
+    cart: (i.cart ?? '').trim() ? (i.cart as string).trim().toUpperCase() : null,
+    room: 'incubation',
+    knocked_by: (i.by ?? '').trim() ? (i.by as string).trim().toUpperCase().slice(0, 4) : null,
+    spawn_source: i.source || null,
+    knock_core_c: i.coreC === null || i.coreC === undefined ? null : Math.round(i.coreC * 10) / 10,
+    bag_batch: cleanBatch(i.bagBatch ?? ''),
+    created_at: now,
+    updated_at: now,
+  }
+}

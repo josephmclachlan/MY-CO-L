@@ -52,7 +52,12 @@ export interface Settings {
   glove: boolean
   bootSeen: boolean // after the first full boot, the boot can be skipped
   fullBoot: boolean // always play the whole boot sequence
+  /** Which face this device opens: the CRT Terminal or the plain Daily app. Same data either way. */
+  face: Face
 }
+
+/** The two faces of the app (src/daily is DAILY). A device setting: no record, no migration. */
+export type Face = 'TERMINAL' | 'DAILY'
 
 export const DEFAULTS: Settings = {
   look: {
@@ -90,6 +95,7 @@ export const DEFAULTS: Settings = {
   glove: false,
   bootSeen: false,
   fullBoot: false,
+  face: 'TERMINAL',
 }
 
 const KEY = 'mycol.settings.v1'
@@ -104,6 +110,7 @@ export function loadSettings(): Settings {
       ...saved,
       lang: normLang(saved.lang),
       glove: saved.glove === true,
+      face: saved.face === 'DAILY' ? 'DAILY' : 'TERMINAL',
       look: { ...DEFAULTS.look, ...(saved.look ?? {}) },
       sound: { ...DEFAULTS.sound, ...(saved.sound ?? {}) },
     }

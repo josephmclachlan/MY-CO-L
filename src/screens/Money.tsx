@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { avgKgPerBlock } from '../lib/kgblock'
 import { useStationTabs } from '../nav/StationContext'
 import { useApp } from '../settings/AppContext'
 import { useStore, useTable } from '../store/StoreContext'
@@ -15,7 +16,7 @@ import { useMoney, useMoneyEditor, type MoneyData } from '../store/useMoney'
 import { useFxSync } from '../store/useFx'
 import { useRates } from '../store/useRates'
 import { useRecords } from '../store/useRecords'
-import { CHANNELS, FRESH_SPECIES, LB_KG, YIELD_LB } from '../data/ledger'
+import { CHANNELS, FRESH_SPECIES } from '../data/ledger'
 import { STATION } from '../data/farm'
 import { averageSplit, usePlan } from '../data/cropplan'
 import { fmtCrc as crcBase, fmtUsd, type Item, type Move } from '../lib/cargo'
@@ -742,21 +743,6 @@ function PnlTab({ d, x, set, onOpenLedger }: { d: MoneyData; x: MoneyState; set:
 }
 
 /** Average fresh kg per block over finished lots, else the plan's Catawba average. */
-function avgKgPerBlock(recs: ReturnType<typeof useRecords>['recs']): number | null {
-  const done = recs.filter((r) => r.complete && r.kgPerBlock !== null)
-  if (done.length >= 3) return done.reduce((t, r) => t + (r.kgPerBlock as number), 0) / done.length
-  const split = averageSplit()
-  let kg = 0
-  let bags = 0
-  for (const s of split) {
-    const y = YIELD_LB[s.key]
-    if (!y) continue
-    kg += s.bags * y.lb * LB_KG
-    bags += s.bags
-  }
-  return bags ? kg / bags : null
-}
-
 // ---------- 12-month cash flow ----------
 
 /** Money in and out each month (out hatched), cash at the end of each month as a line, and the floor band under it. */

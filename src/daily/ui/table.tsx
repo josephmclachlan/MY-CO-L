@@ -1,0 +1,121 @@
+import { useState, type ReactNode } from 'react'
+import { usePhone, Btn } from './kit'
+import { Icon } from './icons'
+import { csvDownload } from './csv'
+
+// A list of records: a table on a computer, cards on a phone (spec 4.6 RecordTable). Sorts by a column,
+// shows 50 rows and a "Show more" button, and exports what it shows as CSV.
+
+export interface Col<T> {
+  key: string
+  label: string
+  cell: (r: T) => ReactNode
+  /** Plain value for sorting and CSV. */
+  val?: (r: T) => string | number | null
+  right?: boolean
+}
+
+export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, empty, sortBy }: { rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; title: (r: T) => ReactNode; lead?: (r: T) => ReactNode; csv?: string; onRow?: (r: T) => void; empty?: ReactNode; sortBy?: string }) {
+  const phone = usePhone()
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(sortBy ? { key: sortBy, dir: -1 } : null)
+  const [n, setN] = useState(50)
+  const col = sort ? cols.find((c) => c.key === sort.key) : null
+  const list = col?.val
+    ? [...rows].sort((a, b) => {
+        const x = col.val!(a)
+        const y = col.val!(b)
+        return (x === null ? -Infinity : x) < (y === null ? -Infinity : y) ? -sort!.dir : (x ?? -Infinity) > (y ?? -Infinity) ? sort!.dir : 0
+      })
+    : rows
+  const shown = list.slice(0, n)
+  const exp = csv ? () => csvDownload(csv, [cols.map((c) => c.label), ...list.map((r) => cols.map((c) => (c.val ? c.val(r) ?? '' : '')))]) : null
+  if (!rows.length) return <>{empty}</>
+  const more =
+    list.length > n ? (
+      <div style={{ textAlign: 'center', marginTop: 10 }}>
+        <Btn kind="outline" onClick={() => setN(n + 100)}>
+          Show more ({list.length - n} left)
+        </Btn>
+      </div>
+    ) : null
+  const tools = exp && (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+      <Btn sm kind="quiet" onClick={exp}>
+        <Icon name="export" size={16} /> Export CSV
+      </Btn>
+    </div>
+  )
+  if (phone)
+    return (
+      <>
+        {tools}
+        <div className="d-rcards">
+          {shown.map((r) => {
+            const inner = (
+              <>
+                <div className="top">
+                  {lead?.(r)}
+                  <b style={{ flex: 1 }}>{title(r)}</b>
+                </div>
+                <div className="kv">
+                  {cols.map((c) => (
+                    <div key={c.key}>
+                      <span>{c.label}</span>
+                      {c.cell(r)}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )
+            return onRow ? (
+              <button key={rowKey(r)} type="button" className="d-rcard" onClick={() => onRow(r)}>
+                {inner}
+              </button>
+            ) : (
+              <div key={rowKey(r)} className="d-rcard">
+                {inner}
+              </div>
+            )
+          })}
+        </div>
+        {more}
+      </>
+    )
+  return (
+    <>
+      {tools}
+      <div className="d-table-wrap">
+        <table className="d-table">
+          <thead>
+            <tr>
+              {cols.map((c) => (
+                <th key={c.key} className={c.right ? 'r' : ''} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
+                  {c.val ? (
+                    <button type="button" onClick={() => setSort(sort?.key === c.key ? { key: c.key, dir: sort.dir === 1 ? -1 : 1 } : { key: c.key, dir: -1 })}>
+                      {c.label}
+                      {sort?.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
+                    </button>
+                  ) : (
+                    c.label
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={rowKey(r)} className={onRow ? 'click' : ''} onClick={onRow ? () => onRow(r) : undefined} tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(r) : undefined}>
+                {cols.map((c) => (
+                  <td key={c.key} className={c.right ? 'r num' : ''}>
+                    {c.cell(r)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {more}
+    </>
+  )
+}

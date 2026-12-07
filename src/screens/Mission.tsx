@@ -1,5 +1,4 @@
 import { Select } from '../components/Select'
-import { cleanBatch } from '../lib/runsActions'
 import { KNOCK_CORE_MAX_C, KNOCK_CORE_NEVER_C } from '../lib/runs'
 import { useStationTabs } from '../nav/StationContext'
 import { HistoryButton } from './History'
@@ -16,7 +15,7 @@ import { defaultSource, isBoughtSource, sourceChoices, sourceLabel } from '../li
 import { GRADES } from '../data/ledger'
 import { HazardPick } from '../components/HazardPick'
 import { hazardName, type LotLoss } from '../lib/hazard'
-import { addDays, notFuture, RATIO, todayIso, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
+import { addDays, notFuture, todayIso, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
 import { lossLot, setLotStatus } from '../lib/xenoActions'
 import { uuid } from '../lib/store'
 import type { Harvest } from '../lib/ledger'
@@ -30,7 +29,7 @@ import { ScanTab } from './MissionScan'
 import { PhotoStrip } from '../components/PhotoStrip'
 import { SplitForm } from './MissionBulk'
 import { ROOM_CHOICES, roomName } from '../lib/records'
-import { checkPickKg, setLotPlace } from '../lib/recordsActions'
+import { checkPickKg, moveToFruiting, newLotRow, setLotPlace } from '../lib/recordsActions'
 import { useRecords } from '../store/useRecords'
 import { useOrders } from '../store/useOrders'
 import { EPS } from '../lib/orders'
@@ -177,7 +176,7 @@ function LotCard({ r, m, say }: { r: BoardRow; m: M; say: Say }) {
   const [more, setMore] = useState(false)
   const l = r.lot
   const ex = r.ex
-  const move = () => run(() => store.put('block_lots', { ...l, status: 'fruiting', to_fruiting_on: todayIso(), room: 'fruiting' }), `${l.lot_code} MOVED TO FRUITING`)
+  const move = () => run(() => moveToFruiting(store, l, todayIso()), `${l.lot_code} MOVED TO FRUITING`)
   const spent = () => run(() => setLotStatus(store, l, 'spent'), `${l.lot_code} MARKED SPENT`)
   const lost = async () => {
     const blocks = num(n) ?? r.blocks
@@ -469,33 +468,13 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
   const full = knockFits(Math.floor(n), incNow, practice.roomIncBlocks)
 
   const save = async () => {
-    if (!finalCode) return say('TYPE A LOT CODE.', true)
-    if (dup) return say(`LOT ${finalCode} ALREADY EXISTS FOR ${knock}.`, true)
-    if (!(n > 0)) return say('TYPE HOW MANY BLOCKS.', true)
     const coreC = core.trim() ? num(core) : null
-    if (core.trim() && (coreC === null || coreC < 5 || coreC > 60)) return say('CORE TEMPERATURE AT THE KNOCK MUST BE 5 TO 60 °C.', true)
-    const now = new Date().toISOString()
-    const strain = m.strains.find((s) => s.id === (strainId || grain.find((g) => g.id === grainId)?.strain_id)) ?? null
-    const row: BlockLot = {
-      id: uuid(),
-      lot_code: finalCode,
-      species_key: sp,
-      strain_id: strain?.id ?? null,
-      grain_run_id: grainId || null,
-      g2_bags_used: grainId ? Math.ceil(n / RATIO.blocksPerG2) : null,
-      cook_run_id: cookId || null,
-      bag_count: Math.floor(n),
-      knock_date: knock,
-      status: 'incubating',
-      notes: notes.trim() || null,
-      cart: cart.trim() ? cart.trim().toUpperCase() : null,
-      room: 'incubation',
-      knocked_by: by.trim() ? by.trim().toUpperCase().slice(0, 4) : null,
-      spawn_source: source || null,
-      knock_core_c: coreC === null ? null : Math.round(coreC * 10) / 10,
-      bag_batch: cleanBatch(bagBatch),
-      created_at: now,
-      updated_at: now,
+    if (core.trim() && coreC === null) return say('CORE TEMPERATURE AT THE KNOCK MUST BE 5 TO 60 °C.', true)
+    let row: BlockLot
+    try {
+      row = newLotRow({ code: finalCode, species: sp, knock, blocks: n, strainId: strainId || null, grainId: grainId || null, cookId: cookId || null, source: source || null, cart, by, notes, coreC, bagBatch, lots: m.lots, strains: m.strains, grain: m.grain })
+    } catch (e) {
+      return say(e instanceof Error ? e.message : 'CHECK THE FORM.', true)
     }
     try {
       await store.put('block_lots', row)
