@@ -60,8 +60,12 @@ export function RoomsNow({ board }: { board: PlaceNow[] }) {
 }
 
 /** "Move LM1201 to fruiting · day 18" -> title and detail. */
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** Raw dates (2026-12-02) inside lib text read as "2 Dec"; "5 d past" reads as "5 days late". */
+const humanDates = (t: string) =>
+  t.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, _y, m, d) => `${Number(d)} ${MON[Number(m) - 1]}`).replace(/\b(\d+) d past\b/g, (_, n) => `${n} day${n === '1' ? '' : 's'} late`)
 export function splitText(text: string): { title: string; detail: string } {
-  const p = plain(text)
+  const p = humanDates(plain(text))
   const i = p.indexOf(' · ')
   if (i < 0) {
     const c = p.indexOf(': ')

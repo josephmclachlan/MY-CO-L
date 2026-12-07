@@ -147,14 +147,14 @@ export function SalesLog({ f }: { f: Farm }) {
           empty={<Empty text="No sales in this range." action="New sale" onAction={() => nav.open('sale')} />}
           cols={[
             { key: 'day', label: 'Day', cell: (s) => dayShort(s.sold_on), val: (s) => s.sold_on },
-            { key: 'buyer', label: 'Buyer', cell: (s) => s.buyer ?? '-', val: (s) => s.buyer ?? '' },
+            { key: 'buyer', card: false, label: 'Buyer', cell: (s) => s.buyer ?? '-', val: (s) => s.buyer ?? '' },
             { key: 'ch', label: 'Channel', cell: (s) => channelName(s.channel), val: (s) => s.channel },
-            { key: 'sp', label: 'Species', cell: (s) => speciesLook(s.species_key).name, val: (s) => speciesLook(s.species_key).name },
+            { key: 'sp', card: false, label: 'Species', cell: (s) => speciesLook(s.species_key).name, val: (s) => speciesLook(s.species_key).name },
             { key: 'kg', label: 'Kilos', cell: (s) => kgf(Number(s.kg), 2), val: (s) => Number(s.kg), right: true },
-            { key: 'total', label: 'Total ₡', cell: (s) => crc(s.amount_crc), val: (s) => s.amount_crc, right: true },
-            { key: 'iva', label: 'IVA ₡', cell: (s) => crc(s.iva_crc ?? 0), val: (s) => s.iva_crc ?? 0, right: true },
+            { key: 'total', card: false, label: 'Total ₡', cell: (s) => crc(s.amount_crc), val: (s) => s.amount_crc, right: true },
+            { key: 'iva', card: false, label: 'IVA ₡', cell: (s) => crc(s.iva_crc ?? 0), val: (s) => s.iva_crc ?? 0, right: true },
             { key: 'paid', label: 'Paid', cell: (s) => <span style={{ color: s.pay_status === 'owed' ? 'var(--d-soon)' : undefined }}>{paid(s)}</span>, val: (s) => paid(s) },
-            { key: 'rc', label: 'Receipt', cell: (s) => s.receipt_no ?? '-', val: (s) => s.receipt_no ?? '' },
+            { key: 'rc', card: false, label: 'Receipt', cell: (s) => s.receipt_no ?? '-', val: (s) => s.receipt_no ?? '' },
           ]}
         />
       ) : (

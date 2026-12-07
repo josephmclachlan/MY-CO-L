@@ -303,7 +303,7 @@ export function Supplies({ f }: { f: Farm }) {
         title={(r) => r.item.name}
         empty={<Empty text={rows.length ? 'Nothing in this view.' : 'No items yet. Add one, or restore the starter list.'} action={rows.length ? undefined : 'Add an item'} onAction={() => setAdd(true)} />}
         cols={[
-          { key: 'name', label: 'Item', cell: (r) => <b style={{ fontWeight: 600 }}>{r.item.name}</b>, val: (r) => r.item.name },
+          { key: 'name', card: false, label: 'Item', cell: (r) => <b style={{ fontWeight: 600 }}>{r.item.name}</b>, val: (r) => r.item.name },
           { key: 'level', label: 'Level', cell: (r) => <Meter r={r} /> },
           { key: 'hand', label: 'On hand', cell: (r) => (r.counted ? `${fmtQty(r.onHand)} ${r.item.unit}` : '-'), val: (r) => (r.counted ? r.onHand : null), right: true },
           { key: 'use', label: 'Used a week', cell: (r) => (r.use ? `${fmtQty(r.use.perWeek)} ${r.item.unit}` : '-'), val: (r) => r.use?.perWeek ?? null, right: true },

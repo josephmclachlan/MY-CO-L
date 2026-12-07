@@ -11,13 +11,15 @@ export function Page({ title, sub, eyebrow, actions, children, back }: { title: 
   return (
     <div className="d-page">
       <div className="d-head">
-        {phone && up && (
-          <button type="button" className="d-iconbtn" aria-label={`Back to ${nav.section.name}`} onClick={() => nav.go(up)} style={{ alignSelf: 'center' }}>
-            <Icon name="back" />
-          </button>
-        )}
         <div className="grow">
-          {(eyebrow || phone) && <span className="eyebrow" style={{ color: nav.section.id === 'today' ? undefined : 'var(--d-sec-deep)' }}>{eyebrow ?? nav.section.name}</span>}
+          {phone && up ? (
+            <button type="button" className="eyebrow d-backlink" aria-label={`Back to ${nav.section.name}`} onClick={() => nav.go(up)}>
+              <Icon name="back" size={16} />
+              {eyebrow ?? nav.section.name}
+            </button>
+          ) : (
+            (eyebrow || phone) && <span className="eyebrow" style={{ color: nav.section.id === 'today' ? undefined : 'var(--d-sec-deep)' }}>{eyebrow ?? nav.section.name}</span>
+          )}
           <h1>{title}</h1>
           {sub && <p className="muted">{sub}</p>}
         </div>

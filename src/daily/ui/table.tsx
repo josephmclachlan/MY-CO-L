@@ -6,7 +6,12 @@ import { csvDownload } from './csv'
 // A list of records: a table on a computer, cards on a phone (spec 4.6 RecordTable). Sorts by a column,
 // shows 50 rows and a "Show more" button, and exports what it shows as CSV.
 
+/** A phone card shows at most this many fields: enough to tell rows apart; the full record opens on tap. */
+const CARD_FIELDS = 4
+
 export interface Col<T> {
+  /** False when the column repeats the card title, so phone cards do not show it twice. */
+  card?: boolean
   key: string
   label: string
   cell: (r: T) => ReactNode
@@ -67,7 +72,7 @@ export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, em
                   <b style={{ flex: 1 }}>{title(r)}</b>
                 </div>
                 <div className="kv">
-                  {cols.map((c) => (
+                  {cols.filter((c) => c.card !== false).slice(0, CARD_FIELDS).map((c) => (
                     <div key={c.key}>
                       <span>{c.label}</span>
                       {c.cell(r)}

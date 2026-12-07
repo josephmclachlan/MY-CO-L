@@ -183,3 +183,7 @@ export function SheetForm(p: SheetFormProps) {
     </FormFrame>
   )
 }
+
+/** Read a typed value out of a form: text, or a number (null when empty). */
+export const sv = (v: Values, k: string) => (typeof v[k] === 'string' ? (v[k] as string) : '')
+export const nv = (v: Values, k: string) => numOf(sv(v, k))

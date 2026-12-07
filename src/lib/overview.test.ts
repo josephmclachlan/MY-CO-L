@@ -269,3 +269,14 @@ describe('BURSAR cost per kg', () => {
     expect(costPerKgParts([week('2026-11-02', 0, true, [4000, 0, 0, 0, 0])])).toBeNull()
   })
 })
+
+describe('weekToDate', () => {
+  it('compares this week so far with the same days of last week', async () => {
+    const { weekToDate } = await import('./overview')
+    const h = (d: string, kg: number) => ({ id: d + kg, block_lot_id: 'l', harvested_on: d, flush: 1, kg, grade: 'A', initials: 'JM', notes: null, created_at: '' })
+    const s = (d: string, amt: number, st = 'paid') => ({ id: d + amt, sold_on: d, amount_crc: amt, iva_crc: 0, pay_status: st, kg: 1 }) as never
+    // Wednesday 9 Dec 2026: this week = Mon 7 to Wed 9; same days last week = Mon 30 Nov to Wed 2 Dec.
+    const r = weekToDate([h('2026-12-07', 4), h('2026-12-09', 2), h('2026-12-01', 3), h('2026-12-04', 50)], [s('2026-12-08', 10000), s('2026-11-30', 5000), s('2026-12-03', 99999), s('2026-12-08', 7000, 'written_off')], '2026-12-09')
+    expect(r).toEqual({ kg: 6, kgBefore: 3, crc: 10000, crcBefore: 5000, days: 3 })
+  })
+})

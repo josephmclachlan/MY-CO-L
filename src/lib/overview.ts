@@ -46,6 +46,24 @@ export function weeklySales(sales: Sale[], today: string, count = 8): { week: st
 
 export const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const
 
+/** This week so far (Monday to `today`) against the same days of last week, so a Monday never reads as "-100%". */
+export function weekToDate(harvests: Harvest[], sales: Sale[], today: string): { kg: number; kgBefore: number; crc: number; crcBefore: number; days: number } {
+  const mon = weekOf(today)
+  const lastMon = addDays(mon, -7)
+  const lastEnd = addDays(today, -7)
+  let kg = 0, kgBefore = 0, crc = 0, crcBefore = 0
+  for (const h of harvests) {
+    if (h.harvested_on >= mon && h.harvested_on <= today) kg += n(h.kg)
+    else if (h.harvested_on >= lastMon && h.harvested_on <= lastEnd) kgBefore += n(h.kg)
+  }
+  for (const s of sales) {
+    if (s.pay_status === 'written_off') continue
+    if (s.sold_on >= mon && s.sold_on <= today) crc += netOf(s)
+    else if (s.sold_on >= lastMon && s.sold_on <= lastEnd) crcBefore += netOf(s)
+  }
+  return { kg, kgBefore, crc, crcBefore, days: daysBetween(mon, today) + 1 }
+}
+
 /** Sales per day, this week (Monday to `today`) against the same days last week. */
 export function salesByDay(sales: Sale[], today: string): { day: string; name: string; now: number; last: number; future: boolean }[] {
   const mon = weekOf(today)
