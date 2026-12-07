@@ -11,15 +11,15 @@ import { HistoryButton } from './History'
 import { Guess } from './CookParts'
 import { toCsv } from '../lib/csv'
 import { downloadFile } from '../lib/download'
-import { addDays, daysBetween } from '../lib/xeno'
 import { salePrice } from '../lib/rates'
-import { MIN_GROUP, MIN_RUNS, bandOf, groupMeans, linFit, linkOf, oddsText, type Link } from '../lib/runstats'
+import { MIN_GROUP, MIN_RUNS, oddsText, type Link } from '../lib/runstats'
 import {
   KNOCK_CORE_MAX_C, KNOCK_CORE_NEVER_C, MIX_METHODS, RECIPE_DEFAULT, RUN_DIM, RUN_DIMS, RUN_GUESSES, RUN_VAR, RUN_VARS, SQUEEZES, TARGET_HYDRATION_PCT, VAR_GROUPS,
   fmtVar, mixHydration, runSheetRows, runValue, runValueSoFar,
   type MixMethod, type Run, type RunVar, type Squeeze, type SubstrateMix, type VarGroup,
 } from '../lib/runs'
 import { deleteMix, saveMix } from '../lib/runsActions'
+import { compareRuns, numDay, trendDots } from '../lib/runview'
 import { project, type SpeciesBasis } from '../lib/runproject'
 import { weekSplit } from '../data/cropplan'
 
@@ -52,9 +52,6 @@ const num = (s: string): number | null => {
 }
 const crc = (n: number) => `${n < 0 ? '-' : ''}₡${Math.abs(Math.round(n)).toLocaleString('en-US')}`
 const pct = (n: number | null, dp = 0) => (n === null ? '-' : `${n.toFixed(dp)}%`)
-const DAY0 = '2020-01-01'
-const dayNum = (d: string) => daysBetween(DAY0, d)
-const numDay = (n: number) => addDays(DAY0, Math.round(n))
 
 function useRun(say: Say) {
   const { sound } = useApp()
@@ -315,26 +312,15 @@ export function linkText(l: Link, xName: string, yName: string): { text: string;
 }
 
 function Trends({ d, x, set }: { d: RunsData; x: RunsState; set: SetRuns }) {
-  const yv = RUN_VAR.get(x.y) ?? RUN_VAR.get('be')!
-  const xv = x.x === 'date' ? null : RUN_VAR.get(x.x) ?? null
   const runs = inSpecies(d.runs, x.species)
-  const xOf = (r: Run, final: boolean) => (xv ? (final ? runValue(r, xv) : runValueSoFar(r, xv)) : dayNum(r.startDay))
-  const done: Dot[] = []
-  const open: Dot[] = []
-  for (const r of runs) {
-    const yf = runValue(r, yv)
-    const xf = xOf(r, true)
-    // Only a run whose growing is over goes into the line, even when both figures are already known.
-    if (r.final && yf !== null && xf !== null) {
-      done.push({ key: r.id, x: xf, y: yf, title: `${r.code} ${speciesName(r.species)}` })
-      continue
-    }
-    const ys = runValueSoFar(r, yv)
-    const xs = xOf(r, false)
-    if (ys !== null && xs !== null) open.push({ key: r.id, x: xs, y: ys, title: `${r.code} ${speciesName(r.species)}`, open: true })
-  }
-  const fit = linFit(done)
-  const link = linkOf(fit)
+  const t = trendDots(runs, x.x, x.y)
+  const yv = t.y
+  const xv = t.x
+  const fit = t.fit
+  const link = t.link
+  const title = (k: string) => { const r = d.runs.find((q) => q.id === k); return r ? `${r.code} ${speciesName(r.species)}` : '' }
+  const done: Dot[] = t.dots.filter((p) => !p.open).map((p) => ({ key: p.key, x: p.x, y: p.y, title: title(p.key) }))
+  const open: Dot[] = t.dots.filter((p) => p.open).map((p) => ({ key: p.key, x: p.x, y: p.y, title: title(p.key), open: true }))
   const xName = xv ? xv.label : 'TIME'
   const lt = x.x === 'date' && link.level !== 'TOO FEW' && link.level !== 'FLAT' && link.level !== 'NONE'
     ? { text: `${link.level === 'LIKELY' ? 'LIKELY TREND' : 'POSSIBLE TREND, NOT SURE YET'}: ${yv.label} IS GOING ${link.dir === 'up' ? 'UP' : 'DOWN'} OVER TIME (${link.n} RUNS, CHANCE ${oddsText(link.p)}).`, warn: link.level === 'LIKELY' }
@@ -405,22 +391,13 @@ const fmtAxis = (v: RunVar, n: number) => (v.crc ? shortCrc(n) : shortNum(n))
 const BAND_VARS = RUN_VARS.filter((v) => v.group === 'INPUTS' || v.group === 'CONDITIONS')
 
 function Compare({ d, x, set }: { d: RunsData; x: RunsState; set: SetRuns }) {
-  const mv = RUN_VAR.get(x.metric) ?? RUN_VAR.get('be')!
   const runs = inSpecies(d.runs, x.species)
-  const band = x.dim.startsWith('band:') ? RUN_VAR.get(x.dim.slice(5)) ?? null : null
+  const c = compareRuns(runs, x.dim, x.metric, speciesName)
+  const mv = c.metric
+  const band = c.band
   const dim = band ? null : RUN_DIM.get(x.dim) ?? RUN_DIM.get('species')!
-  const keyOf = (r: Run): string | null => {
-    if (band) {
-      const v = runValueSoFar(r, band)
-      return v === null ? null : bandOf(v, band.step).key
-    }
-    const k = dim!.get(r)
-    return k && dim!.id === 'species' ? speciesName(k) : k
-  }
-  const sortKey = (k: string) => (band ? Number(k.split(' ')[0]) : 0)
-  const groups = groupMeans(runs, keyOf, (r) => (r.final ? runValue(r, mv) : null)).sort((a, b) => (band ? sortKey(a.key) - sortKey(b.key) : (b.mean ?? 0) - (a.mean ?? 0)))
-  const best = groups.filter((g) => !g.few && g.mean !== null)
-  const top = best.length >= 2 ? (mv.good === 'low' ? [...best].sort((a, b) => (a.mean as number) - (b.mean as number))[0] : [...best].sort((a, b) => (b.mean as number) - (a.mean as number))[0]) : null
+  const groups = c.groups
+  const top = c.top
   const label = band ? `${band.label} (BANDS OF ${band.step} ${band.unit})` : dim!.label
   return (
     <div className="lg-stack">

@@ -47,6 +47,7 @@ const UNITS = new Map([
   ['°C', '°C'],
   ['PPM', 'ppm'],
   ['F', 'F'],
+  ['°F', '°F'],
   ['PSI', 'psi'],
   ['W', 'W'],
 ])
@@ -84,6 +85,9 @@ export function plain(text: string | null | undefined): string {
   }
   return out.join('')
 }
+
+/** Text someone typed: kept as typed, unless it came from the Terminal in capitals (a lone last letter stays a capital: "Round A"). */
+export const typed = (t: string | null | undefined) => (!t ? '' : /[a-z]/.test(t) ? t : plain(t).replace(/\b([a-z])$/, (m) => m.toUpperCase()))
 
 /** A Terminal error thrown by a shared action, shown in Daily's words. */
 export function plainError(e: unknown): string {

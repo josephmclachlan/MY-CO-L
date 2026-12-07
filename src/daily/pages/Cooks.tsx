@@ -23,7 +23,7 @@ import { Page } from '../ui/page'
 import { RecordTable } from '../ui/table'
 import { TwoTap } from '../ui/twotap'
 import { useSave } from '../forms/frame'
-import { plain } from '../plain'
+import { plain, typed } from '../plain'
 
 // Steam cooks (Terminal PROPULSION): every steam box, 75X and MegaChef cook, its curve, the checks against the
 // 4 h hold, the power it used and what became of the load. Maths in src/lib/cook.ts and cookView.ts.
@@ -107,8 +107,6 @@ const when = (iso: string | null) => {
   const p = crParts(Date.parse(iso))
   return `${dayShort(p.date)}, ${p.time}`
 }
-/** Text someone typed: kept as typed, unless it came from the Terminal in capitals. */
-const typed = (t: string | null | undefined) => (!t ? '' : /[a-z]/.test(t) ? t : plain(t).replace(/\b([a-z])$/, (m) => m.toUpperCase()))
 const kindName = (r: CookRun) => `${KIND_WORD[r.kind]}${r.unit_label ? ` · ${typed(r.unit_label)}` : ''}`
 const agoWord = (min: number) => (min < 90 ? `${min} min` : min < 48 * 60 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`)
 const n0 = (n: number) => n.toLocaleString('en-US')

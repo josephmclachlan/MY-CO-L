@@ -339,7 +339,7 @@ export interface Point {
   read: string
 }
 /** Dots, with an optional best-fit line and a reference line (Catawba). */
-export function ScatterChart({ points, xName, yName, height = 260, fit, refY, refText, onPick, picked = [], fmtX = shortNum, fmtY = shortNum }: { points: Point[]; xName: string; yName: string; height?: number; fit?: { a: number; b: number } | null; refY?: number | null; refText?: string; onPick?: (p: Point) => void; picked?: string[]; fmtX?: (v: number) => string; fmtY?: (v: number) => string }) {
+export function ScatterChart({ points, xName, yName, height = 260, fit, refY, refText, onPick, picked = [], fmtX = shortNum, fmtY = shortNum, hint = 'Point at a dot to read the run. Click it to compare.' }: { hint?: string; points: Point[]; xName: string; yName: string; height?: number; fit?: { a: number; b: number } | null; refY?: number | null; refText?: string; onPick?: (p: Point) => void; picked?: string[]; fmtX?: (v: number) => string; fmtY?: (v: number) => string }) {
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<Point | null>(null)
   if (!points.length) return <div ref={ref} className="d-empty">No finished runs with this figure yet.</div>
@@ -354,7 +354,7 @@ export function ScatterChart({ points, xName, yName, height = 260, fit, refY, re
   return (
     <div ref={ref} style={{ width: '100%' }}>
       <div className="d-readout" aria-live="polite">
-        {hi ? hi.read : 'Point at a dot to read the run. Click it to compare.'}
+        {hi ? hi.read : hint}
       </div>
       <svg className="d-chart" width={w} height={height} role="img" aria-label={`${yName} against ${xName}`}>
         {ty.map((t) => (

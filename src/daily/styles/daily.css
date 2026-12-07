@@ -2241,3 +2241,30 @@ html.glove .dly .d-row {
   border-color: var(--d-ink);
   color: #fff;
 }
+
+/* Label and value rows (a run's every column) */
+.dly .d-kv {
+  display: flex;
+  flex-direction: column;
+}
+.dly .d-kv > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 7px 0;
+  border-top: 1px solid var(--d-line-soft);
+}
+.dly .d-kv > div:first-child {
+  border-top: 0;
+}
+.dly .d-kv > div > span {
+  color: var(--d-ink-2);
+  min-width: 0;
+}
+.dly .d-kv > div > b {
+  font-family: var(--d-num);
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}

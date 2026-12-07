@@ -16,6 +16,7 @@ import { Orders, PriceList } from './Orders'
 import { Trace } from './Trace'
 import { Cooks } from './Cooks'
 import { Yields } from './Yields'
+import { RunTrends } from './RunTrends'
 
 /** Stations Daily draws itself. Every other station in dailyMap.ts shows its bridge card. */
 export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
@@ -51,6 +52,7 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   trace: (f) => <Trace f={f} />,
   cooks: (f) => <Cooks f={f} />,
   yield: (f) => <Yields f={f} />,
+  runs: (f) => <RunTrends f={f} />,
 }
 
 /** Stations that open a quick form rather than a page. */
