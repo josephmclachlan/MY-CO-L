@@ -4,17 +4,16 @@ import { useTable, useUndo } from '../../store/StoreContext'
 import { EDIT_LOG } from '../../lib/store'
 import { tableName, type EditEntry } from '../../lib/history'
 import { monthOf, pnlMonth } from '../../lib/money'
-import { PLACE_LABEL } from '../../lib/sensors'
 import type { Farm } from '../data'
 import { useNav } from '../nav/route'
 import { pagesOf, sectionById, type SectionId } from '../nav/dailyMap'
-import { Btn, Card, Kpi, crcShort, kgf, dayShort, Empty, Attn, secStyle } from '../ui/kit'
+import { Btn, Card, Kpi, crcShort, kgf, dayShort, Empty, secStyle } from '../ui/kit'
 import { Page } from '../ui/page'
 import { Icon } from '../ui/icons'
 import { useToast } from '../ui/toast'
 import { plain } from '../plain'
 import { FaceSwitch, GloveSwitch, Lamp } from '../shell/Shell'
-import { JobRow, RoomsNow, roomRows } from './parts'
+import { JobRow, roomRows } from './parts'
 import { reminderHome } from '../data'
 import { FORM_STATIONS, NATIVE } from './registry'
 
@@ -52,50 +51,6 @@ export function Reminders({ f }: { f: Farm }) {
       {block('This week', g.week)}
       {block('Later', g.later)}
       {!total && <Empty text="Nothing due. Reminders show here as lots, cultures, upkeep and dates come due." />}
-    </Page>
-  )
-}
-
-// ---------- Farm: climate ----------
-
-export function Climate({ f }: { f: Farm }) {
-  const nav = useNav()
-  const rows = roomRows(f.sens.board)
-  const alarms = f.sens.alarms.filter((a) => !a.acked)
-  return (
-    <Page title="Climate" sub="Each room's temperature and humidity against its band. Graphs and the hand log are in the Terminal for now." actions={<Btn kind="outline" onClick={() => nav.toTerminal('life')}>Graphs and hand log</Btn>}>
-      {alarms.map((a) => (
-        <Attn key={a.key} alarm kind="Alarm" what={plain(a.text)} detail={a.place ? plain(PLACE_LABEL[a.place]) : undefined} />
-      ))}
-      {rows.length ? (
-        <div className="d-grid cards">
-          {f.sens.board
-            .filter((p) => p.last !== null)
-            .map((p) => {
-              const t = p.measures.find((m) => m.measure === 'temp')
-              const h = p.measures.find((m) => m.measure === 'rh')
-              return (
-                <Card key={p.place} title={plain(PLACE_LABEL[p.place])} right={<span className="d-chip" style={p.alarm ? { background: 'var(--d-alarm-tint)', color: 'var(--d-alarm)' } : p.out ? { background: 'var(--d-soon-tint)', color: 'var(--d-soon)' } : { background: 'var(--d-good-tint)', color: 'var(--d-good)' }}>{p.alarm ? 'Alarm' : p.out ? 'Out of range' : 'In range'}</span>}>
-                  <div style={{ display: 'flex', gap: 24 }}>
-                    <div>
-                      <b className="num" style={{ fontSize: 28 }}>{t?.value === null || t?.value === undefined ? '-' : `${t.value.toFixed(1)}°`}</b>
-                      <div className="small muted">{t?.band ? `Band ${t.band.lo ?? '-'} to ${t.band.hi ?? '-'} °C` : 'Temperature'}</div>
-                    </div>
-                    <div>
-                      <b className="num" style={{ fontSize: 28 }}>{h?.value === null || h?.value === undefined ? '-' : `${Math.round(h.value)}%`}</b>
-                      <div className="small muted">Humidity</div>
-                    </div>
-                  </div>
-                  {p.last && <p className="small muted" style={{ marginTop: 8 }}>Last reading {new Date(p.last).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>}
-                </Card>
-              )
-            })}
-        </div>
-      ) : (
-        <Card>
-          <RoomsNow board={f.sens.board} />
-        </Card>
-      )}
     </Page>
   )
 }

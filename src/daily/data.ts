@@ -21,7 +21,7 @@ export function reminderHome(r: Pick<Reminder, 'kind' | 'go' | 'key'>): { sectio
     case 'POWER':
       return { section: 'farm', page: 'cuts' }
     case 'CLIMATE':
-      return { section: 'farm', page: 'life' }
+      return { section: 'farm', page: 'life', intent: 'tab:alarms' }
     case 'MOVE':
     case 'HARVEST':
       return { section: 'grow', page: 'lots' }

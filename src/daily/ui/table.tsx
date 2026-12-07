@@ -21,7 +21,15 @@ export interface Col<T> {
 }
 
 /** The singular of a plural noun: entries > entry, bills > bill. */
-const one = (n: string) => (n.endsWith('ies') ? `${n.slice(0, -3)}y` : n.endsWith('s') ? n.slice(0, -1) : n)
+const one1 = (n: string) => (n.endsWith('ies') ? `${n.slice(0, -3)}y` : n.endsWith('s') ? n.slice(0, -1) : n)
+/** Only the head noun turns singular: "times out of band" > "time out of band", "trap lines" > "trap line". */
+const one = (n: string) => {
+  const w = n.split(' ')
+  const prep = w.findIndex((x, i) => i > 0 && /^(of|in|with|for|on|out|by|from)$/.test(x))
+  const head = prep > 0 ? prep - 1 : w.length - 1
+  w[head] = one1(w[head])
+  return w.join(' ')
+}
 
 export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, empty, sortBy, find, noun = 'records' }: { rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; title: (r: T) => ReactNode; lead?: (r: T) => ReactNode; csv?: string; onRow?: (r: T) => void; empty?: ReactNode; sortBy?: string; /** Text a row is found by: gives the table a filter box. */ find?: (r: T) => string; noun?: string }) {
   const phone = usePhone()
