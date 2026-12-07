@@ -57,7 +57,7 @@ export const PAGES: DailyPage[] = [
   { station: 'newlot', section: 'grow', title: 'New block lot', about: 'Log blocks just inoculated.', tier: 'N', tabs: [{ label: 'New lot', terminal: ['NEWLOT'] }] },
   { station: 'harvest', section: 'grow', title: 'Harvests', about: 'Every pick, by lot and flush.', tier: 'N', tabs: [{ label: 'Harvests', terminal: ['HARVEST'] }] },
   { station: 'cooks', section: 'grow', title: 'Steam cooks', about: 'Each steam cook and its temperature curve.', tier: 'G' },
-  { station: 'runplan', section: 'grow', title: 'Run planner', about: 'The bag run plan and what it needs.', tier: 'B' },
+  { station: 'runplan', section: 'grow', title: 'Run planner', about: 'The split for each knock: species, spawn, cart, rooms and supplies.', tier: 'N' },
   { station: 'yield', section: 'grow', title: 'Yields', about: 'Kilos a block, scorecards and strain trials.', tier: 'G' },
   { station: 'runs', section: 'grow', title: 'Run trends', about: 'Every run: cook, mix, rooms, yield and profit.', tier: 'N' },
   // Lab

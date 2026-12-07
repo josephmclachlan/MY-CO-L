@@ -469,15 +469,15 @@ export function MiniTable({ head, rows }: { head: string[]; rows: (string | numb
   return (
     <div className="d-table-wrap">
       <table className="d-table">
-        <thead>
+        {head.some((h) => h) && <thead>
           <tr>
             {head.map((h, i) => (
-              <th key={h} className={i ? 'r' : ''}>
+              <th key={`${i}${h}`} className={i ? 'r' : ''}>
                 {h}
               </th>
             ))}
           </tr>
-        </thead>
+        </thead>}
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>

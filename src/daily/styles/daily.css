@@ -2268,3 +2268,117 @@ html.glove .dly .d-row {
   text-align: right;
   white-space: nowrap;
 }
+
+/* button rows */
+.dly .d-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* run planner: one species line with its stepper */
+.dly .d-planrow {
+  flex-wrap: wrap;
+  padding: 10px 14px;
+}
+.dly .d-planrow .ctl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.dly .d-planrow .share {
+  min-width: 36px;
+  text-align: right;
+}
+.dly.phone .d-planrow .ctl {
+  width: 100%;
+  justify-content: space-between;
+}
+
+/* steam cart: 6 levels of 25 */
+.dly .d-cart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: var(--d-surface-2);
+}
+.dly .d-cart .lv {
+  display: grid;
+  grid-template-columns: repeat(25, 1fr);
+  gap: 3px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--d-line-strong);
+}
+.dly .d-cart i {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--d-line);
+}
+.dly .d-cart i.on {
+  background: var(--d-sec);
+}
+
+/* room fit */
+.dly .d-roomfit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dly .d-roomfit .hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dly .d-roomfit .bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--d-sunken);
+  overflow: hidden;
+}
+.dly .d-roomfit .bar i {
+  display: block;
+  height: 100%;
+}
+
+/* pull: blocks in the split against what orders need */
+.dly .d-pull {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.dly .d-pull .nm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dly .d-pull .bars {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--d-sunken);
+}
+.dly .d-pull .bars i.have {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: var(--d-sec);
+}
+.dly .d-pull .bars em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--d-ink);
+}

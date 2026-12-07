@@ -10,6 +10,8 @@ const NAMES = new Map([
   ['GOVEE', 'Govee'],
   ['LENNOX', 'Lennox'],
   ['GOOGLE', 'Google'],
+  ['FUNGUSLAB', 'FungusLab'],
+  ['BIOSMATTER', 'Biosmatter'],
   ['MONDAY', 'Monday'],
   ['TUESDAY', 'Tuesday'],
   ['WEDNESDAY', 'Wednesday'],
@@ -60,6 +62,7 @@ function word(w: string, first: boolean): string {
   let out: string
   if (KEEP.has(core) || /\d/.test(core) || /^[₡$]/.test(core)) out = core
   else if (NAMES.has(core)) out = NAMES.get(core)!
+  else if (/'S$/.test(core) && NAMES.has(core.slice(0, -2))) out = `${NAMES.get(core.slice(0, -2))}'s`
   else if (UNITS.has(core)) out = UNITS.get(core)!
   else if (core !== core.toUpperCase()) out = core // already mixed case: someone typed it that way
   else {
