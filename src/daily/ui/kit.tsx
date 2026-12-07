@@ -267,7 +267,7 @@ export function ListPicker<T extends string>({ title, options, value, onPick, on
   }
   return (
     <Overlay title={title} onClose={onClose} narrow>
-      {search && options.length > 6 && (
+      {search && (options.length > 6 || !!addNew) && (
         <div className="d-search" style={{ width: '100%' }}>
           <div className="box">
             <Icon name="search" size={18} />
@@ -275,7 +275,7 @@ export function ListPicker<T extends string>({ title, options, value, onPick, on
               data-autofocus
               type="text"
               aria-label={`Search ${title.toLowerCase()}`}
-              placeholder="Type to search"
+              placeholder={addNew && !options.length ? 'Type a name' : 'Type to search'}
               value={q}
               onChange={(e) => (setQ(e.target.value), setHi(0))}
               onKeyDown={(e) => {
