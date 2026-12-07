@@ -1483,8 +1483,9 @@ button.d-kpi:hover {
   border-radius: 12px;
   padding: 16px;
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  align-items: stretch;
   text-align: left;
   min-height: 84px;
   transition: border-color 0.2s, transform 0.15s;
@@ -1495,11 +1496,11 @@ button.d-kpi:hover {
   transform: translateY(-1px);
 }
 .dly .d-pagecard .t {
-  flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 .dly .d-pagecard b {
   font-weight: 650;
@@ -1938,4 +1939,57 @@ html.glove .dly .d-row {
   margin-top: 6px;
   padding-top: 12px;
   border-top: 1px solid var(--d-line);
+}
+
+/* photos on a record */
+.dly .d-photos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dly .d-photos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dly .d-photos-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.dly .d-thumb {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 1px solid var(--d-line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--d-surface-2);
+  cursor: pointer;
+}
+.dly .d-thumb.on {
+  outline: 2px solid var(--d-sec);
+  outline-offset: 1px;
+}
+.dly .d-thumb img,
+.dly .d-photo-big img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.dly .d-photo-big {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dly .d-photo-big img {
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--d-sunken);
 }

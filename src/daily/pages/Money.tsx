@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { addMonths, breakEven, cashFlow, lineLabel, monthOf, pnlMonth, type PnlRow } from '../../lib/money'
+import { addMonths, breakEven, monthOf, pnlMonth, type PnlRow } from '../../lib/money'
 import { avgKgPerBlock } from '../../lib/kgblock'
 import { calendar } from '../../lib/compliance'
 import { useTable } from '../../store/StoreContext'
@@ -7,7 +7,7 @@ import type { ComplianceItem, Filing } from '../../lib/compliance'
 import type { Farm } from '../data'
 import { useNav } from '../nav/route'
 import { sectionById } from '../nav/dailyMap'
-import { Btn, Card, Kpi, crc, crcShort, monthLong, monthShort, dayShort, Empty } from '../ui/kit'
+import { Btn, Card, Kpi, crc, crcShort, monthLong, monthShort, dayShort } from '../ui/kit'
 import { ChartTools, MiniTable, PairChart } from '../ui/charts'
 import { Page } from '../ui/page'
 import { IconBtn } from '../ui/kit'
@@ -65,35 +65,6 @@ export function Pnl({ f }: { f: Farm }) {
           <Lines rows={p.costs} head="Line" />
         </Card>
       </div>
-    </Page>
-  )
-}
-
-export function Cash({ f }: { f: Farm }) {
-  const nav = useNav()
-  const m = f.money
-  const now = monthOf(f.today)
-  const [table, setTable] = useState(false)
-  const cf = useMemo(() => cashFlow(m.cash, m.bud, m.settings.startMonth ?? now, f.today, m.settings.openingCash, m.settings.floorMonths), [m.cash, m.bud, m.settings, now, f.today])
-  const nowM = cf.months.find((x) => x.basis === 'NOW')
-  const spending = useMemo(() => [...m.moves].sort((a, b) => b.day.localeCompare(a.day)).slice(0, 12), [m.moves])
-  return (
-    <Page title="Cash flow" sub="Cash in and out each month. Months to come use the budget." actions={<Btn kind="primary" onClick={() => nav.open('spend')}>Spending</Btn>}>
-      <div className="d-grid kpi">
-        <Kpi label="Cash now" value={crcShort(nowM?.end ?? cf.opening)} color={MONEY.color} sentence="End of this month so far." up={(nowM?.end ?? cf.opening) < cf.floor ? false : null} />
-        <Kpi label="Lowest point ahead" value={cf.low ? crcShort(cf.low.end) : '-'} color={cf.low && cf.low.end < cf.floor ? '#B42318' : MONEY.color} sentence={cf.low ? monthLong(cf.low.month) : 'No months ahead.'} />
-        <Kpi label="Cash floor" value={crcShort(cf.floor)} color={MONEY.color} sentence={`${m.settings.floorMonths} months of running costs.`} />
-      </div>
-      <Card title="Money in and out by month" right={<ChartTools asTable={table} onTable={setTable} csv={{ name: 'cash-flow', rows: [['Month', 'Basis', 'In (CRC)', 'Out (CRC)', 'Cash at month end (CRC)'], ...cf.months.map((x) => [x.month, x.basis, Math.round(x.cashIn), Math.round(x.cashOut), Math.round(x.end)])] }} />}>
-        {table ? (
-          <MiniTable head={['Month', 'In', 'Out', 'Cash at end']} rows={cf.months.map((x) => [`${monthLong(x.month)}${x.basis === 'PLAN' ? ' (plan)' : ''}`, crc(x.cashIn), crc(x.cashOut), crc(x.end)])} />
-        ) : (
-          <PairChart labels={cf.months.map((x) => monthShort(x.month))} a={cf.months.map((x) => x.cashIn)} b={cf.months.map((x) => x.cashOut)} aName="Money in" bName="Money out" color={MONEY.color} fmt={crcShort} label="Money in and out by month, with cash at the end of each month" line={cf.months.map((x) => x.end)} lineName="Cash at month end" />
-        )}
-      </Card>
-      <Card title="Latest spending" right={<Btn sm kind="quiet" onClick={() => nav.toTerminal('cash')}>All of it in the Terminal</Btn>}>
-        {spending.length ? <MiniTable head={['Day', 'What for', 'Amount']} rows={spending.map((s) => [dayShort(s.day), plain(lineLabel(s.line)), crc(s.amount_crc)])} /> : <Empty text="No spending logged yet." action="Spending" onAction={() => nav.open('spend')} />}
-      </Card>
     </Page>
   )
 }

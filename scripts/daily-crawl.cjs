@@ -39,7 +39,7 @@ const fs = require('fs')
       await p.waitForSelector('.dly', { timeout: 15000 })
       await p.waitForTimeout(700)
       if (click) {
-        await p.getByText(click.replace(/_/g, ' '), { exact: false }).first().click().catch((e) => errs.push(`${vp.n} ${pg}: click failed ${e.message.split('\n')[0]}`))
+        await p.locator('.d-main').getByText(click.replace(/_/g, ' '), { exact: false }).first().click().catch((e) => errs.push(`${vp.n} ${pg}: click failed ${e.message.split('\n')[0]}`))
         await p.waitForTimeout(400)
       }
       await p.screenshot({ path: `/tmp/shots/${vp.n}-${pg.replace(/[^a-z0-9@_-]/gi, '')}.png`, fullPage: !click })
