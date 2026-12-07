@@ -7,7 +7,7 @@ import type { Farm } from '../data'
 import { sectionById } from '../nav/dailyMap'
 import { useNav } from '../nav/route'
 import { Btn, DayField, NumberEntry, PickField, Segmented, TextField, Toggle, crc, numOf, usd, usePhone, Attn } from '../ui/kit'
-import { plain } from '../plain'
+import { moneyLine, plain } from '../plain'
 import { FormFrame, useSave } from './frame'
 
 // Spending and money in (spec 4.3): addMove / editMove, the same actions as the Terminal's SPENDING tab.
@@ -41,7 +41,7 @@ export function SpendingForm({ f, bill, move, onClose }: { f: Farm; bill?: { lin
   const ivaVal = ivaHere && ivaOn ? (iva.trim() ? numOf(iva) : ivaAuto) : null
   const missing = !(a && a > 0) ? 'Enter the amount' : !line ? (kind === 'out' ? 'Choose what it was for' : 'Choose where it came from') : null
   const supplies = !bill && !start && (line === 'substrate' || line === 'packaging' || line === 'cultures')
-  const lineWord = (id: string) => plain(LINES.find((l) => l.id === id)?.label ?? id).toLowerCase()
+  const lineWord = (id: string) => moneyLine(id, LINES.find((l) => l.id === id)?.label ?? id).toLowerCase()
   const submit = async () => {
     if (missing || !line) return
     const input = { day, line, amount: a, iva: ivaVal, invoice: ivaHere ? invoice : null, notes: note, who: who || null }

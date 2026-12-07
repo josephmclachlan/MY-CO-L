@@ -5,6 +5,7 @@ import { Harvests, Lots } from './Grow'
 import { Cold, Owed, SalesLog, SalesTrends } from './Sell'
 import { Pnl } from './Money'
 import { Tax } from './Tax'
+import { Budget, HouseholdGoal, WhatIf } from './Plans'
 import { Cash } from './Cash'
 import { Climate, History, Reminders, Tuning } from './Other'
 import { Supplies, Waste } from './Stock'
@@ -24,6 +25,9 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   trends: (f) => <SalesTrends f={f} />,
   pnl: (f) => <Pnl f={f} />,
   cash: (f) => <Cash f={f} />,
+  budget: (f) => <Budget f={f} />,
+  whatif: (f) => <WhatIf f={f} />,
+  household: (f) => <HouseholdGoal f={f} />,
   tax: (f) => <Tax f={f} />,
   life: (f) => <Climate f={f} />,
   history: () => <History />,

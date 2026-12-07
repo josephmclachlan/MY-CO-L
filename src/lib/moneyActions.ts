@@ -5,6 +5,7 @@ import { dropPhotos } from './photos'
 import { uuid, type Store } from './store'
 import type { Sale } from './trade'
 import { checkIva } from './iva'
+import { HOUSEHOLD_ID, mergeHousehold, type Household } from './household'
 import {
   LINE,
   MONEY_ID,
@@ -160,4 +161,11 @@ export async function saveMoney(store: Store, current: MoneySettings, patch: Par
   const next = mergeMoney({ ...current, ...patch })
   await store.put('app_settings', { id: MONEY_ID, value: next, updated_at: nowIso() })
   return next
+}
+
+/** Save the household budget (one settings record, so it is in backups and the edit history). */
+export async function saveHousehold(store: Store, h: Household): Promise<Household> {
+  const value = mergeHousehold(h)
+  await store.put('app_settings', { id: HOUSEHOLD_ID, value, updated_at: nowIso() })
+  return value
 }

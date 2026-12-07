@@ -161,7 +161,7 @@ export interface Series {
   area?: boolean
 }
 /** Lines over the same periods, one axis. */
-export function LineChart({ labels, series, height = 220, fmt = shortNum, label, refLine, zero = true }: { labels: string[]; series: Series[]; height?: number; fmt?: (v: number) => string; label: string; refLine?: { value: number; text: string }; zero?: boolean }) {
+export function LineChart({ labels, series, height = 220, fmt = shortNum, label, refLine, zero = true, mark }: { labels: string[]; series: Series[]; height?: number; fmt?: (v: number) => string; label: string; refLine?: { value: number; text: string }; zero?: boolean; /** The point shown when nothing is hovered (default: the last). */ mark?: number }) {
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null))
@@ -185,7 +185,7 @@ export function LineChart({ labels, series, height = 220, fmt = shortNum, label,
     })
     return d
   }
-  const at = hi ?? labels.length - 1
+  const at = hi ?? (mark !== undefined && mark >= 0 && mark < labels.length ? mark : labels.length - 1)
   return (
     <div ref={ref} style={{ width: '100%' }}>
       <div className="d-readout" aria-live="polite">

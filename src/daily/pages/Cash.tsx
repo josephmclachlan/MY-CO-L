@@ -16,7 +16,7 @@ import { TwoTap } from '../ui/twotap'
 import { Photos } from '../ui/photos'
 import { useSave } from '../forms/frame'
 import { SpendingForm } from '../forms/Spending'
-import { plain } from '../plain'
+import { moneyLine } from '../plain'
 
 // Cash flow (Terminal 6.2 CASH + SPENDING): the cash book by month, every typed entry with its receipt photo,
 // and the cash flow settings. Same lib sums and actions as the Terminal.
@@ -24,7 +24,7 @@ import { plain } from '../plain'
 const MONEY = sectionById('money')
 const RED = '#B42318'
 const kindOf = (line: string) => LINES.find((l) => l.id === line)?.kind ?? 'out'
-const lineWord = (line: string) => plain(lineLabel(line))
+const lineWord = (line: string) => moneyLine(line, lineLabel(line))
 
 type Tab = 'cash' | 'entries' | 'settings'
 

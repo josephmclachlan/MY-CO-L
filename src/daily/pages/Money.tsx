@@ -7,11 +7,11 @@ import { Card, Kpi, crc, crcShort, monthLong, monthShort } from '../ui/kit'
 import { ChartTools, MiniTable, PairChart } from '../ui/charts'
 import { Page } from '../ui/page'
 import { IconBtn } from '../ui/kit'
-import { plain } from '../plain'
+import { moneyLine } from '../plain'
 
 const MONEY = sectionById('money')
 
-function MonthStep({ month, setMonth, max }: { month: string; setMonth: (m: string) => void; max: string }) {
+export function MonthStep({ month, setMonth, max }: { month: string; setMonth: (m: string) => void; max: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <IconBtn name="back" label="Month before" onClick={() => setMonth(addMonths(month, -1))} />
@@ -24,7 +24,7 @@ function MonthStep({ month, setMonth, max }: { month: string; setMonth: (m: stri
 function Lines({ rows, head }: { rows: PnlRow[]; head: string }) {
   const shown = rows.filter((r) => r.actual || r.budget)
   if (!shown.length) return <p className="small muted">No {head.toLowerCase()} this month.</p>
-  return <MiniTable head={[head, 'Actual', 'Budget', 'Better (+) or worse (−)']} rows={shown.map((r) => [plain(r.label), crc(r.actual), r.budget ? crc(r.budget) : '-', r.budget ? `${r.better >= 0 ? '+' : '−'}${crc(Math.abs(r.better))}` : '-'])} />
+  return <MiniTable head={[head, 'Actual', 'Budget', 'Better (+) or worse (−)']} rows={shown.map((r) => [moneyLine(r.line, r.label), crc(r.actual), r.budget ? crc(r.budget) : '-', r.budget ? `${r.better >= 0 ? '+' : '−'}${crc(Math.abs(r.better))}` : '-'])} />
 }
 
 export function Pnl({ f }: { f: Farm }) {

@@ -2024,3 +2024,86 @@ html.glove .dly .d-row {
 .dly .d-facts.wide {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
+
+/* budget: how much of a line is used */
+.dly .d-meter {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--d-surface-2);
+  margin-top: 6px;
+  overflow: hidden;
+  max-width: 260px;
+}
+.dly .d-meter i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+.dly .d-row.d-total {
+  background: var(--d-surface-2);
+}
+/* a card of number fields, two across when there is room */
+.dly .d-formgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px 16px;
+}
+/* what-if: one species with its mix and price */
+.dly .d-wi-sp {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--d-line-soft);
+}
+.dly .d-wi-sp:first-child {
+  border-top: 0;
+}
+.dly .d-wi-sp .who {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding-top: 4px;
+}
+.dly .d-wi-sp .who > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dly .d-wi-sp small {
+  font-size: 13px;
+}
+.dly.phone .d-wi-sp {
+  grid-template-columns: 1fr 1fr;
+}
+.dly.phone .d-wi-sp .who {
+  grid-column: 1 / -1;
+}
+/* income goal: one tile per household scenario */
+.dly .d-goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.dly .d-goal {
+  border: 1px solid var(--d-line);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--d-surface);
+}
+.dly .d-goal .name {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--d-muted);
+}
+.dly .d-goal .big {
+  font-family: var(--d-num);
+  font-size: 26px;
+}

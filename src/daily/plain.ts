@@ -78,3 +78,11 @@ export function plainError(e: unknown): string {
 
 /** Title case for a species name: "LION'S MANE" -> "Lion's mane". */
 export const sentence = (s: string) => plain(s)
+
+/** A money line's name in Daily: the Terminal's names point at its modules (LEDGER, CARGO), so three are reworded. */
+const LINE_WORDS: Record<string, string> = {
+  electricity: 'Electricity (from the ICE bills)',
+  cargo: 'Supply deliveries (at last price)',
+  labour_hours: 'Hours worked × hourly rate',
+}
+export const moneyLine = (id: string, label: string) => LINE_WORDS[id] ?? plain(label)

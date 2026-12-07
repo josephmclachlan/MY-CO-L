@@ -25,12 +25,10 @@ import { batchKey, knownBatches, lotBatches, lotsOfBatch } from '../lib/batchtra
 import { estimateMid, salePrice } from '../lib/rates'
 import { addDays } from '../lib/xeno'
 import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
-import { goalTax } from '../lib/crtax'
-import { houseTotals } from '../lib/household'
+import { budgetSeed, incomeGoals } from '../lib/goals'
 import { DEFAULT_IVA_PCT, ivaOf, withIva } from '../lib/iva'
 import { HouseholdTab, useHousehold } from './MoneyHome'
 import { ReserveTab, TaxTab, TripsTab } from './MoneyTax'
-import { CART_BLOCKS } from '../lib/spawncalc'
 import { weekOf } from '../lib/ledger'
 import { parseLots, type Sale } from '../lib/trade'
 import { figuresFor } from '../lib/orders'
@@ -45,7 +43,6 @@ import {
   addMonths,
   bookGet,
   bookMonth,
-  bagsForProfit,
   breakEven,
   buyerGaps,
   buyerShare,
@@ -870,7 +867,7 @@ function BudgetTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMo
   const finished = useMemo(() => r.recs.filter((x) => x.complete), [r.recs])
   const sell = 100 - ms.wasteLinePct
   const pw = planWeekSales(averageSplit(plan), (k) => figuresFor(k, finished).kgPerBlock, (k) => salePrice(k, 'fresh', rt).price, sell)
-  const seed = { sales_fresh: pw.crc * WEEKS_PER_MONTH, electricity: estimateMid(rt) }
+  const seed = budgetSeed(pw.crc, estimateMid(rt))
   return (
     <div className="lg-stack">
       <MonthBar month={month} today={d.today} set={set} label="BUDGET" />
@@ -1306,12 +1303,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
   const year = Number(d.today.slice(0, 4))
   // The income goal: each household scenario's monthly need, taxed back to what the farm must clear.
   const ccss = house.ccssPct ?? 0
-  const goals = house.names.map((name, k) => {
-    const want = houseTotals(house, k).home
-    if (!(want > 0)) return { name, want: null, tax: null, need: null }
-    const tax = goalTax(want, ccss, year)
-    return { name, want, tax, need: bagsForProfit(input, tax.beforeAllYear / 12) }
-  })
+  const goals = incomeGoals(house, input, year).map((g) => ({ name: g.name, want: g.tax ? g.home : null, tax: g.tax, need: g.need }))
   return (
     <div className="lg-stack">
       <div className="ck-box">
@@ -1385,7 +1377,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
                       <td>{fmtCrc(g.tax.beforeAllYear / 12)} <small>({g.tax.effectivePct.toFixed(0)}% GOES TO TAX{ccss ? ' + CCSS' : ''})</small></td>
                       <td className={g.need === null ? 'lg-warn-text' : ''}>{g.need === null ? 'NEVER AT THESE NUMBERS' : g.need.bags}</td>
                       <td>{g.need === null ? '--' : kgF(g.need.out.soldKgWeek)}</td>
-                      <td>{g.need === null ? '--' : Math.ceil(g.need.bags / CART_BLOCKS)}</td>
+                      <td>{g.need === null ? '--' : g.need.carts}</td>
                     </>
                   )}
                 </tr>
