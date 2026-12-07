@@ -415,7 +415,7 @@ export function RecordSheet({ k, d, today, onClose, onOpen, onLabel }: { k: stri
 }
 
 /** Blocks lost from a lot to contamination (Lots, the family tree, the lab). */
-export function LotLossForm({ lot, d, today, onClose }: { lot: BlockLot; d: Pick<Lab, 'lotLoss'>; today: string; onClose: () => void }) {
+export function LotLossForm({ lot, d, today, onClose, section = LAB }: { lot: BlockLot; d: Pick<Lab, 'lotLoss'>; today: string; onClose: () => void; section?: typeof LAB }) {
   const s = useSave()
   const lost = lotBagsLost(d.lotLoss, lot.id)
   const fields: FieldSpec[] = [
@@ -425,7 +425,7 @@ export function LotLossForm({ lot, d, today, onClose }: { lot: BlockLot; d: Pick
   return (
     <SheetForm
       title={`Blocks lost · ${lot.lot_code}`}
-      section={LAB}
+      section={section}
       today={today}
       onClose={onClose}
       initial={{ n: '', haz: 'unknown' }}

@@ -3,6 +3,11 @@ import { moveToFruiting, setLotPlace } from '../../lib/recordsActions'
 import { setLotStatus } from '../../lib/xenoActions'
 import { ROOMS } from '../../data/rooms'
 import { usePractice } from '../../store/usePractice'
+import { useTable } from '../../store/StoreContext'
+import { lotBagsLost } from '../../lib/xenoActions'
+import type { LotLoss } from '../../lib/hazard'
+import { LotLossForm } from '../pages/labParts'
+import { SheetForm, sv } from '../ui/form'
 import type { Farm } from '../data'
 import { sectionById } from '../nav/dailyMap'
 import { useNav } from '../nav/route'
@@ -22,6 +27,8 @@ export function MoveLotForm({ f, lotId, onClose }: { f: Farm; lotId?: string; on
   const sec = sectionById('grow')
   const practice = usePractice()
   const [id, setId] = useState<string | null>(lotId ?? null)
+  const [act, setAct] = useState<'loss' | 'cart' | null>(null)
+  const lotLoss = useTable<LotLoss>('lot_losses')
   const save = useSave()
   const row = f.rows.find((r) => r.lot.id === id) ?? null
   const used = (room: string) => f.rows.filter((r) => (r.lot.room ?? (r.lot.status === 'fruiting' ? 'fruiting' : 'incubation')) === room).reduce((n, r) => n + r.blocks, 0)
@@ -52,7 +59,8 @@ export function MoveLotForm({ f, lotId, onClose }: { f: Farm; lotId?: string; on
         {row && (
           <>
             <p className="small muted">
-              Now in <b>{plain(ROOMS.find((r) => r.id === row.lot.room)?.name ?? row.lot.room ?? 'no room')}</b>, {row.lot.status === 'incubating' ? `incubating, day ${row.days}` : 'fruiting'}.{row.move === 'DUE' || row.move === 'LATE' ? ' It is ready to move to fruiting.' : ''}
+              Now in <b>{plain(ROOMS.find((r) => r.id === row.lot.room)?.name ?? row.lot.room ?? 'no room')}</b>{row.lot.cart ? <> on cart <b>{row.lot.cart}</b></> : null}, {row.lot.status === 'incubating' ? `incubating, day ${row.days}` : 'fruiting'}.
+              {lotBagsLost(lotLoss, row.lot.id) > 0 ? ` ${lotBagsLost(lotLoss, row.lot.id)} of ${row.lot.bag_count} blocks lost.` : ''}{row.move === 'DUE' || row.move === 'LATE' ? ' It is ready to move to fruiting.' : ''}
             </p>
             <span className="eyebrow">Move to</span>
             <div style={{ display: 'grid', gap: 8, gridTemplateColumns: phone ? '1fr' : '1fr 1fr' }}>
@@ -79,6 +87,12 @@ export function MoveLotForm({ f, lotId, onClose }: { f: Farm; lotId?: string; on
               <Btn kind="outline" onClick={() => nav.open({ kind: 'harvest', lotId: row.lot.id })}>
                 Log harvest
               </Btn>
+              <Btn kind="outline" onClick={() => setAct('loss')}>
+                Blocks lost
+              </Btn>
+              <Btn kind="quiet" onClick={() => setAct('cart')}>
+                {row.lot.cart ? 'Change cart' : 'Set cart'}
+              </Btn>
               <Btn kind="quiet" onClick={finish}>
                 Mark finished
               </Btn>
@@ -86,6 +100,20 @@ export function MoveLotForm({ f, lotId, onClose }: { f: Farm; lotId?: string; on
           </>
         )}
       </div>
+      {row && act === 'loss' && <LotLossForm lot={row.lot} d={{ lotLoss }} today={f.today} section={sec} onClose={() => setAct(null)} />}
+      {row && act === 'cart' && (
+        <SheetForm
+          title={`Cart for ${row.lot.lot_code}`}
+          section={sec}
+          today={f.today}
+          onClose={() => setAct(null)}
+          initial={{ cart: row.lot.cart ?? '' }}
+          fields={[{ kind: 'text', key: 'cart', label: 'Cart', upper: true, optional: true, placeholder: 'C-07', hint: 'The code on the cart label. Scanning that label lists every lot on it.' }]}
+          label={(v) => `LOT ${row.lot.lot_code} ON CART ${sv(v, 'cart').trim().toUpperCase() || 'NONE'}`}
+          save={(v) => setLotPlace(save.store, row.lot, { cart: sv(v, 'cart').trim().toUpperCase() || null })}
+          done={(v) => (sv(v, 'cart').trim() ? `${row.lot.lot_code} is on cart ${sv(v, 'cart').trim().toUpperCase()}.` : `${row.lot.lot_code} is off its cart.`)}
+        />
+      )}
     </FormFrame>
   )
 }

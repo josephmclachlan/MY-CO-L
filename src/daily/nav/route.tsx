@@ -24,6 +24,8 @@ interface Nav {
   go: (page: string, intent?: string) => void
   intent: string | null
   clearIntent: () => void
+  /** Counts every go(): the page is drawn fresh on each visit, so an intent reaches it even on the page it is already on. */
+  visit: number
   form: FormOpen | null
   open: (f: FormOpen | FormKind) => void
   close: () => void
@@ -62,11 +64,13 @@ export function DailyNav({ start, children }: { start: string | null; children: 
   const [page, setPage] = useState(() => firstPage(start))
   const [form, setForm] = useState<FormOpen | null>(null)
   const [intent, setIntent] = useState<string | null>(null)
+  const [visit, setVisit] = useState(0)
   const clearIntent = useCallback(() => setIntent(null), [])
   const go = useCallback((p: string, why?: string) => {
     const next = isKnownPage(p) ? p : 'today'
     setPage(next)
     setIntent(why ?? null)
+    setVisit((n) => n + 1)
     try {
       sessionStorage.setItem(PAGE_KEY, next)
     } catch {
@@ -83,7 +87,7 @@ export function DailyNav({ start, children }: { start: string | null; children: 
     },
     [update],
   )
-  const value = useMemo<Nav>(() => ({ page, section: sectionById(sectionOfPage(page)), go, intent, clearIntent, form, open, close, toTerminal }), [page, go, intent, clearIntent, form, open, close, toTerminal])
+  const value = useMemo<Nav>(() => ({ page, section: sectionById(sectionOfPage(page)), go, intent, clearIntent, visit, form, open, close, toTerminal }), [page, go, intent, clearIntent, visit, form, open, close, toTerminal])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

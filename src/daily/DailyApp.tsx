@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
@@ -7,6 +7,8 @@ import '@fontsource/space-grotesk/500.css'
 import '@fontsource/space-grotesk/700.css'
 import './styles/daily.css'
 import { takeGoto } from '../lib/face'
+import { keyFromHash } from '../lib/xeno'
+import { cartFromHash } from '../lib/scan'
 import { useFarm } from './data'
 import { pageByStation, type SectionId } from './nav/dailyMap'
 import { DailyNav, useNav } from './nav/route'
@@ -50,6 +52,23 @@ function Body() {
       nav.go(`sec:${pageByStation(page)!.section}`)
     }
   }, [page, nav])
+  // A scanned label opens straight onto its record (#xeno/c/<id>, #xeno/b/<id>) or its cart (#cart/<code>).
+  useEffect(() => {
+    const scan = () => {
+      const hash = window.location.hash
+      const key = keyFromHash(hash)
+      const cart = cartFromHash(hash)
+      if (!key && !cart) return
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      if (cart) nav.go('lots', `cart:${cart}`)
+      else if (key!.startsWith('b:')) (nav.go('lots'), nav.open({ kind: 'move', lotId: key!.slice(2) }))
+      else nav.go('stock', `open:${key}`)
+    }
+    scan()
+    window.addEventListener('hashchange', scan)
+    return () => window.removeEventListener('hashchange', scan)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   let content: ReactNode
   if (page.startsWith('sec:')) content = <Landing id={page.slice(4) as SectionId} f={f} />
   else if (NATIVE[page]) content = NATIVE[page](f)
@@ -57,7 +76,7 @@ function Body() {
   const form = nav.form
   return (
     <Shell farm={f} title={titleOf(page)}>
-      {content}
+      <Fragment key={nav.visit}>{content}</Fragment>
       {form?.kind === 'harvest' && <HarvestForm f={f} lotId={form.lotId} onClose={nav.close} />}
       {form?.kind === 'sale' && <SaleForm f={f} onClose={nav.close} />}
       {form?.kind === 'newlot' && <NewLotForm f={f} onClose={nav.close} />}

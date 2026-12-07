@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ROOMS } from '../../data/rooms'
 import type { BoardRow } from '../../lib/mission'
 import type { Farm } from '../data'
-import { useNav } from '../nav/route'
+import { useIntent, useNav } from '../nav/route'
 import { Btn, Card, FilterChips, SpeciesBadge, dayShort, kgf, usePhone, Empty } from '../ui/kit'
 import { Page } from '../ui/page'
 import { RecordTable } from '../ui/table'
@@ -59,7 +59,10 @@ function LotCard({ r }: { r: BoardRow }) {
 export function Lots({ f }: { f: Farm }) {
   const nav = useNav()
   const phone = usePhone()
+  const intent = useIntent()
   const [room, setRoom] = useState('all')
+  const [cart, setCart] = useState<string | null>(intent?.startsWith('cart:') ? intent.slice(5) : null)
+  const onCart = cart ? f.rows.filter((r) => (r.lot.cart ?? '').toUpperCase() === cart) : []
   const rooms = ['incubation', 'fruiting']
   const roomOf = (r: BoardRow) => r.lot.room ?? (r.lot.status === 'fruiting' ? 'fruiting' : 'incubation')
   const others = [...new Set(f.rows.map(roomOf))].filter((x) => !rooms.includes(x))
@@ -85,6 +88,16 @@ export function Lots({ f }: { f: Farm }) {
   const shown = phone && room !== 'all' ? [room] : all
   return (
     <Page title="Lots" sub={`${f.rows.length} live lots, ${f.pipe.incubating} blocks incubating and ${f.pipe.fruiting} fruiting. Tap a lot to move it or log a pick.`} actions={actions}>
+      {cart && (
+        <Card title={`Cart ${cart}`} right={<Btn kind="quiet" sm onClick={() => setCart(null)}>Close</Btn>}>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {onCart.map((r) => (
+              <LotCard key={r.lot.id} r={r} />
+            ))}
+            {!onCart.length && <p className="small muted">No live lots on this cart. Set a lot's cart from Move a lot.</p>}
+          </div>
+        </Card>
+      )}
       {phone && <FilterChips label="Room" value={room} onPick={setRoom} options={[{ id: 'all', label: 'All rooms' }, ...all.map((r) => ({ id: r, label: name(r) }))]} />}
       <div className="d-rooms">
         {shown.map((rm) => {
