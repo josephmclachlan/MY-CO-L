@@ -12,9 +12,9 @@ import { salePrice } from '../../lib/rates'
 import { parseLots } from '../../lib/trade'
 import { FRESH_SPECIES } from '../../data/ledger'
 import type { Farm } from '../data'
-import { useNav } from '../nav/route'
+import { useIntent, useNav } from '../nav/route'
 import { sectionById } from '../nav/dailyMap'
-import { Btn, Card, FilterChips, Kpi, Overlay, SpeciesBadge, crc, dayShort, kgf, numOf, Empty, secStyle } from '../ui/kit'
+import { ListPicker, Btn, Card, FilterChips, Kpi, Overlay, SpeciesBadge, crc, dayShort, kgf, numOf, Empty, secStyle } from '../ui/kit'
 import { MiniTable, StackChart } from '../ui/charts'
 import { Page } from '../ui/page'
 import { RecordTable } from '../ui/table'
@@ -46,12 +46,12 @@ function Meter({ r }: { r: CargoRow }) {
 
 type ItemAct = 'receive' | 'use' | 'count' | 'price' | 'about'
 
-function ItemSheet({ r, moves, f, onClose }: { r: CargoRow; moves: Move[]; f: Farm; onClose: () => void }) {
+function ItemSheet({ r, moves, f, onClose, start = null }: { r: CargoRow; moves: Move[]; f: Farm; onClose: () => void; start?: ItemAct | null }) {
   const nav = useNav()
   const { prices } = useCargo()
   const store = useStore()
   const s = useSave()
-  const [act, setAct] = useState<ItemAct | null>(null)
+  const [act, setAct] = useState<ItemAct | null>(start)
   const [bill, setBill] = useState<ReturnType<typeof billFor>>(null)
   const { item } = r
   const unit = item.unit
@@ -261,6 +261,9 @@ export function Supplies({ f }: { f: Farm }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [add, setAdd] = useState(false)
   const [filter, setFilter] = useState('all')
+  // "Supplies received" from Log something: pick the item, then its delivery form opens.
+  const [came, setCame] = useState(useIntent() === 'add')
+  const [startAct, setStartAct] = useState<ItemAct | null>(null)
   const low = rows.filter((r) => r.state === 'LOW' || r.state === 'OUT')
   const uncounted = rows.filter((r) => !r.counted).length
   const minWeeks = rows.reduce<number | null>((m, r) => (r.weeks === null ? m : m === null ? r.weeks : Math.min(m, r.weeks)), null)
@@ -335,7 +338,16 @@ export function Supplies({ f }: { f: Farm }) {
           </div>
         </Card>
       )}
-      {opened && <ItemSheet key={opened.item.id} r={opened} moves={moves} f={f} onClose={() => setOpenId(null)} />}
+      {opened && <ItemSheet key={opened.item.id} r={opened} moves={moves} f={f} start={startAct} onClose={() => { setOpenId(null); setStartAct(null) }} />}
+      {came && (
+        <ListPicker
+          title="Which item came in?"
+          value={null}
+          options={rows.map((r) => ({ id: r.item.id, label: r.item.name, sub: `${r.counted ? fmtQty(r.onHand) : 'Not counted'} ${r.item.unit}` }))}
+          onPick={(id) => { setCame(false); setStartAct('receive'); setOpenId(id) }}
+          onClose={() => setCame(false)}
+        />
+      )}
       {add && (
         <SheetForm
           title="Add an item"
@@ -368,10 +380,11 @@ const ROUTE_WORD: Record<WasteRoute, string> = { unsold: 'Thrown out', dried: 'D
 const ROUTE_COLOR: Record<WasteRoute, string> = { unsold: '#B42318', dried: '#B4530A', donated: '#1D63D8', compost: '#56606A', sample: '#6A4BC4' }
 
 export function Waste({ f }: { f: Farm }) {
+  const arrive = useIntent()
   const store = useStore()
   const rt = useRates()
   const s = useSave()
-  const [add, setAdd] = useState(false)
+  const [add, setAdd] = useState(arrive === 'add')
   const d = f.money
   const line = d.settings.wasteLinePct
   const weeks = useMemo(() => wasteWeeks(d.sales, d.waste, d.today, 8, line), [d.sales, d.waste, d.today, line])

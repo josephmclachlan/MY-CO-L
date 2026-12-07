@@ -47,7 +47,7 @@ export function LogSomething({ onClose }: { onClose: () => void }) {
   const run = (e: Entry) => {
     onClose()
     if (e.form) nav.open(e.form)
-    else if (e.station) nav.go(e.station)
+    else if (e.station) nav.go(e.station, 'add')
   }
   const Row = ({ e }: { e: Entry }) => {
     const s = sectionById(e.section)

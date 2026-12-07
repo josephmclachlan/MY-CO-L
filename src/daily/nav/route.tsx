@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../../settings/AppContext'
 import { setGoto } from '../../lib/face'
 import { pageByStation, sectionById, type Section, type SectionId } from './dailyMap'
@@ -20,7 +20,10 @@ export interface FormOpen {
 interface Nav {
   page: string
   section: Section
-  go: (page: string) => void
+  /** Open a page. `intent` tells the page what to do on arrival: 'add' opens its entry form, 'open:<id>' a record, 'tab:<id>' a tab. */
+  go: (page: string, intent?: string) => void
+  intent: string | null
+  clearIntent: () => void
   form: FormOpen | null
   open: (f: FormOpen | FormKind) => void
   close: () => void
@@ -58,9 +61,12 @@ export function DailyNav({ start, children }: { start: string | null; children: 
   const { update } = useApp()
   const [page, setPage] = useState(() => firstPage(start))
   const [form, setForm] = useState<FormOpen | null>(null)
-  const go = useCallback((p: string) => {
+  const [intent, setIntent] = useState<string | null>(null)
+  const clearIntent = useCallback(() => setIntent(null), [])
+  const go = useCallback((p: string, why?: string) => {
     const next = isKnownPage(p) ? p : 'today'
     setPage(next)
+    setIntent(why ?? null)
     try {
       sessionStorage.setItem(PAGE_KEY, next)
     } catch {
@@ -77,6 +83,16 @@ export function DailyNav({ start, children }: { start: string | null; children: 
     },
     [update],
   )
-  const value = useMemo<Nav>(() => ({ page, section: sectionById(sectionOfPage(page)), go, form, open, close, toTerminal }), [page, go, form, open, close, toTerminal])
+  const value = useMemo<Nav>(() => ({ page, section: sectionById(sectionOfPage(page)), go, intent, clearIntent, form, open, close, toTerminal }), [page, go, intent, clearIntent, form, open, close, toTerminal])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+/** What the page was asked to do on arrival ('add', 'open:<id>', 'tab:<id>'), read once and then cleared. */
+export function useIntent(): string | null {
+  const nav = useNav()
+  const first = useRef(nav.intent)
+  useEffect(() => {
+    if (nav.intent) nav.clearIntent()
+  }, [nav])
+  return first.current
 }
