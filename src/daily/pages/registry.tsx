@@ -7,6 +7,7 @@ import { Cash, Pnl, Tax } from './Money'
 import { Climate, History, Reminders, Tuning } from './Other'
 import { Supplies, Waste } from './Stock'
 import { Buyers, Market } from './Buyers'
+import { Orders, PriceList } from './Orders'
 
 /** Stations Daily draws itself. Every other station in dailyMap.ts shows its bridge card. */
 export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
@@ -28,4 +29,6 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   waste: (f) => <Waste f={f} />,
   buyers: (f) => <Buyers f={f} />,
   market: (f) => <Market f={f} />,
+  orders: (f) => <Orders f={f} />,
+  pricelist: (f) => <PriceList f={f} />,
 }
