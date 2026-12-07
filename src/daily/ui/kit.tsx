@@ -396,10 +396,14 @@ export function Calendar({ value, onPick, max, min, today }: { value: string; on
     </div>
   )
 }
-export function DayField({ label, value, onChange, today, max, hint }: { label: string; value: string; onChange: (d: string) => void; today: string; max?: string; hint?: string }) {
+export function DayField({ label, value, onChange, today, max, min, hint, quick }: { label: string; value: string; onChange: (d: string) => void; today: string; max?: string; min?: string; hint?: string; /** Quick-pick days in place of Today and Yesterday (a day to plan ahead for). */ quick?: { label: string; day: string }[] }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const yest = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10)
+  const days = quick ?? [
+    { label: 'Today', day: today },
+    { label: 'Yesterday', day: yest },
+  ]
   return (
     <Field label={label} id={id} hint={hint}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -409,19 +413,11 @@ export function DayField({ label, value, onChange, today, max, hint }: { label: 
             <b style={{ fontWeight: 600 }}>{relDay(value, today) === 'Today' ? `Today, ${dayShort(value)}` : dayLong(value)}</b>
           </span>
         </button>
-        <Segmented
-          label="Quick day"
-          value={value === today ? 't' : value === yest ? 'y' : 'x'}
-          options={[
-            { id: 't', label: 'Today' },
-            { id: 'y', label: 'Yesterday' },
-          ]}
-          onPick={(v) => onChange(v === 't' ? today : yest)}
-        />
+        <Segmented label="Quick day" value={value} options={days.map((q) => ({ id: q.day, label: q.label }))} onPick={(v) => onChange(v)} />
       </div>
       {open && (
         <Overlay title={label} onClose={() => setOpen(false)} narrow>
-          <Calendar value={value} today={today} max={max} onPick={(d) => (onChange(d), setOpen(false))} />
+          <Calendar value={value} today={today} max={max} min={min} onPick={(d) => (onChange(d), setOpen(false))} />
         </Overlay>
       )}
     </Field>

@@ -133,7 +133,7 @@ async function seedLab(st: Store, today: string) {
     ['pink-oyster', 'PK-01', null],
     ['phoenix-oyster', 'PH-01', null],
   ] as const) {
-    const s = newStrain({ species_key: species, code, name: name ?? undefined, source: 'CAP N STEM' })
+    const s = newStrain({ species_key: species, code, name: name ?? undefined, source: 'Cap n Stem (CNS)' })
     await st.put('strains', s)
     strains.push(s)
     const [master] = await addCultures(st, { strain: s, parent: null, kind: 'slant', count: 1, p_level: 0, made_on: addDays(today, -120), location: 'CULTURE FRIDGE', existing: cultures() })

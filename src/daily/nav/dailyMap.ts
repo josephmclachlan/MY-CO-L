@@ -61,10 +61,10 @@ export const PAGES: DailyPage[] = [
   { station: 'yield', section: 'grow', title: 'Yields', about: 'Kilos a block, scorecards and strain trials.', tier: 'G' },
   { station: 'runs', section: 'grow', title: 'Run trends', about: 'Every run: cook, mix, rooms, yield and profit.', tier: 'N' },
   // Lab
-  { station: 'strains', section: 'lab', title: 'Strains', about: 'Every strain and its family tree.', tier: 'G', tabs: [{ label: 'List', terminal: ['STRAINS'] }, { label: 'Family tree', terminal: ['LINEAGE'] }] },
-  { station: 'bank', section: 'lab', title: 'Culture bank', about: 'Slants and water tubes, tests and ages.', tier: 'G', tabs: [{ label: 'Bank', terminal: ['BANK'] }] },
-  { station: 'stock', section: 'lab', title: 'Culture stock', about: 'Plates, masters, grain spawn and labels.', tier: 'G', tabs: [{ label: 'Stock', terminal: ['STOCK'] }, { label: 'Labels', terminal: ['LABELS'] }] },
-  { station: 'spawnplan', section: 'lab', title: 'Spawn planner', about: 'Spawn needed for the coming runs.', tier: 'B', tabs: [{ label: 'Planner', terminal: ['PLANNER'] }] },
+  { station: 'strains', section: 'lab', title: 'Strains', about: 'Every strain and its family tree.', tier: 'N', tabs: [{ label: 'List', terminal: ['STRAINS'] }, { label: 'Family tree', terminal: ['LINEAGE'] }] },
+  { station: 'bank', section: 'lab', title: 'Culture bank', about: 'Slants and water tubes, tests and ages.', tier: 'N', tabs: [{ label: 'Bank', terminal: ['BANK'] }] },
+  { station: 'stock', section: 'lab', title: 'Culture stock', about: 'Plates, masters, grain spawn and labels.', tier: 'N', tabs: [{ label: 'Stock', terminal: ['STOCK'] }, { label: 'Labels', terminal: ['LABELS'] }] },
+  { station: 'spawnplan', section: 'lab', title: 'Spawn planner', about: 'Spawn needed for the coming runs.', tier: 'N', tabs: [{ label: 'Planner', terminal: ['PLANNER'] }] },
   // Stock
   { station: 'manifest', section: 'stock', title: 'Supplies', about: 'Supplies on hand, use and reorders.', tier: 'G' },
   { station: 'cold', section: 'stock', title: 'Cold store', about: 'Fresh kilos on hand, oldest first.', tier: 'N' },

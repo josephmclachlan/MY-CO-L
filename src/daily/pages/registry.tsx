@@ -18,6 +18,10 @@ import { Cooks } from './Cooks'
 import { Yields } from './Yields'
 import { RunTrends } from './RunTrends'
 import { RunPlanner } from './RunPlanner'
+import { Strains } from './LabStrains'
+import { CultureStock } from './LabStock'
+import { CultureBank } from './LabBank'
+import { SpawnPlanner } from './LabSpawnPlan'
 
 /** Stations Daily draws itself. Every other station in dailyMap.ts shows its bridge card. */
 export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
@@ -55,6 +59,10 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   yield: (f) => <Yields f={f} />,
   runs: (f) => <RunTrends f={f} />,
   runplan: (f) => <RunPlanner f={f} />,
+  strains: (f) => <Strains f={f} />,
+  stock: (f) => <CultureStock f={f} />,
+  bank: (f) => <CultureBank f={f} />,
+  spawnplan: (f) => <SpawnPlanner f={f} />,
 }
 
 /** Stations that open a quick form rather than a page. */

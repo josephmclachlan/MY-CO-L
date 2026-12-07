@@ -1,7 +1,7 @@
 // The lab's working sums, shared by both faces (Terminal XENOGENETICS and Daily Lab pages):
 // the age or due state of any culture, the list of age warnings, and the spawn planner's rows and totals.
-import { bankAge, bankStatus, fit75x, spareBlocks, type BankTest, type Practice, type ViabilityCheck } from './bank'
-import { cultureAge, grainAge, grainRemaining, isActiveCulture, planChain, shortfall, strainStock, todayIso, type AgeCheck, type BlockLot, type ChainPlan, type Culture, type GrainRun, type Shortfall, type Strain, type StrainStock } from './xeno'
+import { bankAge, bankStatus, fit75x, isHeld, spareBlocks, type BankTest, type Practice, type ViabilityCheck } from './bank'
+import { RATIO, cultureAge, grainAge, grainRemaining, isActiveCulture, planChain, shortfall, strainStock, todayIso, type AgeCheck, type BlockLot, type ChainPlan, type Culture, type GrainRun, type Shortfall, type Strain, type StrainStock } from './xeno'
 
 export interface LabData {
   strains: Strain[]
@@ -87,4 +87,71 @@ export function spawnPlanTotals(rows: SpawnPlanRow[], p: Practice) {
   const fit = fit75x(rows.map((r) => ({ key: r.key, blocks: r.plan.blocks, spare: 0, g2: r.plan.g2, g1: r.plan.route === 'fortnight' ? 0.5 : r.plan.g1 })), p)
   const spares = rows.reduce((n, r) => n + spareBlocks(r.plan.blocks, p.spareBlockPct), 0)
   return { ...tot, fit, spares }
+}
+
+export interface IntakeStep {
+  n: number
+  text: string
+  done: boolean
+}
+
+/** The intake steps for a new strain, in order (t08-proc-our-intake): master, P1 plate, bank batch, off-site copy, T/E test. */
+export function intakeSteps(strain: Strain, d: Pick<LabData, 'cultures' | 'checks' | 'tests' | 'practice'>, now = todayIso()): { steps: IntakeStep[]; master: Culture | null; plates: Culture[]; done: boolean } {
+  const mine = d.cultures.filter((c) => c.strain_id === strain.id)
+  const master = mine.find((c) => isActiveCulture(c) && c.p_level === 0 && !c.bank_batch) ?? null
+  // Bank from a plate made off the master (P1 at intake), never from the master itself.
+  const plates = mine
+    .filter((c) => c.kind === 'plate' && (c.p_level ?? 0) >= 1 && isActiveCulture(c) && !isHeld(c, d.cultures, d.tests))
+    .sort((a, b) => (a.p_level ?? 9) - (b.p_level ?? 9) || b.made_on.localeCompare(a.made_on))
+  const st = bankStatus(strain, d.cultures, d.checks, d.tests, d.practice, now)
+  const steps: IntakeStep[] = [
+    { n: 1, text: 'MASTER (P0) ON FILE: THE CULTURE AS RECEIVED', done: !!master || mine.some((c) => c.p_level === 0) },
+    { n: 2, text: 'FIRST PLATE (P1), GROWN ONLY PARTWAY', done: mine.some((c) => c.kind === 'plate' && (c.p_level ?? 0) >= 1) },
+    { n: 3, text: `BANK BATCH FROM THAT ONE PLATE: ${d.practice.bankSlants} SLANTS + ${d.practice.bankWater} WATER TUBES`, done: st.slants + st.offsiteSlants + st.water + st.offsiteWater > 0 },
+    { n: 4, text: 'ONE SLANT AND ONE WATER TUBE OFF SITE', done: st.offsiteSlants > 0 && st.offsiteWater > 0 },
+    { n: 5, text: 'T/E TEST PASSED BEFORE THE STRAIN FEEDS PRODUCTION', done: st.passed > 0 },
+  ]
+  return { steps, master, plates, done: steps.every((s) => s.done) }
+}
+
+export type SpawnStepKind = 'plates' | 'g1' | 'g2' | 'blocks'
+export interface SpawnStep {
+  key: string
+  strain: Strain | null
+  step: SpawnStepKind
+  day: string
+  /** What the plan needs at this step, and what is on the shelf now. */
+  need: number
+  have: number
+  /** What still has to be made at this step once the shelf is used (0 = covered). */
+  make: number
+  /** covered: the shelf has it; todo: make it by the day; late: the day has passed and the shelf is short. */
+  state: 'covered' | 'todo' | 'late' | 'knock'
+}
+
+/**
+ * The planner as a dated to-do list, pulled back from the knock (LEAN pull): for each species, what to make at each
+ * step after using what is on the shelf, the same walk as shortfall() in xeno.ts.
+ */
+export function spawnSteps(rows: SpawnPlanRow[], now = todayIso()): SpawnStep[] {
+  const out: SpawnStep[] = []
+  for (const r of rows) {
+    const p = r.plan
+    if (p.route === 'none' || p.blocks <= 0) continue
+    const s = r.stock
+    const makeG2 = Math.max(0, p.g2 - s.g2)
+    const direct = p.route === 'direct'
+    const needG1 = direct || makeG2 === 0 ? 0 : Math.max(1, Math.ceil(makeG2 / RATIO.g2PerG1))
+    const makeG1 = Math.max(0, needG1 - s.g1)
+    const needPlates = direct ? Math.ceil(makeG2 / RATIO.directPerPlate) : Math.ceil(makeG1 / RATIO.g1PerPlate)
+    const makePlates = Math.max(0, needPlates - s.plates)
+    const state = (make: number, day: string): SpawnStep['state'] => (make === 0 ? 'covered' : day < now ? 'late' : 'todo')
+    const base = { key: r.key, strain: r.strain }
+    out.push({ ...base, step: 'plates', day: p.plateBy, need: p.plates, have: s.plates, make: makePlates, state: state(makePlates, p.plateBy) })
+    if (!direct && p.g1By) out.push({ ...base, step: 'g1', day: p.g1By, need: p.g1, have: s.g1, make: makeG1, state: state(makeG1, p.g1By) })
+    out.push({ ...base, step: 'g2', day: p.g2By, need: p.g2, have: s.g2, make: makeG2, state: state(makeG2, p.g2By) })
+    out.push({ ...base, step: 'blocks', day: p.knock, need: p.blocks, have: 0, make: p.blocks, state: 'knock' })
+  }
+  const order: Record<SpawnStepKind, number> = { plates: 0, g1: 1, g2: 2, blocks: 3 }
+  return out.sort((a, b) => a.day.localeCompare(b.day) || order[a.step] - order[b.step] || a.key.localeCompare(b.key))
 }
