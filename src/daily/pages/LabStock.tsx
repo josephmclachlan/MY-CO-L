@@ -247,7 +247,7 @@ function LabelsTab({ rows, picked, setPicked }: { rows: ShelfRow[]; picked: Set<
       </Card>
       {printing &&
         createPortal(
-          <div className="xeno-print d-print-labels">
+          <div className="xeno-print cook-print d-print-labels">
             {chosen.map((r) => (
               <LabelCard key={r.key} r={r} />
             ))}

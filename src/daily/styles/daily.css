@@ -2520,16 +2520,57 @@ html.glove .dly .d-row {
   color: #666;
   margin-top: 2px;
 }
-.d-print-labels {
+/* Printing a sheet: the sheet is put at the root only while printing, and then it is the only thing printed.
+   Any other print (a page as it stands) is left alone. */
+.d-print-labels,
+.d-print-sheet {
   display: none;
 }
 @media print {
-  body > *:not(.d-print-labels) {
+  body:has(> .d-print-labels) > *:not(.d-print-labels),
+  body:has(> .d-print-sheet) > *:not(.d-print-sheet) {
     display: none !important;
   }
-  .d-print-labels {
+  /* The Terminal's own print rules hide everything at the root that is not .cook-print, so both sheets carry it too. */
+  .d-print-labels,
+  .d-print-labels.cook-print {
     display: flex !important;
     flex-wrap: wrap;
+  }
+  .d-print-sheet,
+  .d-print-sheet.cook-print {
+    display: block !important;
+    font: 11pt/1.45 'Inter', system-ui, sans-serif;
+    color: #000;
+  }
+  .d-print-sheet h1 {
+    font-size: 18pt;
+    margin: 0 0 4pt;
+  }
+  .d-print-sheet h2 {
+    font-size: 12.5pt;
+    margin: 12pt 0 4pt;
+    border-bottom: 1px solid #000;
+  }
+  .d-print-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .d-print-sheet td {
+    padding: 3pt 4pt;
+    border-bottom: 1px solid #ccc;
+    vertical-align: top;
+  }
+  .d-print-sheet td:last-child {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .d-print-sheet ol {
+    margin: 2pt 0 6pt 16pt;
+    padding: 0;
+  }
+  .d-print-sheet section {
+    break-inside: avoid;
   }
   .d-print-labels .d-qrlabel {
     border: 1px dotted #bbb;
@@ -2843,4 +2884,81 @@ html.glove .dly .d-row {
   margin: 8px 0 -4px;
   font-size: 17px;
   font-weight: 600;
+}
+
+/* farm: safety calendar (a LEAN safety cross: one square a day, Monday first) */
+.dly .d-cross {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  max-width: 340px;
+  margin-bottom: 10px;
+}
+.dly .d-cross b {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--d-faint);
+  text-align: center;
+}
+.dly .d-cross i {
+  display: block;
+  height: 22px;
+  border-radius: 4px;
+}
+.dly .d-cross i.clear,
+.dly .d-legend i.clear {
+  background: var(--d-good-tint);
+  box-shadow: inset 0 0 0 1px #b9dcc7;
+}
+.dly .d-cross i.event,
+.dly .d-legend i.event {
+  background: var(--d-soon-tint);
+  box-shadow: inset 0 0 0 1.5px var(--d-soon);
+}
+.dly .d-cross i.hurt,
+.dly .d-legend i.hurt {
+  background: #b4530a;
+}
+.dly .d-cross i.later {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--d-line);
+}
+.dly .d-cross i.today {
+  outline: 2px solid var(--d-ink);
+  outline-offset: 1px;
+}
+.dly .d-olist {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.dly .d-tel {
+  flex: none;
+  font-family: var(--d-num);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--d-sec-deep);
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--d-sec-tint);
+}
+.dly .d-advice {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--d-sunken);
+  color: var(--d-ink-2);
+}
+.dly .d-advice b {
+  color: var(--d-ink);
+  font-weight: 600;
+}
+.dly .d-advice ul {
+  margin: 6px 0;
+  padding-left: 18px;
 }

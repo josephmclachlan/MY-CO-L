@@ -6,7 +6,7 @@ import { HistoryButton } from './History'
 import { Confirm, Field, Guess } from './CookParts'
 import { Buttons, useRun, type Say } from './FacilityParts'
 import { ROOMS } from '../data/rooms'
-import { uuid } from '../lib/store'
+import { deletePest, savePest } from '../lib/safetyActions'
 import { todayIso } from '../lib/xeno'
 import {
   PEST_ADVICE,
@@ -15,7 +15,6 @@ import {
   PEST_KINDS,
   TRAP_CHECK_DAYS,
   TREND_SHARE,
-  checkPest,
   howLabel,
   perTrap,
   pestLabel,
@@ -27,8 +26,6 @@ import {
 
 // PEST LOG (ENGINEERING 7.9 SAFETY > PESTS). Logic in src/lib/pests.ts.
 
-const clean = (s: string, max = 300) => s.trim().replace(/\s+/g, ' ').slice(0, max) || null
-const nowIso = () => new Date().toISOString()
 const roomName = (id: string | null) => ROOMS.find((r) => r.id === id)?.name ?? (id ? id.toUpperCase() : 'OUTSIDE / NOT A ROOM')
 const whole = (s: string): number | null => {
   const t = s.trim()
@@ -56,13 +53,7 @@ export function PestsTab({ say }: { say: Say }) {
   const st = useMemo(() => pestStats(rows, today), [rows, today])
   const save = () =>
     void run(`${pestLabel(pest)} LOGGED`, async () => {
-      const c = whole(count)
-      const t = how === 'trap' ? whole(traps) : null
-      const bad = checkPest({ day, pest, how, count: c, traps: t }, today)
-      if (bad) throw new Error(bad)
-      const now = nowIso()
-      const row: PestEntry = { id: uuid(), day, room: room || null, pest, how, count: c, traps: t, action: clean(action), who: clean(who, 40), notes: clean(notes), created_at: now, updated_at: now }
-      await store.put('pest_log', row)
+      await savePest(store, null, { day, pest, how, room: room || null, count: whole(count), traps: how === 'trap' ? whole(traps) : null, action, who, notes }, today)
     }).then((ok) => {
       if (ok) {
         setCount('')
@@ -70,7 +61,7 @@ export function PestsTab({ say }: { say: Say }) {
         setNotes('')
       }
     })
-  const patch = (e: PestEntry, p: Partial<PestEntry>, label: string) => void run(label, () => store.put('pest_log', { ...e, ...p, updated_at: nowIso() }))
+  const saveAction = (e: PestEntry, v: string) => void run('SAVED', () => savePest(store, e.id, { day: e.day, pest: e.pest, how: e.how, room: e.room, count: e.count, traps: e.traps, action: v, who: e.who, notes: e.notes }, today))
   return (
     <div className="lg-stack">
       <div className="ck-box">
@@ -146,12 +137,12 @@ export function PestsTab({ say }: { say: Say }) {
                     <td>{howLabel(e.how)}</td>
                     <td>{e.count === null ? '--' : e.count}{e.how === 'trap' && e.traps ? ` ON ${e.traps} TRAP${e.traps > 1 ? 'S' : ''} (${rate(perTrap(e))} EACH)` : ''}</td>
                     <td>
-                      <Field label="WHAT WAS DONE" value={e.action ?? ''} wide placeholder="NOT WRITTEN YET" onSave={(v) => patch(e, { action: clean(v) }, 'SAVED')} />
+                      <Field label="WHAT WAS DONE" value={e.action ?? ''} wide placeholder="NOT WRITTEN YET" onSave={(v) => saveAction(e, v)} />
                       {e.notes ? <div className="dim tiny">{e.notes}</div> : null}
                     </td>
                     <td className="mn-act">
                       <HistoryButton table="pest_log" id={e.id} />
-                      <Confirm label="DELETE" onYes={() => void run('PEST ENTRY DELETED', () => store.del('pest_log', e.id))} />
+                      <Confirm label="DELETE" onYes={() => void run('PEST ENTRY DELETED', () => deletePest(store, e.id))} />
                     </td>
                   </tr>
                 ))}

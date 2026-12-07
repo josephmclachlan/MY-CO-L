@@ -99,7 +99,7 @@ export const PAGES: DailyPage[] = [
   { station: 'deckplan', section: 'farm', title: 'Rooms plan', about: 'Rooms and equipment, drawn to scale.', tier: 'B' },
   { station: 'water', section: 'farm', title: 'Water tests', about: 'Water tests and when the next is due.', tier: 'N', tabs: [{ label: 'Water', terminal: ['WATER'] }] },
   { station: 'upkeep', section: 'farm', title: 'Upkeep and cleaning', about: 'Maintenance and cleaning logs.', tier: 'N', tabs: [{ label: 'Upkeep', terminal: ['MAINTENANCE'] }, { label: 'Cleaning', terminal: ['CLEANING'] }] },
-  { station: 'safety', section: 'farm', title: 'Safety', about: 'Incident log, pest log and the emergency sheet.', tier: 'G', tabs: [{ label: 'Incidents', terminal: ['INCIDENTS'] }, { label: 'Pests', terminal: ['PESTS'] }, { label: 'Emergency sheet', terminal: ['EMERGENCY'] }] },
+  { station: 'safety', section: 'farm', title: 'Safety', about: 'Incident log, pest log and the emergency sheet.', tier: 'N', tabs: [{ label: 'Incidents', terminal: ['INCIDENTS'] }, { label: 'Pests', terminal: ['PESTS'] }, { label: 'Emergency sheet', terminal: ['EMERGENCY'] }] },
   // Library
   { station: 'species', section: 'library', title: 'Species files', about: 'Growing readouts for every species.', tier: 'B' },
   { station: 'hazard', section: 'library', title: 'Contaminants and pests', about: 'Spot it, find the cause, treat it.', tier: 'B' },

@@ -20,6 +20,8 @@ import { fromFarm } from '../../lib/facility'
 import { markMaintDone, saveClean, saveCut, saveWater, seedMaint, signOff } from '../../lib/facilityActions'
 import { CHECKLISTS } from '../../data/checklists'
 import type { MaintItem } from '../../lib/facility'
+import { saveEmergency, saveIncident, savePest } from '../../lib/safetyActions'
+import { DEFAULT_EMERGENCY } from '../../lib/incidents'
 
 /** A steam cook with AIR and CORE readings every 30 min: heat-up about 7 h, then `holdH` hours above 200 F. */
 async function steamCook(st: Store, day: string, holdH: number, rnd: () => number, open = false): Promise<string> {
@@ -256,4 +258,18 @@ async function seedFacility(st: Store, today: string) {
       await signOff(st, t, items, back % 2 ? 'JM' : 'AM', null, fromFarm(addDays(today, -back), '16:30')!)
     }
   }
+  // Safety: a steam burn 47 days ago (fixed), a fan that failed (fixed), and a near miss still open after 10 days.
+  await saveIncident(st, null, { day: addDays(today, -47), kind: 'injury', room: 'boiling', what: 'Steam burn on the wrist opening the box door before the vent', action: 'Cooled 20 min. Vent first, then the door; gloves hang by the box now', fixed: addDays(today, -45), who: 'JM' }, today)
+  await saveIncident(st, null, { day: addDays(today, -20), kind: 'equipment', room: 'fruiting', what: 'Inline exhaust fan stopped overnight, CO2 high in the morning', action: 'Fan replaced', fixed: addDays(today, -18), who: 'AM' }, today)
+  await saveIncident(st, null, { day: addDays(today, -10), kind: 'near_miss', room: 'boiling', what: 'Hot cart wheel caught the door sill and the top row slid', action: null, fixed: null, who: 'JM' }, today)
+  // Pests: fungus gnats in fruiting jumped last week; incubation steady; the lab traps were not counted for 12 days.
+  const counts: [string, number[], number, number][] = [
+    ['fruiting', [10, 12, 9, 11, 14, 30], 8, 0],
+    ['incubation', [4, 3, 5, 4], 8, 3],
+    ['lab', [1, 0], 4, 12],
+  ]
+  for (const [room, list, traps, lastBack] of counts)
+    for (let i = 0; i < list.length; i++) await savePest(st, null, { day: addDays(today, -lastBack - (list.length - 1 - i) * 7), pest: 'gnat', how: 'trap', room, count: list[i], traps, action: room === 'fruiting' && i === list.length - 1 ? 'Taped the gap under the door' : null, who: 'AM', notes: null }, today)
+  await savePest(st, null, { day: addDays(today, -5), pest: 'rodent', how: 'damage', room: 'outside', count: null, traps: null, action: 'Soy hull sacks moved inside on the shelf', who: 'JM', notes: 'Chewed corner on a soy hull sack' }, today)
+  await saveEmergency(st, { ...DEFAULT_EMERGENCY, blanks: { firstaid: 'Lab, on the wall by the door. Extinguishers in the lab and the cook room', save: 'Culture fridge, incubation, fruiting, cold rooms', meet: 'The road gate' } })
 }
