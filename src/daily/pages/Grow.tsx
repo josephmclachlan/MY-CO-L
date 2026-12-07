@@ -6,10 +6,10 @@ import { useNav } from '../nav/route'
 import { Btn, Card, FilterChips, SpeciesBadge, dayShort, kgf, usePhone, Empty } from '../ui/kit'
 import { Page } from '../ui/page'
 import { RecordTable } from '../ui/table'
-import { StackChart } from '../ui/charts'
+import { ChartTools, MiniTable, StackChart } from '../ui/charts'
+import { weeklyHarvest } from '../../lib/records'
 import { speciesLook, bySpeciesOrder } from '../species'
 import { plain } from '../plain'
-import { addDays } from '../../lib/ledger'
 import type { Harvest } from '../../lib/ledger'
 
 // Grow: the lots board by room, and every harvest.
@@ -116,19 +116,13 @@ export function Harvests({ f }: { f: Farm }) {
   const nav = useNav()
   const lotById = useMemo(() => new Map(f.rec.lots.map((l) => [l.id, l])), [f.rec.lots])
   const rows = useMemo(() => [...f.rec.harvests].sort((a, b) => b.harvested_on.localeCompare(a.harvested_on)), [f.rec.harvests])
-  const stacks = useMemo(() => {
-    return f.kgWeeks.slice(-12).map((w) => {
-      const end = addDays(w.week, 6)
-      const m = new Map<string, number>()
-      for (const h of f.rec.harvests) {
-        if (h.harvested_on < w.week || h.harvested_on > end) continue
-        const sp = lotById.get(h.block_lot_id)?.species_key ?? 'other'
-        m.set(sp, (m.get(sp) ?? 0) + Number(h.kg))
-      }
-      const parts = [...m.entries()].sort((a, b) => bySpeciesOrder(a[0], b[0])).map(([k, v]) => ({ key: k, value: Math.round(v * 10) / 10, color: speciesLook(k).color, name: speciesLook(k).name }))
-      return { key: w.week, label: dayShort(w.week), parts, read: `Week of ${dayShort(w.week)}: ${parts.map((p) => `${p.name} ${p.value} kg`).join(', ') || 'nothing'}` }
-    })
-  }, [f.kgWeeks, f.rec.harvests, lotById])
+  const [table, setTable] = useState(false)
+  const sheet = useMemo(() => weeklyHarvest(f.rec.harvests, f.rec.lots, f.today, 12), [f.rec.harvests, f.rec.lots, f.today])
+  const kinds = useMemo(() => [...sheet.rows].sort((a, b) => bySpeciesOrder(a.species, b.species)), [sheet])
+  const stacks = sheet.weeks.map((w, i) => {
+    const parts = kinds.filter((x) => x.byWeek[i] > 0).map((x) => ({ key: x.species, value: Math.round(x.byWeek[i] * 10) / 10, color: speciesLook(x.species).color, name: speciesLook(x.species).name }))
+    return { key: w.week, label: dayShort(w.monday), parts, read: `Week of ${dayShort(w.monday)}: ${parts.map((p) => `${p.name} ${p.value} kg`).join(', ') || 'nothing'}` }
+  })
   const lot = (h: Harvest) => lotById.get(h.block_lot_id)
   return (
     <Page
@@ -140,8 +134,13 @@ export function Harvests({ f }: { f: Farm }) {
         </Btn>
       }
     >
-      <Card title="Kilos picked by week and species, last 12 weeks">
-        <StackChart stacks={stacks} label="Kilos picked by week and species" />
+      <Card title="Kilos picked by week and species, last 12 weeks" right={<ChartTools asTable={table} onTable={setTable} csv={{ name: 'weekly-harvest', rows: [['Species', ...sheet.weeks.map((w) => w.monday), 'Total', 'Average 4 weeks'], ...kinds.map((x) => [speciesLook(x.species).name, ...x.byWeek.map((v) => Math.round(v * 100) / 100), Math.round(x.total * 100) / 100, Math.round(x.avg4 * 100) / 100])] }} />}>
+        {table ? (
+          <MiniTable head={['Species', 'Kilos', 'Average a week (4 wk)']} rows={[...kinds.map((x) => [speciesLook(x.species).name, kgf(x.total), kgf(x.avg4)]), ['All', kgf(sheet.grand), kgf(sheet.avg4)]]} />
+        ) : (
+          <StackChart stacks={stacks} label="Kilos picked by week and species" />
+        )}
+        <p className="small muted">The same shape as Catawba's weekly harvest table. The 4-week average counts empty weeks as nothing picked.</p>
       </Card>
       <RecordTable
         rows={rows}

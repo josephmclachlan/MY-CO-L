@@ -3,7 +3,7 @@
 // backup file for the browser crawl (scripts/daily-crawl.cjs loads it straight into the browser's storage).
 import { MemoryBackend, Store } from '../../lib/store'
 import { rng } from '../../lib/testkit'
-import { harvestSession, moveToFruiting, newLotRow } from '../../lib/recordsActions'
+import { bulkLots, harvestSession, logPins, moveToFruiting, newLotRow } from '../../lib/recordsActions'
 import { saleRow } from '../../lib/saleRow'
 import { addMove, addWaste } from '../../lib/moneyActions'
 import { receive, seedStarter, setCount } from '../../lib/cargoActions'
@@ -80,6 +80,8 @@ export async function seedFarm(today = SEED_TODAY, weeks = 13): Promise<Store> {
       const fruit = addDays(knock, days)
       if (fruit > today) continue
       await moveToFruiting(st, lot, fruit)
+      // Pin days for flush 1, and the lot marked spent two weeks after its second flush (so yields have finished lots).
+      if (addDays(fruit, 3) <= today) await logPins(st, lot, 1, addDays(fruit, 3 + Math.round(crnd() * 2)), st.rows('flush_log'))
       for (const [flush, off, share] of [[1, 7, 0.6], [2, 21, 0.4]] as const) {
         const day = addDays(fruit, off)
         if (day > today) continue
@@ -99,6 +101,7 @@ export async function seedFarm(today = SEED_TODAY, weeks = 13): Promise<Store> {
           await st.put('sales', f)
         } else if (rnd() < 0.5 && addDays(day, 5) <= today) await addWaste(st, { day: addDays(day, 5), species, kg: Math.round((kg - sold) * 0.5 * 10) / 10 || 0.3, route: rnd() < 0.5 ? 'dried' : 'compost', lots: [code] })
       }
+      if (addDays(fruit, 35) <= today) await bulkLots(st, [st.rows<BlockLot>('block_lots').find((l) => l.id === lot.id)!], { status: 'spent', day: addDays(fruit, 35) }, st.rows<LotLoss>('lot_losses'))
     }
     await addMove(st, { day: addDays(knock, 1), line: 'substrate', amount: 58000 + Math.round(rnd() * 9000), who: 'El Colono', iva: null })
     await addMove(st, { day: addDays(knock, 2), line: 'packaging', amount: 41000, who: 'Unicorn bags' })

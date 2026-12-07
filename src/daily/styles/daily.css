@@ -2210,3 +2210,34 @@ html.glove .dly .d-row {
 .dly .d-judge .d-tag {
   flex: none;
 }
+.dly .d-checkrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  padding: 2px 8px 2px 0;
+  border: 0;
+  border-top: 1px solid var(--d-line-soft);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.dly .d-checkrow:first-child {
+  border-top: 0;
+}
+.dly .d-checkrow:hover {
+  background: var(--d-surface-2);
+}
+.dly .d-checkrow .t {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dly .d-checkrow.on .d-check .box {
+  background: var(--d-ink);
+  border-color: var(--d-ink);
+  color: #fff;
+}

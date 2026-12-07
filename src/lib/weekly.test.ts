@@ -42,6 +42,8 @@ describe('weekly harvest sheet', () => {
     expect(s.rows[0].total).toBe(23.5)
     expect(s.rows[0].avg4).toBeCloseTo(23.5 / 4)
     expect(s.totals).toEqual([0, 0, 15.5, 11])
+    expect(s.grand).toBe(26.5)
+    expect(s.avg4).toBeCloseTo(26.5 / 4)
   })
 })
 
@@ -54,6 +56,9 @@ describe('weekly knock chart', () => {
     expect(bo.expectedKg).toBeCloseTo(63)
     expect(s.rows.find((r) => r.species === 'chestnut')!.expectedKg).toBeUndefined()
     expect(s.totals).toEqual([30, 50])
+    expect(s.grand).toBe(80)
+    expect(s.avg4).toBe(40)
+    expect(s.expectedKg).toBeCloseTo(63)
   })
 })
 

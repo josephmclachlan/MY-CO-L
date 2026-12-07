@@ -563,6 +563,10 @@ export interface WeekSheet {
   rows: WeekSheetRow[]
   /** Column totals, one per week. */
   totals: number[]
+  /** Every week together, the all-species average of the last 4 weeks, and (knock chart) all expected kg. */
+  grand: number
+  avg4: number
+  expectedKg?: number
 }
 
 function sheet(weeks: { week: string; monday: string }[], items: { species: string; week: string; v: number }[]): WeekSheet {
@@ -579,7 +583,9 @@ function sheet(weeks: { week: string; monday: string }[], items: { species: stri
     return { species, byWeek, total: byWeek.reduce((a, b) => a + b, 0), avg4: last4.reduce((a, b) => a + b, 0) / (last4.length || 1) }
   })
   rows.sort((a, b) => b.total - a.total || a.species.localeCompare(b.species))
-  return { weeks, rows, totals: weeks.map((_, i) => rows.reduce((n, r) => n + r.byWeek[i], 0)) }
+  const totals = weeks.map((_, i) => rows.reduce((n, r) => n + r.byWeek[i], 0))
+  const last4 = totals.slice(-4)
+  return { weeks, rows, totals, grand: totals.reduce((a, b) => a + b, 0), avg4: last4.reduce((a, b) => a + b, 0) / (last4.length || 1) }
 }
 
 /** Kilos picked per species for each calendar week (the harvest day's week, as Catawba's side table). */
@@ -599,5 +605,6 @@ export function knockChart(lots: BlockLot[], today: string, kgPerBlock: (species
     const k = kgPerBlock(r.species)
     r.expectedKg = k === null ? undefined : r.total * k
   }
+  s.expectedKg = s.rows.reduce((a, b) => a + (b.expectedKg ?? 0), 0)
   return s
 }

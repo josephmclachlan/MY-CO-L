@@ -16,7 +16,7 @@ import { uuid } from '../../lib/store'
 import type { Farm } from '../data'
 import { useIntent } from '../nav/route'
 import { sectionById } from '../nav/dailyMap'
-import { Attn, Btn, Card, Check, Empty, Kpi, Overlay, Segmented, Tabs, TextField, crc, dayShort, usePhone } from '../ui/kit'
+import { Attn, Btn, Card, CheckRow, Empty, Kpi, Overlay, Segmented, Tabs, TextField, crc, dayShort, usePhone } from '../ui/kit'
 import { ChartTools, LineChart, MiniTable } from '../ui/charts'
 import { NumField, SheetForm, TimeField, nv, sv, validTime, type Values } from '../ui/form'
 import { Page } from '../ui/page'
@@ -648,10 +648,10 @@ function LinkLoads({ run, d, purpose, onClose }: { run: CookRun; d: Cooks; purpo
   return (
     <Overlay title={grainRun ? 'Grain runs from this cook' : 'Lots from this cook'} onClose={onClose} narrow foot={<Btn kind="primary" big block onClick={onClose}>Done</Btn>}>
       <p className="small muted">The 20 latest that are not linked to another cook.</p>
-      <div className="d-stack">
+      <div>
         {grainRun
-          ? grain.map((g) => <Check key={g.id} on={g.cook_run_id === run.id} onChange={(on) => toggle('grain_runs', g, on)} label={`${g.generation} ${g.label ?? ''} · ${g.bag_count} bags · ${dayShort(g.inoculated_on)}`} />)
-          : lots.map((l) => <Check key={l.id} on={l.cook_run_id === run.id} onChange={(on) => toggle('block_lots', l, on)} label={`${l.lot_code} · ${l.bag_count} blocks · knocked ${dayShort(l.knock_date)}`} />)}
+          ? grain.map((g) => <CheckRow key={g.id} on={g.cook_run_id === run.id} onChange={(on) => toggle('grain_runs', g, on)} label={`${g.generation} ${g.label ?? ''} · ${g.bag_count} bags · ${dayShort(g.inoculated_on)}`} />)
+          : lots.map((l) => <CheckRow key={l.id} on={l.cook_run_id === run.id} onChange={(on) => toggle('block_lots', l, on)} label={`${l.lot_code} · ${l.bag_count} blocks · knocked ${dayShort(l.knock_date)}`} />)}
         {(grainRun ? grain : lots).length === 0 && <p className="muted">Nothing to link.</p>}
       </div>
     </Overlay>

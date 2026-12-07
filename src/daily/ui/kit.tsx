@@ -189,6 +189,23 @@ export function Check({ on, onChange, label }: { on: boolean; onChange: (v: bool
   )
 }
 
+/** A tick box with its words beside it, the whole row tappable. */
+export function CheckRow({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} className={`d-checkrow${on ? ' on' : ''}`} onClick={() => onChange(!on)}>
+      <span className="d-check" aria-hidden>
+        <span className="box">
+          <Icon name="check" size={16} stroke={3} />
+        </span>
+      </span>
+      <span className="t">
+        <span>{label}</span>
+        {sub && <span className="small muted">{sub}</span>}
+      </span>
+    </button>
+  )
+}
+
 // ---------- overlay: centred dialog on a computer, bottom sheet on a phone ----------
 
 export function Overlay({ title, onClose, children, foot, narrow, full, head }: { title: string; onClose: () => void; children: ReactNode; foot?: ReactNode; narrow?: boolean; full?: boolean; head?: ReactNode }) {
