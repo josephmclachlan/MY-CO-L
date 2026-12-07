@@ -270,7 +270,7 @@ function BreakerSheet({ id, onClose }: { id: string; onClose: () => void }) {
                   </span>
                   {i.est ? (
                     <span className="wedit">
-                      <input className="d-input num" type="number" inputMode="decimal" min={0} step={10} value={cur} onChange={(e) => p.setOverride(i.id, e.target.value === '' ? null : Number(e.target.value))} aria-label={`Watts for ${plain(i.name)}`} />
+                      <input className="d-input num" type="text" inputMode="decimal" value={cur} onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ""); p.setOverride(i.id, v === "" ? null : Number(v)) }} aria-label={`Watts for ${plain(i.name)}`} />
                       <small>{edited ? <button type="button" className="d-link" onClick={() => p.setOverride(i.id, null)}>Back to {W(i.w)}</button> : 'W, an estimate'}</small>
                     </span>
                   ) : (
