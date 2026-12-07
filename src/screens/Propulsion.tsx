@@ -8,7 +8,6 @@ import { useStore, useTable } from '../store/StoreContext'
 import { usePower } from '../power/PowerContext'
 import {
   DEFAULT_PURPOSE,
-  DEFAULT_ZONES,
   KIND_LABEL,
   KIND_LONG,
   PURPOSE_LABEL,
@@ -20,7 +19,6 @@ import ctxData from '../data/cook/context.json'
 import { HEATER_OPTIONS, ICE_PEAKS, type HeaterOption } from '../data/power'
 import {
   analyseRun,
-  cToF,
   crParts,
   crToMs,
   energyFor,
@@ -31,17 +29,16 @@ import {
   MIN,
   plannedPeaks,
   sheetRow,
-  zoneNames,
   type CookReading,
   type CookRun,
-  type Energy,
   type PeakHit,
   type RunAnalysis,
   type Status,
 } from '../lib/cook'
-import { addReadings, linkLoad, newReading, newRun, recompute, removeReadings, removeRun, saveRun } from '../lib/cookActions'
+import { addReadings, linkLoad, newRun, recompute, removeReadings, removeRun, saveRun } from '../lib/cookActions'
 import type { HazardLog, LotLoss } from '../lib/hazard'
 import { outcomeFor } from '../lib/cookOutcome'
+import { closeAt, cookSummary, lossByVerdict, readingRows, zonesFor, type RunInfo } from '../lib/cookView'
 import type { BlockLot, GrainRun } from '../lib/xeno'
 import type { Move } from '../lib/cargo'
 import { rates } from '../lib/rates'
@@ -74,10 +71,7 @@ function useNow(ms = 30000) {
   return n
 }
 
-export interface RunInfo {
-  an: RunAnalysis
-  en: Energy
-}
+export type { RunInfo }
 
 function useCook() {
   const store = useStore()
@@ -314,20 +308,12 @@ function Overview({ d, set, say, onOpenVitals, onPrint }: { d: ReturnType<typeof
     }
   }
 
-  const done = d.runs.filter((r) => d.info.get(r.id)?.an.verdict !== 'pending')
-  const passed = done.filter((r) => d.info.get(r.id)?.an.verdict === 'pass').length
-  const month = crParts(d.now).date.slice(0, 7)
-  const mRuns = d.runs.filter((r) => r.started_at && crParts(Date.parse(r.started_at)).date.startsWith(month))
-  const mKwh = mRuns.reduce((n, r) => n + (d.info.get(r.id)?.en.kwh ?? 0), 0)
-  // loss by verdict: only runs that have linked loads
-  const byV = (v: 'pass' | 'fail') => {
-    const rs = d.runs.filter((r) => d.info.get(r.id)?.an.verdict === v).map((r) => out.of(r.id)).filter((o) => o.loaded > 0)
-    const loaded = rs.reduce((n, o) => n + o.loaded, 0)
-    const lost = rs.reduce((n, o) => n + o.lost, 0)
-    return { runs: rs.length, loaded, lost }
-  }
-  const pv = byV('pass')
-  const fv = byV('fail')
+  const sum = cookSummary(d.runs, d.info, d.now)
+  const passed = sum.passed
+  const mKwh = sum.monthKwh
+  const lv = lossByVerdict(d.runs, d.info, out.of)
+  const pv = lv.pass
+  const fv = lv.fail
   const kinds: CookKind[] = ['steam_box', 'pressure_75x', 'megachef', 'other']
   const guesses = TARGETS.filter((t) => t.guess)
 
@@ -336,9 +322,9 @@ function Overview({ d, set, say, onOpenVitals, onPrint }: { d: ReturnType<typeof
       <div className="section-title">PROPULSION // COOK AND STERILIZATION LOG</div>
       <div className="ck-sum">
         <span>RUNS <b>{d.runs.length}</b></span>
-        <span>CLOSED <b>{done.length}</b></span>
+        <span>CLOSED <b>{sum.closed}</b></span>
         <span>PASSED <b>{passed}</b></span>
-        <span>THIS MONTH <b>{mRuns.length}</b> RUNS, <b>{kwhText(mKwh)}</b>{money && <>, <b>{crc(mKwh * rates().ice.energyCrcPerKwh)}</b></>}</span>
+        <span>THIS MONTH <b>{sum.monthRuns}</b> RUNS, <b>{kwhText(mKwh)}</b>{money && <>, <b>{crc(mKwh * rates().ice.energyCrcPerKwh)}</b></>}</span>
       </div>
 
       <div className="ck-box">
@@ -500,8 +486,7 @@ function RunTab({ run, info, say, set, onOpenHazard, onOpenXeno, onOpenVitals, o
     void save({ seq_run_ref: ref || null, ...(bags && run.bag_count === null ? { bag_count: Number(bags) } : {}) }, ref ? 'LINKED TO THE SEQUENCE RUN' : 'LINK REMOVED')
   }
   const finish = () => {
-    const end = an.end && an.end > (an.origin ?? 0) ? an.end : Date.now()
-    void save({ ended_at: new Date(end).toISOString() }, 'RUN CLOSED')
+    void save({ ended_at: new Date(closeAt(an)).toISOString() }, 'RUN CLOSED')
   }
   const purpose = run.purpose ?? DEFAULT_PURPOSE[run.kind]
   const isSteam = run.kind === 'steam_box'
@@ -667,11 +652,7 @@ function ReadingsTab({ run, an, readings, say }: { run: CookRun; an: RunAnalysis
   const { sound } = useApp()
   const store = useStore()
   const mine = useMemo(() => readings.filter((r) => r.cook_run_id === run.id).sort((a, b) => b.taken_at.localeCompare(a.taken_at)), [readings, run.id])
-  const zones = useMemo(() => {
-    const z = [...DEFAULT_ZONES[run.kind]]
-    for (const n of zoneNames(mine)) if (!z.includes(n)) z.push(n)
-    return z
-  }, [run.kind, mine])
+  const zones = useMemo(() => zonesFor(run.kind, mine), [run.kind, mine])
   const [vals, setVals] = useState<Record<string, string>>({})
   const [unit, setUnit] = useState<'F' | 'C'>(() => {
     try {
@@ -700,33 +681,13 @@ function ReadingsTab({ run, an, readings, say }: { run: CookRun; an: RunAnalysis
     }
   }, [tick, remind, due, nextDue, sound])
 
-  const parse = (v: string): number | 'bad' | null => {
-    if (v.trim() === '') return null
-    const n = Number(v.replace(',', '.'))
-    return Number.isFinite(n) ? n : 'bad'
-  }
   const add = async () => {
-    let at = Date.now()
-    if (time) {
-      const p = crParts(at)
-      at = crToMs(p.date, time)
-      if (!Number.isFinite(at)) return say('TIME AS HH:MM.', true)
-      if (at > Date.now() + 5 * MIN) at -= 24 * 3600000 // a time later than now means yesterday evening
-    }
-    const rows: CookReading[] = []
-    for (const z of [...zones, ...(extra.trim() ? [extra.trim().toUpperCase()] : [])]) {
-      const raw = z === extra.trim().toUpperCase() ? vals.__extra ?? '' : vals[z] ?? ''
-      const v = parse(raw)
-      if (v === null) continue
-      if (v === 'bad') return say(`${z}: THAT IS NOT A NUMBER.`, true)
-      if (z === 'GAUGE') rows.push(newReading(run.id, at, 'GAUGE', null, v))
-      else {
-        const f = unit === 'C' ? cToF(v) : v
-        if (f < -40 || f > 400) return say(`${z}: ${v} LOOKS WRONG FOR ${unit === 'C' ? 'DEG C' : 'DEG F'}.`, true)
-        rows.push(newReading(run.id, at, z, Math.round(f * 10) / 10, null))
-      }
-    }
-    if (!rows.length) return say('TYPE AT LEAST ONE READING.', true)
+    const typed: Record<string, string> = {}
+    for (const z of zones) typed[z] = vals[z] ?? ''
+    if (extra.trim()) typed[extra.trim().toUpperCase()] = vals.__extra ?? ''
+    const r = readingRows(run.id, typed, unit, time)
+    if ('err' in r) return say(r.err.toUpperCase(), true)
+    const { rows, at } = r
     try {
       await addReadings(store, run.id, rows)
       sound.confirm()

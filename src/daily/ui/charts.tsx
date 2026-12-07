@@ -163,7 +163,7 @@ export interface Series {
   area?: boolean
 }
 /** Lines over the same periods, one axis. */
-export function LineChart({ labels, series, height = 220, fmt = shortNum, label, refLine, zero = true, mark }: { labels: string[]; series: Series[]; height?: number; fmt?: (v: number) => string; label: string; refLine?: { value: number; text: string }; zero?: boolean; /** The point shown when nothing is hovered (default: the last). */ mark?: number }) {
+export function LineChart({ labels, series, height = 220, fmt = shortNum, label, refLine, zero = true, mark, legend }: { labels: string[]; series: Series[]; /** Draw the series key above the chart. */ legend?: boolean; height?: number; fmt?: (v: number) => string; label: string; refLine?: { value: number; text: string }; zero?: boolean; /** The point shown when nothing is hovered (default: the last). */ mark?: number }) {
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null))
@@ -188,8 +188,20 @@ export function LineChart({ labels, series, height = 220, fmt = shortNum, label,
     return d
   }
   const at = hi ?? (mark !== undefined && mark >= 0 && mark < labels.length ? mark : labels.length - 1)
+  // Label every point when they fit (about 48 px a label), else every nth, always the last.
+  const every = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(plotW / 48))))
   return (
     <div ref={ref} style={{ width: '100%' }}>
+      {legend && (
+        <div className="d-legend" style={{ marginBottom: 6 }}>
+          {series.map((s) => (
+            <span key={s.key}>
+              <i style={{ background: s.color, opacity: s.dashed ? 0.55 : 1 }} />
+              {s.name}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="d-readout" aria-live="polite">
         {labels[at] !== undefined ? `${labels[at]}: ${series.map((s) => `${s.name} ${s.values[at] === null ? '-' : fmt(s.values[at] as number)}`).join(' · ')}` : ' '}
       </div>
@@ -234,7 +246,7 @@ export function LineChart({ labels, series, height = 220, fmt = shortNum, label,
           return v === null || v === undefined ? null : <circle key={`${s.key}-d`} cx={x(at)} cy={y(v)} r={4.5} fill={s.color} stroke="#fff" strokeWidth={2} />
         })}
         {labels.map((l, i) =>
-          labels.length <= 13 || i % Math.ceil(labels.length / 12) === 0 || i === labels.length - 1 ? (
+          i === labels.length - 1 || (i % every === 0 && labels.length - 1 - i >= every) ? (
             <text key={i} x={x(i)} y={height - 6} textAnchor="middle">
               {l}
             </text>

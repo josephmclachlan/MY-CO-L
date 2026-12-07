@@ -19,6 +19,18 @@ const NAMES = new Map([
   ['SUNDAY', 'Sunday'],
   ['JOSEPH', 'Joseph'],
   ["LION'S", "Lion's"],
+  ['JAN', 'Jan'],
+  ['FEB', 'Feb'],
+  ['MAR', 'Mar'],
+  ['APR', 'Apr'],
+  ['JUN', 'Jun'],
+  ['JUL', 'Jul'],
+  ['AUG', 'Aug'],
+  ['SEP', 'Sep'],
+  ['SEPT', 'Sept'],
+  ['OCT', 'Oct'],
+  ['NOV', 'Nov'],
+  ['DEC', 'Dec'],
 ])
 const UNITS = new Map([
   ['KG', 'kg'],
@@ -34,6 +46,9 @@ const UNITS = new Map([
   ['C', 'C'],
   ['°C', '°C'],
   ['PPM', 'ppm'],
+  ['F', 'F'],
+  ['PSI', 'psi'],
+  ['W', 'W'],
 ])
 
 function word(w: string, first: boolean): string {

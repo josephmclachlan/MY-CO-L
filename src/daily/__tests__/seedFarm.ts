@@ -13,6 +13,27 @@ import type { BlockLot } from '../../lib/xeno'
 import type { LotLoss } from '../../lib/hazard'
 import type { Sale } from '../../lib/trade'
 import type { Item } from '../../lib/cargo'
+import { addReadings, newReading, newRun, saveRun } from '../../lib/cookActions'
+import { crToMs } from '../../lib/cook'
+
+/** A steam cook with AIR and CORE readings every 30 min: heat-up about 7 h, then `holdH` hours above 200 F. */
+async function steamCook(st: Store, day: string, holdH: number, rnd: () => number, open = false): Promise<string> {
+  const t0 = crToMs(day, '04:30')
+  const run = newRun('steam_box', { heater: '2x4500', startedAt: t0, unit_label: 'Round A', bag_count: 130, load_desc: '26 blue + 26 phoenix + 46 lions mane + 16 golden + 16 pink' })
+  await st.put('cook_runs', run)
+  const rows = []
+  const up = 14 // half hours to 200 F
+  const total = open ? 10 : up + holdH * 2 + 3
+  for (let i = 0; i <= total; i++) {
+    const at = t0 + i * 30 * 60000
+    const core = i <= up ? 82 + (119 * i) / up : i <= up + holdH * 2 ? 201 + rnd() * 3 : 203 - (i - up - holdH * 2) * 12
+    const air = Math.min(212, core + (i <= up ? 25 : 6))
+    rows.push(newReading(run.id, at, 'CORE', Math.round(core * 10) / 10, null), newReading(run.id, at, 'AIR', Math.round(air * 10) / 10, null))
+  }
+  await addReadings(st, run.id, rows)
+  if (!open) await saveRun(st, st.rows<typeof run>('cook_runs').find((r) => r.id === run.id)!, { ended_at: new Date(t0 + total * 30 * 60000).toISOString() })
+  return run.id
+}
 
 export const SEED_TODAY = '2026-12-06'
 const addDays = (iso: string, n: number) => {
@@ -39,6 +60,7 @@ const BUYERS: [string, 'restaurant' | 'shop' | 'market', string][] = [
 export async function seedFarm(today = SEED_TODAY, weeks = 13): Promise<Store> {
   const st = new Store(new MemoryBackend())
   const rnd = rng(7).next
+  const crnd = rng(11).next // cooks draw from their own stream so the rest of the farm stays as it was
   const start = addDays(today, -7 * weeks)
   await seedStarter(st, true)
   const items = st.rows<Item>('items')
@@ -49,9 +71,10 @@ export async function seedFarm(today = SEED_TODAY, weeks = 13): Promise<Store> {
   const sales: Sale[] = []
   for (let w = 0; w < weeks; w++) {
     const knock = addDays(start, w * 7 + 1)
+    const cookId = await steamCook(st, addDays(knock, -1), w === 4 ? 2.5 : 4 + crnd(), crnd)
     for (const [species, letter, blocks, days] of PLAN) {
       const code = `${letter}${knock.slice(5, 7)}${knock.slice(8, 10)}`
-      const lot = newLotRow({ code, species, knock, blocks, strainId: null, grainId: null, cookId: null, source: null, by: 'JM', coreC: 26 + Math.round(rnd() * 6), lots: st.rows<BlockLot>('block_lots'), strains: [], grain: [] })
+      const lot = newLotRow({ code, species, knock, blocks, strainId: null, grainId: null, cookId, source: null, by: 'JM', coreC: 26 + Math.round(rnd() * 6), lots: st.rows<BlockLot>('block_lots'), strains: [], grain: [] })
       await st.put('block_lots', lot)
       if (rnd() < 0.2) await lossLot(st, lot, st.rows<LotLoss>('lot_losses'), 1 + Math.floor(rnd() * 3), null, 'green mould')
       const fruit = addDays(knock, days)
@@ -85,5 +108,6 @@ export async function seedFarm(today = SEED_TODAY, weeks = 13): Promise<Store> {
   }
   for (const [n, [buyer, channel, species]] of BUYERS.entries())
     await createOrder(st, { buyer, channel, species_key: species, form: 'fresh', kg: 3 + n * 1.5, price: 11500, day_of_week: 2 + (n % 3), start_on: addDays(today, -28), confirmed: n !== 3 })
+  await steamCook(st, today, 4, crnd, true) // a cook still running
   return st
 }
