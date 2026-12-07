@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { hasGoto, setGoto, takeGoto } from './lib/face'
 import { useApp } from './settings/AppContext'
 import { THEMES, type ThemeName } from './settings/settings'
 import { Crt } from './components/Crt'
@@ -148,7 +149,8 @@ export default function App() {
   const { settings, update, sound, session } = useApp()
   const power = usePower()
   const storeInfo = useStoreStatus()
-  const [stage, setStage] = useState<Stage>('power')
+  // Switched here from Daily: straight to the shell, at the station Daily was on (src/lib/face.ts).
+  const [stage, setStage] = useState<Stage>(() => (hasGoto() ? 'shell' : 'power'))
   const [view, setView] = useState<View>({ name: 'menu' })
   const [firstMenu, setFirstMenu] = useState(true)
   const [selected, setSelected] = useState(0)
@@ -559,6 +561,22 @@ export default function App() {
     const st = stationById(id)
     if (st) openStation(st)
   }
+  /** Switch this device to Daily, keeping the place (Daily opens its page for this station). */
+  const toDaily = () => {
+    setGoto(station?.id ?? 'today')
+    update((x) => ({ ...x, face: 'DAILY' }))
+  }
+  const arrived = useRef(false)
+  useEffect(() => {
+    if (arrived.current || stage !== 'shell') return
+    arrived.current = true
+    const g = takeGoto()
+    if (g) {
+      setFirstMenu(false)
+      openStationId(g)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage])
   /** Open where a reminder or work-list line says the job is done. */
   const openWork = (g: GoTo) => {
     if (!g) return say(t('NOTHING TO OPEN FOR THIS ONE.'))
@@ -733,6 +751,8 @@ export default function App() {
     if (cmd === 'EXPORT') return openData({ tab: 'EXPORT' })
     if (cmd === 'RESTORE') return openData({ tab: 'RESTORE' })
     if (['SHEET', 'SHEETS', 'GOOGLE'].includes(cmd)) return openData({ tab: 'SHEET' })
+    // The plain, modern face (Daily). Same records; DAILY again in the title bar or TERMINAL there comes back.
+    if (['DAILY', 'MODERN', 'PLAIN'].includes(cmd)) return toDaily()
     // Glove mode and language.
     if (['GLOVE', 'GLOVES'].includes(cmd)) {
       const on = arg === 'ON' ? true : arg === 'OFF' ? false : !settings.glove
@@ -1402,7 +1422,12 @@ export default function App() {
             focusToken={focusToken}
             onBack={histLen > 0 ? goBack : undefined}
             lamp={<SyncLamp onOpen={() => openHistory({ tab: 'SYNC' })} />}
-            glove={settings.glove ? <button type="button" className="gl-badge" title={t('Glove mode is on. Tap to switch it off.')} onClick={() => update((x) => ({ ...x, glove: false }))}>{t('GLOVE')} {'\u2715'}</button> : undefined}
+            glove={
+              <>
+                <button type="button" className="gl-badge" title="Switch to Daily, the plain version. Same records." onClick={toDaily}>DAILY</button>
+                {settings.glove ? <button type="button" className="gl-badge" title={t('Glove mode is on. Tap to switch it off.')} onClick={() => update((x) => ({ ...x, glove: false }))}>{t('GLOVE')} {'\u2715'}</button> : null}
+              </>
+            }
             undo={<UndoButton say={say} />}
             tips={<TipsButton />}
             bodyClass={`view-${view.name}${view.name === 'module' && view.idx === MANUAL_IDX ? ' view-manual' : ''}${view.name === 'module' && (view.idx === VITALS_IDX || view.idx === DECK_IDX) ? ' view-power' : ''}${view.name === 'module' && view.idx === XENO_IDX ? ' view-strip' : ''}${view.name === 'module' && view.idx === SPEC_IDX ? ' view-fullindex' : ''}${view.name === 'module' && view.idx === HAZARD_IDX ? ' view-hazard' : ''}${view.name === 'module' && view.idx === COOK_IDX ? ' view-cook' : ''}${view.name === 'module' && (view.idx === LEDGER_IDX || view.idx === TRADE_IDX || view.idx === MISSION_IDX || view.idx === HISTORY_IDX || view.idx === YIELD_IDX || view.idx === ORDERS_IDX || view.idx === MONEY_IDX || view.idx === FACILITY_IDX || view.idx === ATMOS_IDX || view.idx === SEARCH_IDX || view.idx === DATA_IDX || view.idx === STAFF_IDX || view.idx === ASK_IDX || view.idx === GUIDE_IDX || view.idx === COLD_IDX || view.idx === RUNS_IDX) ? ' view-ledger' : ''}`}

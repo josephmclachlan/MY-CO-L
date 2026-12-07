@@ -1,0 +1,83 @@
+// The figures Daily's pages share, read from the same store hooks and lib functions the Terminal uses.
+// Nothing here works out a number of its own: it only gathers what the Terminal already computes.
+
+import { useMemo } from 'react'
+import { useRecords } from '../store/useRecords'
+import { useMoney } from '../store/useMoney'
+import { useRates } from '../store/useRates'
+import { useReminders } from '../store/useFacility'
+import { useSensors } from '../store/useSensors'
+import { board, type BoardRow } from '../lib/mission'
+import { coldStore, dueGroups, pipeline, planKgPerWeek, weeklyKg, weeklySales } from '../lib/overview'
+import { averageSplit, usePlan } from '../data/cropplan'
+import type { Reminder } from '../lib/facility'
+import type { SectionId } from './nav/dailyMap'
+
+/** Which Daily section a reminder belongs to, and the page that fixes it. */
+export function reminderHome(r: Pick<Reminder, 'kind' | 'go' | 'key'>): { section: SectionId; page: string } {
+  switch (r.kind) {
+    case 'POWER':
+      return { section: 'farm', page: 'cuts' }
+    case 'CLIMATE':
+      return { section: 'farm', page: 'life' }
+    case 'MOVE':
+    case 'HARVEST':
+      return { section: 'grow', page: 'lots' }
+    case 'PLATES':
+    case 'STORAGE':
+      return { section: 'lab', page: 'bank' }
+    case 'STOCK':
+      return { section: 'stock', page: 'manifest' }
+    case 'FILTER':
+    case 'MAINT':
+    case 'CLEAN':
+      return { section: 'farm', page: 'upkeep' }
+    case 'WATER':
+      return { section: 'farm', page: 'water' }
+    case 'MONEY':
+      if (r.go?.screen === 'TRADE') return { section: 'sell', page: 'buyers' }
+      if (r.go?.tab === 'TAX' || r.key.startsWith('tax')) return { section: 'money', page: 'tax' }
+      if (r.go?.tab === 'SAFETY' || r.go?.tab === 'INCIDENTS') return { section: 'farm', page: 'safety' }
+      return { section: 'sell', page: 'owed' }
+    case 'CHECKLIST':
+      return { section: 'today', page: 'checklists' }
+    default:
+      return { section: 'today', page: 'reminders' }
+  }
+}
+
+/** Board rows that want something today: a move or a pick. */
+export const wantsMove = (r: BoardRow) => r.move === 'DUE' || r.move === 'LATE'
+export const wantsPick = (r: BoardRow) => r.harvestFlag === 'DUE' || r.harvestFlag === 'LATE' || r.harvestFlag === 'PICKING'
+
+export function useFarm() {
+  const rec = useRecords()
+  const money = useMoney()
+  const rt = useRates()
+  const rem = useReminders()
+  const sens = useSensors()
+  const crop = usePlan()
+  const today = money.today
+  return useMemo(() => {
+    const rows = board(rec.lots, rec.losses, rec.harvests, today)
+    const lostByLot = new Map<string, number>()
+    for (const l of rec.losses) lostByLot.set(l.block_lot_id, (lostByLot.get(l.block_lot_id) ?? 0) + l.bag_count)
+    const cold = coldStore(rec.harvests, rec.lots, money.sales, money.waste, today, rt.shelfDays)
+    const kgWeeks = weeklyKg(rec.harvests, today, 26)
+    const salesWeeks = weeklySales(money.sales, today, 26)
+    const due = dueGroups(rem.reminders, today)
+    const plan = planKgPerWeek(averageSplit(crop))
+    const pipe = pipeline(rec.lots, lostByLot, today, 90)
+    // Jobs waiting per section, for the rail badges: overdue and today only (never a plain total).
+    const badges = new Map<SectionId, { n: number; alarm: boolean }>()
+    for (const r of [...due.overdue, ...due.today]) {
+      const s = reminderHome(r).section
+      const b = badges.get(s) ?? { n: 0, alarm: false }
+      b.n++
+      if (r.kind === 'CLIMATE' || r.kind === 'POWER') b.alarm = true
+      badges.set(s, b)
+    }
+    return { today, rec, money, rt, rem, sens, rows, cold, kgWeeks, salesWeeks, due, plan, pipe, badges, lostByLot }
+  }, [rec, money, rt, rem, sens, crop, today])
+}
+export type Farm = ReturnType<typeof useFarm>

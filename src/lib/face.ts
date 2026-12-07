@@ -24,3 +24,12 @@ export function takeGoto(): string | null {
     return null
   }
 }
+
+/** Is a switch waiting? (Read without taking it: the Terminal skips its power-on screen when it is.) */
+export function hasGoto(): boolean {
+  try {
+    return sessionStorage.getItem(KEY) !== null
+  } catch {
+    return false
+  }
+}
