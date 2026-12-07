@@ -15,18 +15,21 @@ export interface Col<T> {
   right?: boolean
 }
 
-export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, empty, sortBy }: { rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; title: (r: T) => ReactNode; lead?: (r: T) => ReactNode; csv?: string; onRow?: (r: T) => void; empty?: ReactNode; sortBy?: string }) {
+export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, empty, sortBy, find, noun = 'records' }: { rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; title: (r: T) => ReactNode; lead?: (r: T) => ReactNode; csv?: string; onRow?: (r: T) => void; empty?: ReactNode; sortBy?: string; /** Text a row is found by: gives the table a filter box. */ find?: (r: T) => string; noun?: string }) {
   const phone = usePhone()
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(sortBy ? { key: sortBy, dir: -1 } : null)
   const [n, setN] = useState(50)
   const col = sort ? cols.find((c) => c.key === sort.key) : null
+  const [q, setQ] = useState('')
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const hit = find && words.length ? rows.filter((r) => { const t = find(r).toLowerCase(); return words.every((w) => t.includes(w)) }) : rows
   const list = col?.val
-    ? [...rows].sort((a, b) => {
+    ? [...hit].sort((a, b) => {
         const x = col.val!(a)
         const y = col.val!(b)
         return (x === null ? -Infinity : x) < (y === null ? -Infinity : y) ? -sort!.dir : (x ?? -Infinity) > (y ?? -Infinity) ? sort!.dir : 0
       })
-    : rows
+    : hit
   const shown = list.slice(0, n)
   const exp = csv ? () => csvDownload(csv, [cols.map((c) => c.label), ...list.map((r) => cols.map((c) => (c.val ? c.val(r) ?? '' : '')))]) : null
   if (!rows.length) return <>{empty}</>
@@ -38,16 +41,22 @@ export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, em
         </Btn>
       </div>
     ) : null
-  const tools = exp && (
-    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-      <Btn sm kind="quiet" onClick={exp}>
-        <Icon name="export" size={16} /> Export CSV
-      </Btn>
+  const tools = (exp || find) && (
+    <div className="d-table-tools">
+      {find && <input className="d-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Filter ${noun}`} aria-label={`Filter ${noun}`} />}
+      <span className="small muted" style={{ flex: 1 }}>
+        {words.length ? `${list.length} of ${rows.length} ${noun}` : `${rows.length} ${noun}`}
+      </span>
+      {exp && (
+        <Btn sm kind="quiet" onClick={exp}>
+          <Icon name="export" size={16} /> Export CSV
+        </Btn>
+      )}
     </div>
   )
   if (phone)
     return (
-      <>
+      <div>
         {tools}
         <div className="d-rcards">
           {shown.map((r) => {
@@ -79,10 +88,10 @@ export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, em
           })}
         </div>
         {more}
-      </>
+      </div>
     )
   return (
-    <>
+    <div>
       {tools}
       <div className="d-table-wrap">
         <table className="d-table">
@@ -116,6 +125,6 @@ export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, em
         </table>
       </div>
       {more}
-    </>
+    </div>
   )
 }

@@ -14,28 +14,29 @@ import { FormFrame, useSave } from './frame'
 
 const OUT = LINES.filter((l) => l.kind === 'out' && !l.auto)
 
-export function SpendingForm({ f, onClose }: { f: Farm; onClose: () => void }) {
+export function SpendingForm({ f, bill, onClose }: { f: Farm; bill?: { line: string; amount: number; who: string; notes: string }; onClose: () => void }) {
   const phone = usePhone()
   const nav = useNav()
   const sec = sectionById('money')
   const ms = useMoneySettings()
   const fx = useFx()
-  const [amount, setAmount] = useState('')
-  const [line, setLine] = useState<string | null>(null)
+  const [amount, setAmount] = useState(bill ? String(Math.round(bill.amount)) : '')
+  const [line, setLine] = useState<string | null>(bill?.line ?? null)
   const [day, setDay] = useState(f.today)
   const [ivaOn, setIvaOn] = useState(false)
   const [iva, setIva] = useState('')
   const [invoice, setInvoice] = useState('')
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(bill?.notes ?? '')
+  const [who] = useState(bill?.who ?? '')
   const save = useSave()
   const a = numOf(amount)
   const ivaAuto = a && ms.ivaPct > 0 ? Math.round((a * ms.ivaPct) / (100 + ms.ivaPct)) : 0
   const ivaVal = ivaOn ? (iva.trim() ? numOf(iva) : ivaAuto) : null
   const missing = !(a && a > 0) ? 'Enter the amount' : !line ? 'Choose what it was for' : null
-  const supplies = line === 'substrate' || line === 'packaging' || line === 'cultures'
+  const supplies = !bill && (line === 'substrate' || line === 'packaging' || line === 'cultures')
   const submit = async () => {
     if (missing || !line) return
-    const r = await save.run(`SPEND ${crc(a)} ${line.toUpperCase()}`, () => addMove(save.store, { day, line, amount: a, iva: ivaVal, invoice, notes: note }), () => `${crc(a)} for ${plain(LINES.find((l) => l.id === line)!.label).toLowerCase()} saved.`)
+    const r = await save.run(`SPEND ${crc(a)} ${line.toUpperCase()}`, () => addMove(save.store, { day, line, amount: a, iva: ivaVal, invoice, notes: note, who: who || null }), () => `${crc(a)} for ${plain(LINES.find((l) => l.id === line)!.label).toLowerCase()} saved.`)
     if (r) onClose()
   }
   const foot = (
@@ -52,7 +53,7 @@ export function SpendingForm({ f, onClose }: { f: Farm; onClose: () => void }) {
         <NumberEntry label="How much?" value={amount} onChange={setAmount} money decimal={false} step={1000} quick={[1000, 5000, 10000]} sub={a ? usd(fx.today.rate ? a / fx.today.rate : null) : undefined} />
         <PickField label="What was it for?" value={line} options={OUT.map((l) => ({ id: l.id, label: plain(l.label) }))} onPick={setLine} placeholder="Choose" />
         {supplies && (
-          <Attn kind="Check" what="Was this a supplies delivery?" detail="Supplies logged in Stock are already counted as a cost when that setting is on. Logging them here as well would count them twice." action="Open supplies" onAction={() => (onClose(), nav.toTerminal('manifest'))} />
+          <Attn kind="Check" what="Was this a supplies delivery?" detail="A delivery booked in Supplies only moves the stock. Its cost goes in the books here, when you type the supplier's bill. Type each bill once." action="Open supplies" onAction={() => (onClose(), nav.go('manifest'))} />
         )}
         <DayField label="Day paid" value={day} onChange={setDay} today={f.today} max={f.today} />
         <Toggle on={ivaOn} onChange={setIvaOn} label="The receipt shows IVA" sub={ivaOn ? `IVA inside: ${crc(ivaVal ?? 0)}. Type a different figure below if the receipt says so.` : 'Turn on for an e-invoice with IVA, so it counts for the tax return.'} />

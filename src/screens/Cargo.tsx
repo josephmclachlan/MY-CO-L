@@ -89,8 +89,8 @@ function Money({ crc, fx, day }: { crc: number; fx: number; day?: string }) {
 }
 
 /** The SPENDING line a supplier bill for this kind of item goes on. */
-export const billLine = (category: string): string => (category === 'SUBSTRATE' ? 'substrate' : category === 'GRAIN AND SPAWN' ? 'substrate' : category === 'CULTURE LAB' ? 'cultures' : category === 'AIR AND WATER' ? 'water' : 'other_out')
-export interface CargoBill { line: string; amount: number; who: string; notes: string }
+export { billLine, type CargoBill } from '../lib/cargo'
+import { billFor, type CargoBill } from '../lib/cargo'
 
 function ItemPanel({ r, moves, onClose, say, onOpenBill }: { r: CargoRow; moves: Move[]; onClose: () => void; say: (t: string, warn?: boolean) => void; onOpenBill?: (b: CargoBill) => void }) {
   const { store, prices } = useCargo()
@@ -135,7 +135,7 @@ function ItemPanel({ r, moves, onClose, say, onOpenBill }: { r: CargoRow; moves:
       await receive(store, item.id, q, p, supplier.trim() || item.supplier, null, batch)
       // The delivery moves stock only. Its cost and IVA go in the books when the supplier's bill is typed on SPENDING.
       const unit = p ?? (r.last ? Number(r.last.price_crc) : null)
-      setBill(unit !== null && unit > 0 ? { line: /bag/i.test(item.unit) ? 'packaging' : billLine(item.category ?? ''), amount: q * unit, who: (supplier.trim() || item.supplier || '').toUpperCase(), notes: `${fmtQty(q)} ${item.unit.toUpperCase()} ${item.name.toUpperCase()}${batch.trim() ? ` // BATCH ${batch.trim().toUpperCase()}` : ''}`.slice(0, 200) } : null)
+      setBill(billFor(item, q, unit, supplier, batch))
       setQty('')
       setPrice('')
       setBatch('')

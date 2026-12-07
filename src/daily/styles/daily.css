@@ -1758,3 +1758,19 @@ html.glove .dly .d-row {
     scroll-behavior: auto !important;
   }
 }
+
+/* table toolbar: filter box, count, export, on one line */
+.dly .d-table-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  min-height: 36px;
+}
+.dly .d-table-tools .d-input {
+  max-width: 260px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}

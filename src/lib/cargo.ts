@@ -167,3 +167,19 @@ export function savePrefs(p: CargoPrefs) {
     // blocked storage: the preference lasts until reload
   }
 }
+
+// ---------- the supplier's bill for a delivery ----------
+
+/** The SPENDING line a delivery of this category belongs on. */
+export const billLine = (category: string): string => (category === 'SUBSTRATE' ? 'substrate' : category === 'GRAIN AND SPAWN' ? 'substrate' : category === 'CULTURE LAB' ? 'cultures' : category === 'AIR AND WATER' ? 'water' : 'other_out')
+export interface CargoBill {
+  line: string
+  amount: number
+  who: string
+  notes: string
+}
+/** The bill to offer after a delivery is booked: quantity x unit price on the right line. null when no price is known. */
+export function billFor(item: Pick<Item, 'name' | 'unit' | 'category' | 'supplier'>, qty: number, unitCrc: number | null, supplier: string, batch: string): CargoBill | null {
+  if (unitCrc === null || !(unitCrc > 0)) return null
+  return { line: /bag/i.test(item.unit) ? 'packaging' : billLine(item.category ?? ''), amount: qty * unitCrc, who: (supplier.trim() || item.supplier || '').toUpperCase(), notes: `${fmtQty(qty)} ${item.unit.toUpperCase()} ${item.name.toUpperCase()}${batch.trim() ? ` // BATCH ${batch.trim().toUpperCase()}` : ''}`.slice(0, 200) }
+}

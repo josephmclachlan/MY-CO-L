@@ -1,0 +1,28 @@
+import type { ReactNode } from 'react'
+import type { Farm } from '../data'
+import { Today } from './Today'
+import { Harvests, Lots } from './Grow'
+import { Cold, Owed, SalesLog, SalesTrends } from './Sell'
+import { Cash, Pnl, Tax } from './Money'
+import { Climate, History, Reminders, Tuning } from './Other'
+import { Supplies, Waste } from './Stock'
+
+/** Stations Daily draws itself. Every other station in dailyMap.ts shows its bridge card. */
+export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
+  today: (f) => <Today f={f} />,
+  reminders: (f) => <Reminders f={f} />,
+  lots: (f) => <Lots f={f} />,
+  harvest: (f) => <Harvests f={f} />,
+  cold: (f) => <Cold f={f} />,
+  saleslog: (f) => <SalesLog f={f} />,
+  owed: (f) => <Owed f={f} />,
+  trends: (f) => <SalesTrends f={f} />,
+  pnl: (f) => <Pnl f={f} />,
+  cash: (f) => <Cash f={f} />,
+  tax: (f) => <Tax f={f} />,
+  life: (f) => <Climate f={f} />,
+  history: () => <History />,
+  tuning: () => <Tuning />,
+  manifest: (f) => <Supplies f={f} />,
+  waste: (f) => <Waste f={f} />,
+}

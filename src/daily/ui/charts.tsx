@@ -9,6 +9,15 @@ import { Icon } from './icons'
 import { csvDownload } from './csv'
 
 const GRID = '#EEF0EC'
+/** Axis ticks that always reach past the tallest value, so no bar or line runs off the top of the plot. */
+function ticksOver(lo: number, hi: number, n = 3): number[] {
+  const t = niceTicks(lo, hi, n)
+  if (t.length < 2) return t
+  const step = t[1] - t[0]
+  while (t[t.length - 1] < hi - step * 1e-6) t.push(Math.round((t[t.length - 1] + step) / step) * step)
+  while (t[0] > lo + step * 1e-6) t.unshift(Math.round((t[0] - step) / step) * step)
+  return t
+}
 const AXIS_W = 44
 
 export interface Bar {
@@ -27,7 +36,7 @@ export function BarChart({ bars, color, height = 200, fmt = shortNum, label, onP
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const max = Math.max(1, ...bars.map((b) => Math.max(b.value, b.mark ?? 0)))
-  const ticks = niceTicks(0, max, 3)
+  const ticks = ticksOver(0, max, 3)
   const top = ticks[ticks.length - 1] || max
   const plotW = w - AXIS_W
   const plotH = height - 24
@@ -87,7 +96,7 @@ export function StackChart({ stacks, height = 200, fmt = shortNum, label }: { st
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const max = Math.max(1, ...stacks.map((s) => s.parts.reduce((n, p) => n + p.value, 0)))
-  const ticks = niceTicks(0, max, 3)
+  const ticks = ticksOver(0, max, 3)
   const top = ticks[ticks.length - 1] || max
   const plotW = w - AXIS_W
   const plotH = height - 24
@@ -95,8 +104,18 @@ export function StackChart({ stacks, height = 200, fmt = shortNum, label }: { st
   const bw = Math.min(24, step * 0.62)
   const y = (v: number) => plotH - (v / top) * (plotH - 14)
   const cur = hi !== null ? stacks[hi] : stacks[stacks.length - 1]
+  const names = new Map<string, { name: string; color: string }>()
+  for (const s of stacks) for (const p of s.parts) if (!names.has(p.key)) names.set(p.key, p)
   return (
     <div ref={ref} style={{ width: '100%' }}>
+      <div className="d-legend" style={{ marginBottom: 6 }}>
+        {[...names.entries()].map(([k, p]) => (
+          <span key={k}>
+            <i style={{ background: p.color }} />
+            {p.name}
+          </span>
+        ))}
+      </div>
       <div className="d-readout" aria-live="polite">
         {cur ? cur.read : ' '}
       </div>
@@ -149,7 +168,7 @@ export function LineChart({ labels, series, height = 220, fmt = shortNum, label,
   if (refLine) all.push(refLine.value)
   const lo0 = Math.min(...all, zero ? 0 : Infinity)
   const hi0 = Math.max(...all, 1)
-  const ticks = niceTicks(lo0 === Infinity ? 0 : lo0, hi0, 3)
+  const ticks = ticksOver(lo0 === Infinity ? 0 : lo0, hi0, 3)
   const lo = ticks[0]
   const top = ticks[ticks.length - 1]
   const plotW = w - AXIS_W - 12
@@ -229,7 +248,7 @@ export function PairChart({ labels, a, b, aName, bName, color, height = 220, fmt
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const max = Math.max(1, ...a, ...b, ...(line ?? []).map((v) => v ?? 0))
-  const ticks = niceTicks(0, max, 3)
+  const ticks = ticksOver(0, max, 3)
   const top = ticks[ticks.length - 1] || max
   const plotW = w - AXIS_W
   const plotH = height - 24
@@ -312,8 +331,8 @@ export function ScatterChart({ points, xName, yName, height = 260, fit, refY, re
   if (!points.length) return <div ref={ref} className="d-empty">No finished runs with this figure yet.</div>
   const xs = points.map((p) => p.x)
   const ys = points.map((p) => p.y).concat(refY ?? [])
-  const tx = niceTicks(Math.min(...xs), Math.max(...xs), 4)
-  const ty = niceTicks(Math.min(0, ...ys), Math.max(...ys), 3)
+  const tx = ticksOver(Math.min(...xs), Math.max(...xs), 4)
+  const ty = ticksOver(Math.min(0, ...ys), Math.max(...ys), 3)
   const plotW = w - AXIS_W - 12
   const plotH = height - 40
   const X = (v: number) => AXIS_W + ((v - tx[0]) / (tx[tx.length - 1] - tx[0] || 1)) * plotW

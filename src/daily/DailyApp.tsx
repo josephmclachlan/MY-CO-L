@@ -7,18 +7,15 @@ import '@fontsource/space-grotesk/500.css'
 import '@fontsource/space-grotesk/700.css'
 import './styles/daily.css'
 import { takeGoto } from '../lib/face'
-import { useFarm, type Farm } from './data'
+import { useFarm } from './data'
 import { pageByStation, type SectionId } from './nav/dailyMap'
 import { DailyNav, useNav } from './nav/route'
 import { PhoneCtx, usePhoneQuery } from './ui/kit'
 import { ToastProvider } from './ui/toast'
 import { Shell } from './shell/Shell'
-import { Today } from './pages/Today'
 import { Bridge } from './pages/Bridge'
-import { Harvests, Lots } from './pages/Grow'
-import { Cold, Owed, SalesLog, SalesTrends } from './pages/Sell'
-import { Cash, Pnl, Tax } from './pages/Money'
-import { Climate, History, Landing, Reminders, Tuning } from './pages/Other'
+import { Landing } from './pages/Other'
+import { NATIVE } from './pages/registry'
 import { HarvestForm } from './forms/Harvest'
 import { SaleForm } from './forms/Sale'
 import { NewLotForm } from './forms/NewLot'
@@ -30,23 +27,6 @@ import { PaymentForm } from './forms/Payment'
 // It sits under the same providers as the Terminal (main.tsx > FaceGate), so both read and write the same
 // records with the same lib actions. Pages Daily does not draw yet open the Terminal at that station.
 
-/** Stations Daily draws itself. Every other station in dailyMap.ts shows its bridge card. */
-export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
-  today: (f) => <Today f={f} />,
-  reminders: (f) => <Reminders f={f} />,
-  lots: (f) => <Lots f={f} />,
-  harvest: (f) => <Harvests f={f} />,
-  cold: (f) => <Cold f={f} />,
-  saleslog: (f) => <SalesLog f={f} />,
-  owed: (f) => <Owed f={f} />,
-  trends: (f) => <SalesTrends f={f} />,
-  pnl: (f) => <Pnl f={f} />,
-  cash: (f) => <Cash f={f} />,
-  tax: (f) => <Tax f={f} />,
-  life: (f) => <Climate f={f} />,
-  history: () => <History />,
-  tuning: () => <Tuning />,
-}
 /** Stations that are a form: the page opens the form over the section. */
 const FORM_PAGES: Record<string, 'harvest' | 'sale' | 'newlot'> = { newlot: 'newlot', sale: 'sale' }
 
@@ -81,7 +61,7 @@ function Body() {
       {form?.kind === 'harvest' && <HarvestForm f={f} lotId={form.lotId} onClose={nav.close} />}
       {form?.kind === 'sale' && <SaleForm f={f} onClose={nav.close} />}
       {form?.kind === 'newlot' && <NewLotForm f={f} onClose={nav.close} />}
-      {form?.kind === 'spend' && <SpendingForm f={f} onClose={nav.close} />}
+      {form?.kind === 'spend' && <SpendingForm f={f} bill={form.bill} onClose={nav.close} />}
       {form?.kind === 'move' && <MoveLotForm f={f} lotId={form.lotId} onClose={nav.close} />}
       {form?.kind === 'payment' && <PaymentForm f={f} buyer={form.buyer} onClose={nav.close} />}
     </Shell>
@@ -113,3 +93,5 @@ export default function DailyApp() {
     </PhoneCtx.Provider>
   )
 }
+
+export { NATIVE }

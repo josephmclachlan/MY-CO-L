@@ -68,6 +68,7 @@ import {
   traceLot,
   trends,
   wasteWeeks,
+  wasteSummary,
   whatIf,
   type Book,
   type CashMove,
@@ -1028,12 +1029,8 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
   const line = d.settings.wasteLinePct
   const weeks = useMemo(() => wasteWeeks(d.sales, d.waste, d.today, 8, line), [d.sales, d.waste, d.today, line])
   const list = useMemo(() => [...d.waste].sort((a, b) => b.logged_on.localeCompare(a.logged_on) || (b.created_at ?? '').localeCompare(a.created_at ?? '')), [d.waste])
-  const recent = weeks.slice(-4)
-  const sold = recent.reduce((t, w) => t + w.soldKg, 0)
-  const surplus = recent.reduce((t, w) => t + w.surplusKg, 0)
-  const share = sold + surplus > 0 ? (surplus / (sold + surplus)) * 100 : null
-  const lostValue = d.waste.filter((w) => w.logged_on >= recent[0].week && (w.route === 'unsold' || w.route === 'compost')).reduce((t, w) => t + Number(w.kg) * (salePrice(w.species_key, 'fresh', rt).price ?? 0), 0)
-  const sampleValue = d.waste.filter((w) => w.logged_on >= recent[0].week && w.route === 'sample').reduce((t, w) => t + Number(w.kg) * (salePrice(w.species_key, 'fresh', rt).price ?? 0), 0)
+  const sum = wasteSummary(weeks.slice(-4), d.waste, (k) => salePrice(k, 'fresh', rt).price)
+  const { soldKg: sold, surplusKg: surplus, sharePct: share, lostCrc: lostValue, sampleCrc: sampleValue } = sum
   const save = () =>
     void run(`WASTE LOGGED ${num(kg) ?? 0} KG ${sp(species)} // ${WASTE_ROUTES.find((r) => r.id === route)?.label}`, async () => {
       await addWaste(store, { day, species, kg: num(kg), route, lots: parseLots(lots), notes })

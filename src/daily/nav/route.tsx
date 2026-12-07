@@ -13,6 +13,8 @@ export interface FormOpen {
   lotId?: string
   /** A buyer to start on (payment). */
   buyer?: string
+  /** A supplier's bill to start Spending on (after a delivery is booked). */
+  bill?: { line: string; amount: number; who: string; notes: string }
 }
 
 interface Nav {
