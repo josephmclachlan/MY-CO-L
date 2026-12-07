@@ -16,6 +16,8 @@ import type { Sale } from '../../lib/trade'
 import type { Item } from '../../lib/cargo'
 import { addReadings, newReading, newRun, saveRun } from '../../lib/cookActions'
 import { crToMs } from '../../lib/cook'
+import { fromFarm } from '../../lib/facility'
+import { saveCut, saveWater } from '../../lib/facilityActions'
 
 /** A steam cook with AIR and CORE readings every 30 min: heat-up about 7 h, then `holdH` hours above 200 F. */
 async function steamCook(st: Store, day: string, holdH: number, rnd: () => number, open = false): Promise<string> {
@@ -114,6 +116,7 @@ export async function seedFarm(today = SEED_TODAY, weeks = 13): Promise<Store> {
     await createOrder(st, { buyer, channel, species_key: species, form: 'fresh', kg: 3 + n * 1.5, price: 11500, day_of_week: 2 + (n % 3), start_on: addDays(today, -28), confirmed: n !== 3 })
   await steamCook(st, today, 4, crnd, true) // a cook still running
   await seedLab(st, today)
+  await seedFacility(st, today)
   return st
 }
 
@@ -173,4 +176,41 @@ async function seedLab(st: Store, today: string) {
   await addCultures(st, { strain: go, parent: tubeOf(go, 'slant'), kind: 'plate', count: 1, p_level: 2, made_on: addDays(today, -100), location: 'LAB', existing: cultures() })
   const [bad] = await addCultures(st, { strain: go, parent: tubeOf(go, 'slant'), kind: 'plate', count: 1, made_on: addDays(today, -12), location: 'LAB', existing: cultures() })
   await contaminateCulture(st, bad, null)
+}
+
+/**
+ * Farm logs: six ICE cuts in three months (two with the generator, one long one at night), a generator test, and water
+ * tests at four points (the substrate mix water never tested). The newest humidifier tank test is low on bleach.
+ */
+async function seedFacility(st: Store, today: string) {
+  const now = fromFarm(today, '18:00')!
+  const t = (offset: number, time: string) => fromFarm(addDays(today, offset), time)!
+  const cuts: [number, string, number, string, number | null, number][] = [
+    // day offset, out at, minutes out, generator on at (minutes after), generator minutes, propane kg
+    [-83, '14:10', 95, '', null, 0],
+    [-64, '02:30', 410, '03:05', 340, 9],
+    [-41, '16:45', 35, '', null, 0],
+    [-27, '11:20', 150, '11:40', 120, 3.5],
+    [-12, '19:05', 55, '', null, 0],
+    [-4, '09:30', 20, '', null, 0],
+  ]
+  for (const [off, at, mins, genAt, genMin, kg] of cuts) {
+    const down = t(off, at)
+    const runs = genAt && genMin ? [{ on: t(off, genAt), off: t(off, genAt) + genMin * 60000 }] : []
+    await saveCut(st, null, { kind: 'cut', down, up: down + mins * 60000, runs, genHours: null, fuel: kg ? 'propane' : null, fuelAmount: kg || null, affected: mins > 60 ? ['incubation', 'fruiting'] : ['fruiting'], losses: mins > 300 ? 'Fruiting room reached 24 C before the generator ran' : null, notes: null, who: 'JM' }, now)
+  }
+  await saveCut(st, null, { kind: 'test', down: t(-18, '08:00'), up: null, runs: [{ on: t(-18, '08:00'), off: t(-18, '08:30') }], genHours: null, fuel: 'propane', fuelAmount: 1, affected: [], who: 'JM' }, now)
+  const tests: [string, number, number, number, number, number | null][] = [
+    // point, every n days back, count, pH, TDS, chlorine
+    ['raw', 28, 3, 7.2, 210, 0.3],
+    ['filtered', 14, 6, 7.0, 180, 0.1],
+    ['ro', 7, 12, 6.4, 12, null],
+    ['tank', 7, 12, 6.8, 40, 190],
+  ]
+  for (const [point, every, n, ph, tds, cl] of tests)
+    for (let i = n; i >= 1; i--) {
+      const day = addDays(today, -every * i + 2)
+      const last = i === 1
+      await saveWater(st, null, { day, point: point as 'raw', ph: Math.round((ph + (i % 3) * 0.1) * 10) / 10, tds: Math.round(tds * (1 + (i % 4) * 0.05)), hardness: point === 'ro' ? 2 : point === 'tank' ? 4 : 90, cl: cl === null ? null : point === 'tank' && last ? 120 : cl, temp: 24, action: point === 'tank' && last ? 'Re-dosed bleach' : null, notes: null, who: 'JM' }, today)
+    }
 }

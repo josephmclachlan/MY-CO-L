@@ -2675,3 +2675,24 @@ html.glove .dly .d-row {
   padding: 4px 10px;
   line-height: 1.3;
 }
+
+/* farm: a power cut in progress (a real alarm: red) */
+.dly .d-livecut {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1.5px solid var(--d-alarm);
+  border-radius: 12px;
+  background: var(--d-alarm-tint);
+}
+.dly .d-livecut-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.dly .d-livecut-head b {
+  font-size: 20px;
+  color: var(--d-alarm);
+}

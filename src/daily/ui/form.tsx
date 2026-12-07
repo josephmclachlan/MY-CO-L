@@ -25,6 +25,8 @@ export type FieldSpec =
   | (Base & { kind: 'time' })
   | (Base & { kind: 'pick'; options: PickOption[] | ((v: Values) => PickOption[]); placeholder?: string; addNew?: boolean })
   | (Base & { kind: 'seg'; options: { id: string; label: string }[] })
+  /** Any number of options; the value is the picked ids joined by commas (read it with mv). */
+  | (Base & { kind: 'multi'; options: { id: string; label: string }[] })
   | (Base & { kind: 'toggle'; sub?: string })
   | (Base & { kind: 'info'; text: (v: Values) => ReactNode })
 
@@ -102,6 +104,20 @@ export function FieldList({ fields, values, set, today }: { fields: FieldSpec[];
                 <Segmented label={f.label} block value={s} options={f.options} onPick={(x) => set(f.key, x)} />
               </Field>
             )
+          case 'multi': {
+            const on = new Set(s ? s.split(',') : [])
+            return (
+              <Field key={f.key} label={label} hint={f.hint}>
+                <div className="d-chips" role="group" aria-label={f.label}>
+                  {f.options.map((o) => (
+                    <button key={o.id} type="button" className={`d-fchip${on.has(o.id) ? ' on' : ''}`} aria-pressed={on.has(o.id)} onClick={() => (on.has(o.id) ? on.delete(o.id) : on.add(o.id), set(f.key, f.options.filter((x) => on.has(x.id)).map((x) => x.id).join(',')))}>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+            )
+          }
           case 'toggle':
             return <Toggle key={f.key} on={v === true} onChange={(x) => set(f.key, x)} label={f.label} sub={f.sub ?? f.hint} />
           case 'info':
@@ -119,7 +135,7 @@ export function FieldList({ fields, values, set, today }: { fields: FieldSpec[];
 /** What is still missing, in the words for the save button; null when the form can save. */
 export function missingField(fields: FieldSpec[], v: Values): string | null {
   for (const f of fields) {
-    if (f.optional || f.kind === 'toggle' || f.kind === 'info' || f.kind === 'day' || (f.when && !f.when(v))) continue
+    if (f.optional || f.kind === 'toggle' || f.kind === 'info' || f.kind === 'day' || f.kind === 'multi' || (f.when && !f.when(v))) continue
     const x = v[f.key]
     if (f.kind === 'number' ? numOf(typeof x === 'string' ? x : '') === null : f.kind === 'time' ? !validTime(typeof x === 'string' ? x : '') : !(typeof x === 'string' && x.trim())) return `${f.kind === 'pick' || f.kind === 'seg' ? 'Choose' : 'Enter'}: ${f.label.toLowerCase()}`
   }
@@ -187,3 +203,5 @@ export function SheetForm(p: SheetFormProps) {
 /** Read a typed value out of a form: text, or a number (null when empty). */
 export const sv = (v: Values, k: string) => (typeof v[k] === 'string' ? (v[k] as string) : '')
 export const nv = (v: Values, k: string) => numOf(sv(v, k))
+/** The ids picked in a multi field. */
+export const mv = (v: Values, k: string) => (sv(v, k) ? sv(v, k).split(',') : [])
