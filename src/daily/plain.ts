@@ -6,6 +6,7 @@ const NAMES = new Map([
   ['CATAWBA', 'Catawba'],
   ['WHATSAPP', 'WhatsApp'],
   ['HACIENDA', 'Hacienda'],
+  ['TRIBU-CR', 'TribuCR'],
   ['GOVEE', 'Govee'],
   ['LENNOX', 'Lennox'],
   ['GOOGLE', 'Google'],

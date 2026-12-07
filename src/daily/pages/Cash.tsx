@@ -216,7 +216,7 @@ function CashSettings({ f }: { f: Farm }) {
   return (
     <>
       <Card title="Where the cash flow starts" right={<Btn sm kind="outline" onClick={() => setOpen(true)}>Change</Btn>}>
-        <div className="d-facts">
+        <div className="d-facts wide">
           <div>
             <b>{crc(ms.openingCash)}</b>
             <span>cash at the start of {monthLong(start)}</span>

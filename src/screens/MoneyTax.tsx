@@ -10,9 +10,8 @@ import { PickInput } from '../components/PickInput'
 import { HistoryButton } from './History'
 import { Confirm, Guess } from './CookParts'
 import { fmtCrc as crcBase } from '../lib/cargo'
-import { incomeTax } from '../lib/crtax'
-import { addMonths, bookMonth, monthLabel, monthOf } from '../lib/money'
-import { addMove } from '../lib/moneyActions'
+import { addMonths, monthLabel, monthOf } from '../lib/money'
+import { addDate, doneDate, fileDue, ivaPeriodOn, periodFigures, removeDate, unfile } from '../lib/taxActions'
 import { uuid } from '../lib/store'
 import { ivaPeriod } from '../lib/iva'
 import {
@@ -21,7 +20,6 @@ import {
   SUGGESTED,
   TO_CONFIRM,
   calendar,
-  checkItem,
   completeItem,
   type CalendarRow,
   type ComplianceItem,
@@ -86,29 +84,17 @@ function Cell({ value, label, wide, text, onSave }: { value: string; label: stri
 const STATE_TEXT = (r: CalendarRow) =>
   r.state === 'FILED' ? `DONE ${r.filing?.filed_on ?? ''}` : r.state === 'OVERDUE' ? `${-r.left} ${r.left === -1 ? 'DAY' : 'DAYS'} OVERDUE` : r.state === 'TODAY' ? 'DUE TODAY' : `IN ${r.left} ${r.left === 1 ? 'DAY' : 'DAYS'}`
 
-/** Months yyyy-mm from one day to another, inclusive. */
-function monthsOf(from: string, to: string): string[] {
-  const out: string[] = []
-  for (let m = monthOf(from); m <= monthOf(to) && out.length < 36; m = addMonths(m, 1)) out.push(m)
-  return out
-}
-
 function PeriodFigures({ r, d }: { r: CalendarRow; d: MoneyData }) {
-  if (!r.from || !r.to) return null
-  // The general regime began part-way through 2026, so earlier months are left out of the first periods.
-  const from = r.from < REGIME_START && r.to >= REGIME_START ? REGIME_START : r.from
-  const months = monthsOf(from, r.to)
-  const sales = months.reduce((t, m) => t + bookMonth(d.pnl, m, 'in', true), 0)
-  const costs = months.reduce((t, m) => t + bookMonth(d.pnl, m, 'out', true), 0)
-  const profit = sales - costs
-  const year = Number(r.to.slice(0, 4))
+  const p = periodFigures(r, d)
+  if (!p) return null
+  const { months, sales, costs, profit } = p
   const span = months.length === 1 ? monthLabel(months[0]) : `${monthLabel(months[0])} TO ${monthLabel(months[months.length - 1])}`
   return (
     <div className="tiny">
-      FROM THE BOOKS, {span}{r.to > d.today ? ' SO FAR' : ''}: INCOME <b>{fmtCrc(sales)}</b> // COSTS <b>{fmtCrc(costs)}</b> // PROFIT <b className={profit < 0 ? 'lg-warn-text' : ''}>{fmtCrc(profit)}</b>
-      {r.obligation === 'renta' && <> // INCOME TAX ON THAT PROFIT, ABOUT <b>{fmtCrc(incomeTax(Math.max(0, profit), year))}</b> (BEFORE YOUR CCSS COMES OFF; AN ESTIMATE)</>}
-      {r.obligation === 'iva-rea' && (() => {
-        const v = ivaPeriod(d.sales, d.moves, from, r.to)
+      FROM THE BOOKS, {span}{p.soFar ? ' SO FAR' : ''}: INCOME <b>{fmtCrc(sales)}</b> // COSTS <b>{fmtCrc(costs)}</b> // PROFIT <b className={profit < 0 ? 'lg-warn-text' : ''}>{fmtCrc(profit)}</b>
+      {p.incomeTax !== null && <> // INCOME TAX ON THAT PROFIT, ABOUT <b>{fmtCrc(p.incomeTax)}</b> (BEFORE YOUR CCSS COMES OFF; AN ESTIMATE)</>}
+      {p.iva && (() => {
+        const v = p.iva
         return <> // IVA CHARGED ON SALES <b>{fmtCrc(v.charged)}</b> // IVA PAID ON PURCHASES LOGGED WITH IVA <b>{fmtCrc(v.paid)}</b> // ABOUT <b className={v.due > 0 ? 'lg-warn-text' : ''}>{fmtCrc(Math.abs(v.due))}</b> {v.due >= 0 ? 'TO PAY' : 'IN YOUR FAVOUR'}{v.salesNoIva > 0 ? ` // ${v.salesNoIva} SALE${v.salesNoIva > 1 ? 'S' : ''} WITH NO IVA: CHECK THEM` : ''}</>
       })()}
     </div>
@@ -126,19 +112,14 @@ function DueRow({ r, d, open, onToggle, say }: { r: CalendarRow; d: MoneyData; o
   const bad = r.state === 'OVERDUE' && !r.habit
   const markFiled = () =>
     void run(`${r.name} ${r.label} MARKED DONE`, async () => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('PICK THE DAY IT WAS FILED.')
-      if (day > d.today) throw new Error('THE DAY CANNOT BE IN THE FUTURE.')
       const amount = num(amt)
-      if (amt.trim() && (amount === null || amount < 0)) throw new Error('THE AMOUNT MUST BE A NUMBER, 0 OR MORE.')
-      const now = nowIso()
-      const row: Filing = { id: uuid(), obligation: r.obligation, period: r.period, due_on: r.due, filed_on: day, amount_crc: amount, reference: clean(ref, 80), notes: clean(notes), who: null, created_at: now, updated_at: now }
-      await store.put('tax_filings', row)
-      if (asCash && amount && amount > 0) await addMove(store, { day, line: 'taxes', amount, who: 'HACIENDA', notes: `${r.name} ${r.label}` })
+      if (amt.trim() && amount === null) throw new Error('THE AMOUNT MUST BE A NUMBER, 0 OR MORE.')
+      await fileDue(store, r, { day, amount, reference: ref, notes, asCash }, d.today)
     })
   const doneItem = () =>
     void run(`${r.name} DONE`, async () => {
       if (!r.item) return
-      await store.put('compliance_items', { ...r.item, ...completeItem(r.item, d.today), updated_at: nowIso() })
+      await doneDate(store, r.item, d.today)
     })
   return (
     <>
@@ -166,13 +147,13 @@ function DueRow({ r, d, open, onToggle, say }: { r: CalendarRow; d: MoneyData; o
                 <div className="tiny">
                   DONE ON {r.filing.filed_on}{r.filing.amount_crc !== null ? ` // PAID ${fmtCrc(Number(r.filing.amount_crc))}` : ''}{r.filing.reference ? ` // REF ${r.filing.reference}` : ''}{r.filing.notes ? ` // ${r.filing.notes}` : ''}{' '}
                   <HistoryButton table="tax_filings" id={r.filing.id} />{' '}
-                  <Confirm label="NOT DONE AFTER ALL" onYes={() => void run(`${r.name} ${r.label} REOPENED`, async () => { await store.del('tax_filings', [r.filing!.id]) })} />
+                  <Confirm label="NOT DONE AFTER ALL" onYes={() => void run(`${r.name} ${r.label} REOPENED`, () => unfile(store, r.filing!.id))} />
                 </div>
               ) : r.item ? (
                 <div className="ck-fields ck-quick">
                   <button type="button" className="btn on" onClick={doneItem}>{r.item.repeat_months ? `DONE: MOVE TO THE NEXT ONE (${completeItem(r.item, d.today).due_on})` : 'DONE'}</button>
                   <HistoryButton table="compliance_items" id={r.item.id} />
-                  <Confirm label="REMOVE THIS DATE" onYes={() => void run(`${r.name} REMOVED`, async () => { await store.del('compliance_items', [r.item!.id]) })} />
+                  <Confirm label="REMOVE THIS DATE" onYes={() => void run(`${r.name} REMOVED`, () => removeDate(store, r.item!.id))} />
                 </div>
               ) : (
                 <>
@@ -197,18 +178,15 @@ function DueRow({ r, d, open, onToggle, say }: { r: CalendarRow; d: MoneyData; o
 /** IVA held for Hacienda in the four-month period that is running now, and the rate. */
 function IvaBox({ d, say }: { d: MoneyData; say: Say }) {
   const [settings, saveSettings] = useMoneyEditor()
-  const y = Number(d.today.slice(0, 4))
-  const mth = Number(d.today.slice(5, 7))
-  const first = mth <= 4 ? 1 : mth <= 8 ? 5 : 9
-  const pad = (v: number) => String(v).padStart(2, '0')
-  const start = `${y}-${pad(first)}-01`
-  const from = start < REGIME_START ? REGIME_START : start
-  const to = `${y}-${pad(first + 3)}-31`
+  const ip = ivaPeriodOn(d.today)
+  const { from, to } = ip
+  const y = Number(ip.firstMonth.slice(0, 4))
+  const first = Number(ip.firstMonth.slice(5, 7))
   const v = ivaPeriod(d.sales, d.moves, from, to)
   const dueDay = first === 9 ? `15 JANUARY ${y + 1}` : first === 1 ? `15 MAY ${y}` : `15 SEPTEMBER ${y}`
   return (
     <div className="ck-box">
-      <div className="section-title">IVA YOU ARE HOLDING FOR HACIENDA // {monthLabel(`${y}-${pad(first)}`)} TO {monthLabel(`${y}-${pad(first + 3)}`)}</div>
+      <div className="section-title">IVA YOU ARE HOLDING FOR HACIENDA // {monthLabel(ip.firstMonth)} TO {monthLabel(ip.lastMonth)}</div>
       <div className="lg-big">
         <div><span>IVA CHARGED ON SALES</span><b>{fmtCrc(v.charged)}</b></div>
         <div><span>IVA PAID ON PURCHASES</span><b>{fmtCrc(v.paid)}</b></div>
@@ -254,11 +232,7 @@ export function TaxTab({ d, say }: { d: MoneyData; say: Say }) {
   const repeat = rep.trim() === '' || rep.trim() === '0' ? null : Number(rep)
   const addItem = () =>
     void run(`${name.trim().toUpperCase()} ADDED`, async () => {
-      const badItem = checkItem(name, due, repeat)
-      if (badItem) throw new Error(badItem)
-      const now = nowIso()
-      const row: ComplianceItem = { id: uuid(), name: clean(name, 80)!.toUpperCase(), authority: clean(auth, 60)?.toUpperCase() ?? null, due_on: due, repeat_months: repeat, notes: clean(notes), active: true, created_at: now, updated_at: now }
-      await store.put('compliance_items', row)
+      await addDate(store, { name, authority: auth, due, repeat, notes })
     }).then((ok) => {
       if (ok) {
         setName('')

@@ -1,13 +1,9 @@
 import { useMemo, useState } from 'react'
 import { addMonths, breakEven, monthOf, pnlMonth, type PnlRow } from '../../lib/money'
 import { avgKgPerBlock } from '../../lib/kgblock'
-import { calendar } from '../../lib/compliance'
-import { useTable } from '../../store/StoreContext'
-import type { ComplianceItem, Filing } from '../../lib/compliance'
 import type { Farm } from '../data'
-import { useNav } from '../nav/route'
 import { sectionById } from '../nav/dailyMap'
-import { Btn, Card, Kpi, crc, crcShort, monthLong, monthShort, dayShort } from '../ui/kit'
+import { Card, Kpi, crc, crcShort, monthLong, monthShort } from '../ui/kit'
 import { ChartTools, MiniTable, PairChart } from '../ui/charts'
 import { Page } from '../ui/page'
 import { IconBtn } from '../ui/kit'
@@ -65,33 +61,6 @@ export function Pnl({ f }: { f: Farm }) {
           <Lines rows={p.costs} head="Line" />
         </Card>
       </div>
-    </Page>
-  )
-}
-
-export function Tax({ f }: { f: Farm }) {
-  const nav = useNav()
-  const filings = useTable<Filing>('tax_filings')
-  const items = useTable<ComplianceItem>('compliance_items')
-  const rows = useMemo(() => calendar({ today: f.today, filings, items, aheadDays: 120 }), [f.today, filings, items])
-  const tone = (s: string) => (s === 'OVERDUE' ? 'var(--d-alarm)' : s === 'TODAY' || s === 'SOON' ? 'var(--d-soon)' : s === 'FILED' ? 'var(--d-good)' : 'var(--d-muted)')
-  const word: Record<string, string> = { FILED: 'Filed', OVERDUE: 'Late', TODAY: 'Due today', SOON: 'Due soon', LATER: 'Later' }
-  return (
-    <Page title="Tax calendar" sub="Returns, permits and renewals for the next four months. Filing late costs a fine even with nothing to pay." actions={<Btn kind="outline" onClick={() => nav.toTerminal('tax')}>Mark filed in the Terminal</Btn>}>
-      <Card flush>
-        <div className="d-list">
-          {rows.map((r) => (
-            <div key={r.key} className="d-row" style={{ padding: '10px 16px' }}>
-              <span className="main">
-                <b>{plain(r.name)}</b>
-                <small>Due {dayShort(r.due)}{r.left > 0 && r.state !== 'FILED' ? `, in ${r.left} days` : ''}</small>
-              </span>
-              <span className="d-chip" style={{ color: tone(r.state), background: 'var(--d-surface-2)' }}>{word[r.state] ?? r.state}</span>
-            </div>
-          ))}
-          {!rows.length && <p className="muted" style={{ padding: 16 }}>Nothing due in the next four months.</p>}
-        </div>
-      </Card>
     </Page>
   )
 }

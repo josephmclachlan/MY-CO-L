@@ -1993,3 +1993,34 @@ html.glove .dly .d-row {
   border-radius: 8px;
   background: var(--d-sunken);
 }
+
+/* sheets: stacked content, notes, wrapped chip buttons, plain bullet lists */
+.dly .d-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dly .d-note-soon {
+  background: color-mix(in srgb, var(--d-soon) 12%, var(--d-surface));
+  border-left: 3px solid var(--d-soon);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.dly .d-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.dly .d-bullets {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* facts with long money figures: as many columns as fit */
+.dly .d-facts.wide {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
