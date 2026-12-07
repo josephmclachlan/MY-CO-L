@@ -94,7 +94,7 @@ export const PAGES: DailyPage[] = [
   { station: 'reserve', section: 'money', group: 'Plans and duties', title: 'Equipment fund', about: 'Save now to replace equipment as it wears out.', tier: 'G', tabs: [{ label: 'Fund', terminal: ['RESERVE'] }] },
   // Farm
   { station: 'life', section: 'farm', title: 'Climate', about: 'Rooms now, sensor graphs and alarms.', tier: 'N' },
-  { station: 'grid', section: 'farm', title: 'Power', about: 'Breakers, loads and the generator.', tier: 'B' },
+  { station: 'grid', section: 'farm', title: 'Power', about: 'Breakers, loads and the generator.', tier: 'N' },
   { station: 'cuts', section: 'farm', title: 'Power cuts', about: 'Every cut and how long it lasted.', tier: 'N', tabs: [{ label: 'Cuts', terminal: ['POWER CUTS'] }] },
   { station: 'deckplan', section: 'farm', title: 'Rooms plan', about: 'Rooms and equipment, drawn to scale.', tier: 'B' },
   { station: 'water', section: 'farm', title: 'Water tests', about: 'Water tests and when the next is due.', tier: 'N', tabs: [{ label: 'Water', terminal: ['WATER'] }] },
