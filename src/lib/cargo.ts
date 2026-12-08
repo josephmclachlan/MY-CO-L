@@ -37,6 +37,8 @@ export interface Move extends Row {
   run_ref: string | null
   /** The supplier's batch or lot number printed on a delivery, so a bad lot of bags or grain can be traced. */
   batch_no?: string | null
+  /** The room this move happened in (0023). Empty = the item's home room. Room-to-room moves are 'transfer' pairs. */
+  room?: string | null
   notes: string | null
 }
 
@@ -70,7 +72,7 @@ export function weeklyUse(item: Item, plan: number | undefined, moves: Move[], n
   if (manual !== null && manual > 0) return { perWeek: manual, source: 'MANUAL' }
   if (plan !== undefined && plan > 0) return { perWeek: plan, source: 'PLAN' }
   // History: uses (negative moves that are not count corrections) over up to the last 4 weeks.
-  const uses = moves.filter((m) => m.item_id === item.id && Number(m.qty) < 0 && m.reason !== 'count')
+  const uses = moves.filter((m) => m.item_id === item.id && Number(m.qty) < 0 && m.reason !== 'count' && m.reason !== 'transfer')
   if (!uses.length) return null
   const first = Math.min(...uses.map((m) => Date.parse(m.moved_at)))
   const spanWeeks = Math.min(4, Math.max(1, (now - first) / WEEK_MS))

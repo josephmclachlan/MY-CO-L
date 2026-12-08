@@ -13,6 +13,7 @@ import { RecordTable } from '../ui/table'
 import { copyText } from '../ui/copy'
 import { speciesLook } from '../species'
 import { plain } from '../plain'
+import { roomName } from '../../lib/roomMoves'
 
 // Trace and recall (Terminal 5.8 TRACE): from a sale or a lot code back through cook, spawn, culture and strain,
 // and from any link forward to every buyer who got it. Same lib sums as the Terminal.
@@ -61,7 +62,10 @@ function Chain({ t, onRecall, batchesOf }: { t: TraceLot; onRecall: (r: Recall) 
           {t.lot.bag_count} blocks · knocked {dayShort(t.lot.knock_date)}
           {t.lot.knocked_by ? ` by ${t.lot.knocked_by}` : ''} · {plain(t.lot.status)}
         </Step>
-        <Step k="Room">{t.room ? `${t.room.charAt(0).toUpperCase()}${t.room.slice(1)}${t.lot.cart ? ` · cart ${t.lot.cart}` : ''}` : <span className="muted">Not recorded</span>}</Step>
+        <Step k="Rooms">
+          {t.trail.map((x) => `${plain(roomName(x.room))} from ${dayShort(x.from)}`).join(' · ')}
+          {t.lot.cart ? ` · cart ${t.lot.cart}` : ''}
+        </Step>
         <Step k="Picked" last>
           {t.harvests.length ? t.harvests.map((h) => `${dayShort(h.day)} flush ${h.flush} ${kgf(h.kg, 2)}`).join(' · ') : <span className="muted">No harvest logged</span>}
           {t.losses ? ` · ${t.losses} blocks lost` : ''}

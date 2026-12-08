@@ -26,7 +26,7 @@ export const BACKUP_TABLES = [
   'cash_moves', 'budget_lines', 'waste_log', 'tax_filings', 'compliance_items', 'trips',
   'buyers', 'buyer_log', 'market_days', 'incidents', 'pest_log',
   'power_cuts', 'water_tests', 'maint_items', 'maint_log', 'clean_log', 'checklist_runs', 'reminders',
-  'improvements',
+  'improvements', 'room_moves',
   'sensors', 'ac_log',
   'edit_log',
 ] as const

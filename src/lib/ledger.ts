@@ -282,7 +282,7 @@ export function buildLedger(inp: LedgerInput, speciesName: (key: string) => stri
   const spawnItem = codeToId.get('SPAWN')
   const useByWeek = new Map<string, { crc: number; unpriced: number; n: number }>()
   for (const m of inp.moves) {
-    if (!(Number(m.qty) < 0) || m.reason === 'count' || m.item_id === spawnItem) continue
+    if (!(Number(m.qty) < 0) || m.reason === 'count' || m.reason === 'transfer' || m.item_id === spawnItem) continue
     const w = weekOf(dayOf(m.moved_at))
     const u = useByWeek.get(w) ?? { crc: 0, unpriced: 0, n: 0 }
     const p = price.get(m.item_id)
