@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTable } from '../../store/StoreContext'
 import { useLab } from '../../store/useLab'
 import { useRole } from '../../settings/RoleContext'
-import { lineSpecies, weekLines } from '../../data/cropplan'
+import { lineSpecies, weekIsCustom, weekLines } from '../../data/cropplan'
+import { rampPlan, rampWeekOf } from '../../lib/ramp'
 import { isOwnSource } from '../../data/spawnsources'
 import { bankAge, isBankTube } from '../../lib/bank'
 import { calendar as taxCalendar, type ComplianceItem, type Filing } from '../../lib/compliance'
@@ -93,7 +94,13 @@ function useCalendarInput(f: Farm, from: string, to: string): CalInput {
       waterEvery: f.rem.settings.waterEvery,
       tax,
       bank,
-      weekPlan: (day: string) => weekLines(day, f.crop).map((l) => ({ species: lineSpecies(l), blocks: l.blocks, own: isOwnSource(l.source) })),
+      // A week set by hand in the run planner wins; otherwise the ramp guide's plan, own spawn phased in.
+      weekPlan: (day: string) => {
+        if (weekIsCustom(day, f.crop))
+          return weekLines(day, f.crop).map((l) => ({ species: lineSpecies(l), blocks: l.blocks, own: isOwnSource(l.source), grey: l.source === 'bm-grey' }))
+        const w = rampWeekOf(lab.practice.rampStart, day)
+        return w > 0 ? rampPlan(w) : []
+      },
       firstKnock: lab.practice.rampStart,
       route: lab.practice.smallLineRoute,
       rampStart: lab.practice.rampStart,
