@@ -79,15 +79,22 @@ export function useFarm() {
     const plan = planKgPerWeek(averageSplit(crop))
     const pipe = pipeline(rec.lots, lostByLot, today, 90)
     // Jobs waiting per section, for the rail badges: overdue and today only (never a plain total).
+    // The same jobs per page, so the section menu marks the exact page that needs you.
     const badges = new Map<SectionId, { n: number; alarm: boolean }>()
-    for (const r of [...due.overdue, ...due.today]) {
-      const s = reminderHome(r).section
-      const b = badges.get(s) ?? { n: 0, alarm: false }
+    const pageBadges = new Map<string, { n: number; alarm: boolean }>()
+    const bump = <K,>(m: Map<K, { n: number; alarm: boolean }>, k: K, alarm: boolean) => {
+      const b = m.get(k) ?? { n: 0, alarm: false }
       b.n++
-      if (r.kind === 'CLIMATE' || r.kind === 'POWER') b.alarm = true
-      badges.set(s, b)
+      if (alarm) b.alarm = true
+      m.set(k, b)
     }
-    return { today, rec, money, rt, rem, sens, rows, cold, kgWeeks, salesWeeks, due, plan, pipe, badges, lostByLot, crop, improvements }
+    for (const r of [...due.overdue, ...due.today]) {
+      const home = reminderHome(r)
+      const alarm = r.kind === 'CLIMATE' || r.kind === 'POWER'
+      bump(badges, home.section, alarm)
+      bump(pageBadges, home.page, alarm)
+    }
+    return { today, rec, money, rt, rem, sens, rows, cold, kgWeeks, salesWeeks, due, plan, pipe, badges, pageBadges, lostByLot, crop, improvements }
   }, [rec, money, rt, rem, sens, crop, improvements, today])
 }
 export type Farm = ReturnType<typeof useFarm>

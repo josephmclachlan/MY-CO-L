@@ -208,6 +208,23 @@
   align-items: center;
   gap: 8px;
 }
+.dly .d-badge.sm {
+  min-width: 20px;
+  height: 20px;
+  font-size: 11px;
+  padding: 0 6px;
+  margin-left: auto;
+  flex: none;
+}
+/* A page with jobs waiting: its name in full ink and bold, the count at the right. */
+.dly .d-subnav button.due {
+  color: var(--d-ink);
+  font-weight: 650;
+}
+.dly .d-pagecard.due {
+  border-color: var(--d-soon-line);
+  box-shadow: inset 3px 0 0 var(--d-soon-line);
+}
 .dly .d-subnav button:hover {
   background: var(--d-surface-2);
 }
@@ -576,8 +593,10 @@ button.d-kpi:hover {
   letter-spacing: -0.02em;
   display: flex;
   align-items: flex-end;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   justify-content: space-between;
+  min-width: 0;
 }
 .dly .d-kpi .val > span:first-child {
   white-space: nowrap;
