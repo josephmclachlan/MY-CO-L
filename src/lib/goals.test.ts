@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { budgetSeed, incomeGoals } from './goals'
 import { DEFAULT_HOUSEHOLD } from './household'
-import { whatIf, type WhatIfIn } from './money'
+import { WEEKS_PER_MONTH, bagsForProfit, whatIf, type WhatIfIn } from './money'
 
 const input: WhatIfIn = { bagsPerWeek: 130, sellPct: 75, costPerBlock: 1500, powerAtPlan: 300000, planBags: 130, powerVariablePct: 60, fixedPerMonth: 0, lostPct: 5, species: [{ key: 'lions-mane', sharePct: 100, kgPerBlock: 0.78, pricePerKg: 10000 }] }
 
@@ -38,5 +38,36 @@ describe('profitCurve', async () => {
     expect(c[0].profit).toBeLessThan(0)
     const be = whatIf(input).breakEvenBags!
     for (const p of c) expect(p.profit >= 0).toBe(p.bags >= be)
+  })
+})
+
+describe('bags needed counts every cost (Joseph, 8 Dec 2026)', () => {
+  const base: WhatIfIn = {
+    bagsPerWeek: 100,
+    species: [{ key: 'white', sharePct: 100, kgPerBlock: 0.8, pricePerKg: 13000 }],
+    sellPct: 100,
+    lostPct: 0,
+    costPerBlock: 2000,
+    powerAtPlan: 400000,
+    planBags: 150,
+    powerVariablePct: 60,
+    fixedPerMonth: 50000,
+  }
+  it('the replacement fund is a fixed cost a month, and raises the bags needed', () => {
+    const w = whatIf(base)
+    const f = whatIf({ ...base, fundPerMonth: 370000 })
+    expect(f.costMonth - w.costMonth).toBeCloseTo(370000, 4)
+    expect(f.fundWeek * WEEKS_PER_MONTH).toBeCloseTo(370000, 6)
+    // A bag sells 0.8 x 13,000 = 10,400, less 2,000 supplies, less 400,000 x 60% / 150 / 4.333 = 369.23 power.
+    expect(f.marginPerBag).toBeCloseTo(10400 - 2000 - (400000 * 0.6) / 150 / WEEKS_PER_MONTH, 6)
+    // Fixed: 40% of the ICE bill + overheads + fund.
+    expect(f.fixedMonth).toBeCloseTo(160000 + 50000 + 370000, 6)
+    expect(f.breakEvenBags! * f.marginPerBag * WEEKS_PER_MONTH).toBeCloseTo(f.fixedMonth, 4)
+    const goal = 1_000_000
+    const a = bagsForProfit(base, goal)!.bags
+    const b = bagsForProfit({ ...base, fundPerMonth: 370000 }, goal)!.bags
+    expect(b).toBeGreaterThan(a)
+    // Bags needed = (fixed + goal) / (margin x weeks a month), rounded up.
+    expect(b).toBe(Math.ceil((f.fixedMonth + goal) / (f.marginPerBag * WEEKS_PER_MONTH)))
   })
 })

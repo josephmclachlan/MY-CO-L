@@ -11,11 +11,12 @@ import { PhotoStrip } from '../components/PhotoStrip'
 import { photoCounts, type Photo } from '../lib/photos'
 import { Confirm, Guess } from './CookParts'
 import { PracticeFields } from './XenoBank'
-import { speciesName, useLedger } from '../store/useLedger'
+import { speciesName } from '../store/useLedger'
 import { useMoney, useMoneyEditor, type MoneyData } from '../store/useMoney'
 import { useFxSync } from '../store/useFx'
 import { useRates } from '../store/useRates'
 import { useRecords } from '../store/useRecords'
+import { useGoalBase } from '../store/useGoalBase'
 import { useBatchDb, useTraceDb } from '../store/useTrace'
 import { roomName } from '../lib/roomMoves'
 import { CHANNELS, FRESH_SPECIES } from '../data/ledger'
@@ -1291,16 +1292,17 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
   const rt = useRates()
   const plan = usePlan()
   const r = useRecords()
-  const led = useLedger()
+  const goalBase = useGoalBase()
   const finished = useMemo(() => r.recs.filter((x) => x.complete), [r.recs])
   const base = averageSplit(plan)
   const planBags = base.reduce((t, s) => t + s.bags, 0)
-  const parts = led.plan.all.parts
-  const planPerBlock = led.plan.all.blocks > 0 ? (parts.consumables.crc + parts.labour.crc + parts.wear.crc) / led.plan.all.blocks : 0
+  const planPerBlock = goalBase.planPerBlock
+  const gc = goalBase.costs
   const [bags, setBags] = useState(String(planBags))
   const [sellPct, setSellPct] = useState(String(100 - d.settings.wasteLinePct))
   const [cpb, setCpb] = useState('')
   const [fixed, setFixed] = useState('')
+  const [fund, setFund] = useState('')
   const [varPct, setVarPct] = useState('60')
   const [lost, setLost] = useState(String(d.practice.contamTargetPct))
   const [supIva, setSupIva] = useState('1')
@@ -1316,10 +1318,12 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
     powerAtPlan: estimateMid(rt),
     planBags,
     powerVariablePct: num(varPct) ?? 60,
-    fixedPerMonth: num(fixed) ?? 0,
+    fixedPerMonth: num(fixed) ?? house.farmFixed,
+    fundPerMonth: num(fund) ?? gc.fundMonth,
     species: keys.map((k) => ({ key: k, sharePct: num(shares[k]) ?? 0, kgPerBlock: figuresFor(k, finished).kgPerBlock, pricePerKg: num(prices[k] ?? '') ?? salePrice(k, 'fresh', rt).price })),
   }
   const out = whatIf(input)
+  const salesPerBag = out.bags > 0 ? out.salesWeek / out.bags : null
   const fx = d.fx.today.rate
   const year = Number(d.today.slice(0, 4))
   // The income goal: each household scenario's monthly need, taxed back to what the farm must clear.
@@ -1333,8 +1337,9 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
           <label className="ck-field"><span>BAGS A WEEK</span><input inputMode="numeric" value={bags} onChange={(e) => setBags(e.target.value)} /></label>
           <label className="ck-field"><span>BLOCKS LOST % <Guess /></span><input inputMode="decimal" value={lost} onChange={(e) => setLost(e.target.value)} /><em>CONTAMINATION TARGET {d.practice.contamTargetPct}%</em></label>
           <label className="ck-field"><span>% OF CROP SOLD <Guess /></span><input inputMode="decimal" value={sellPct} onChange={(e) => setSellPct(e.target.value)} /><em>{d.settings.wasteLinePct}% WASTE LINE = {100 - d.settings.wasteLinePct}%</em></label>
-          <label className="ck-field"><span>SUPPLIES ₡ A BLOCK</span><input inputMode="decimal" value={cpb} placeholder={String(Math.round(planPerBlock))} onChange={(e) => setCpb(e.target.value)} /><em>{cpb ? 'YOUR FIGURE' : `LEDGER PLAN WEEK ${fmtCrc(planPerBlock)}`}{parts.consumables.basis === 'NONE' ? ' (CARGO HAS NO PRICES, SO TOO LOW)' : ''}</em></label>
-          <label className="ck-field"><span>OTHER FIXED ₡ A MONTH</span><input inputMode="decimal" value={fixed} placeholder="0" onChange={(e) => setFixed(e.target.value)} /><em>ACCOUNTANT, PERMITS, WAGES NOT PER BLOCK</em></label>
+          <label className="ck-field"><span>SUPPLIES ₡ A BLOCK</span><input inputMode="decimal" value={cpb} placeholder={String(Math.round(planPerBlock))} onChange={(e) => setCpb(e.target.value)} /><em>{cpb ? 'YOUR FIGURE' : `LEDGER PLAN WEEK ${fmtCrc(planPerBlock)}`}{goalBase.noCargoPrices ? ' (CARGO HAS NO PRICES, SO TOO LOW)' : ''}</em></label>
+          <label className="ck-field"><span>REPLACEMENT FUND ₡ A MONTH</span><input inputMode="decimal" value={fund} placeholder={String(gc.fundMonth)} onChange={(e) => setFund(e.target.value)} /><em>{fund ? 'YOUR FIGURE' : `REPLACEMENT FUND ${fmtCrc(gc.fundMonth)}`}{gc.fundUnpriced ? ` (${gc.fundUnpriced} ITEM${gc.fundUnpriced > 1 ? 'S' : ''} WITH NO COST)` : ''}</em></label>
+          <label className="ck-field"><span>OTHER FIXED ₡ A MONTH</span><input inputMode="decimal" value={fixed} placeholder={String(house.farmFixed)} onChange={(e) => setFixed(e.target.value)} /><em>{fixed ? 'YOUR FIGURE' : `FARM OVERHEADS IN HOUSEHOLD BUDGET ${fmtCrc(house.farmFixed)}`}: ACCOUNTANT, PERMITS, WAGES NOT PER BLOCK</em></label>
           <label className="ck-field"><span>POWER THAT GROWS WITH BAGS % <Guess /></span><input inputMode="decimal" value={varPct} onChange={(e) => setVarPct(e.target.value)} /><em>BILL AT {planBags} BAGS {fmtCrc(estimateMid(rt))}</em></label>
         </div>
         <div className="rc-wrap">
@@ -1369,6 +1374,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
           <div><span>SALES / MONTH</span><Amt crc={out.salesMonth} usd={out.salesMonth / fx} /></div>
           <div><span>SUPPLIES / MONTH</span><b>{fmtCrc(out.suppliesWeek * WEEKS_PER_MONTH)}</b></div>
           <div><span>POWER / MONTH</span><b>{fmtCrc(out.powerMonth)}</b></div>
+          <div><span>FUND + OTHER FIXED / MONTH</span><b>{fmtCrc((out.fundWeek + out.fixedWeek) * WEEKS_PER_MONTH)}</b></div>
           <div><span>ALL COSTS / MONTH</span><b>{fmtCrc(out.costMonth)}</b></div>
           <div><span>PROFIT / MONTH</span><b className={out.profitMonth < 0 ? 'lg-warn-text' : ''}>{fmtCrc(out.profitMonth)}</b></div>
           <div><span>BREAK-EVEN</span><b>{out.breakEvenBags === null ? 'NEVER' : `${Math.ceil(out.breakEvenBags)} BAGS/WK`}</b></div>
@@ -1376,6 +1382,25 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
         {out.breakEvenBags === null && <div className="lg-warn">AT THIS MIX AND THESE PRICES EACH BAG COSTS MORE THAN IT SELLS FOR.</div>}
         <div className="dim tiny">US$ AT TODAY&apos;S RATE ₡{fx} (A PLAN, NOT A RECORD). NOTHING HERE IS SAVED.</div>
         <div className="dim tiny">₡/KG HERE IS WHAT YOU KEEP AFTER IVA. A BUSINESS PAYS THE IVA ON TOP. AT THE FERIA THE IVA IS INSIDE THE FINAL PRICE, SO FOR FERIA KILOS USE THE FINAL PRICE DIVIDED BY {(1 + DEFAULT_IVA_PCT / 100).toFixed(2)}.</div>
+      </div>
+      <div className="ck-box mn-costs-in">
+        <div className="section-title">EVERY COST COUNTED // WHAT EACH BAG LEAVES, AND WHAT IT MUST PAY FOR</div>
+        <div className="rc-wrap">
+          <table className="lg-table rc-table">
+            <tbody>
+              <tr><td>ONE BAG SELLS FOR (THIS MIX, KG SOLD X ₡/KG)</td><td><b>{salesPerBag === null ? '--' : fmtCrc(salesPerBag)}</b></td></tr>
+              <tr><td>LESS SUPPLIES A BAG {cpb ? '(YOUR FIGURE)' : `(SUBSTRATE, BAGS, SPAWN ${fmtCrc(gc.consumables)}${gc.labour ? `, LABOUR ${fmtCrc(gc.labour)}` : ''}${gc.wear ? `, WEAR ${fmtCrc(gc.wear)}` : ''})`}</td><td>{fmtCrc(-input.costPerBlock)}</td></tr>
+              <tr><td>LESS POWER ONE MORE BAG ADDS ({num(varPct) ?? 60}% OF THE ICE BILL GROWS WITH BAGS)</td><td>{fmtCrc(-out.powerPerBag)}</td></tr>
+              <tr className="pl-total"><td>EACH BAG LEAVES (MARGIN)</td><td><b className={out.marginPerBag < 0 ? 'lg-warn-text' : ''}>{fmtCrc(out.marginPerBag)}</b></td></tr>
+              <tr><td>FIXED A MONTH: ICE BILL PART THAT STAYS</td><td>{fmtCrc(out.powerFixedMonth)}</td></tr>
+              <tr><td>FIXED A MONTH: REPLACEMENT FUND</td><td>{fmtCrc(out.fundWeek * WEEKS_PER_MONTH)}</td></tr>
+              <tr><td>FIXED A MONTH: FARM OVERHEADS</td><td>{fmtCrc(input.fixedPerMonth)}</td></tr>
+              <tr className="pl-total"><td>FIXED A MONTH, ALL</td><td><b>{fmtCrc(out.fixedMonth)}</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div className="dim tiny">BAGS NEEDED = (FIXED A MONTH + WHAT THE FARM MUST CLEAR) / (MARGIN A BAG X {WEEKS_PER_MONTH.toFixed(2)} WEEKS). SUPPLY PRICES COME FROM CARGO (YOUR BATCH COST SHEET UNTIL YOU TYPE NEWER ONES), THE FUND FROM REPLACEMENT FUND (YOUR BUILD AND LAB-ORDER SHEETS), THE ICE BILL FROM PRICE BOOK. WEAR IN THE PRICE BOOK IS LEFT OUT WHILE THE FUND IS COUNTED, SO IT IS NEVER COUNTED TWICE.</div>
+        {goalBase.noCargoPrices && <div className="tiny lg-warn-text">CARGO HAS NO SUPPLY PRICES, SO THE SUPPLIES A BAG ARE TOO LOW.</div>}
       </div>
       <div className="ck-box mn-taxes">
         <div className="section-title">TAXES // WHAT YOU OWE AT THESE NUMBERS</div>
@@ -1397,7 +1422,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
       <div className="ck-box">
         <div className="section-title">INCOME GOAL // FROM WHAT YOU NEED TO TAKE HOME, BACK TO BAGS A WEEK</div>
         <div className="dim tiny">
-          EACH SCENARIO OF THE HOUSEHOLD BUDGET, WITH CCSS AND INCOME TAX ADDED, AT THE MIX, PRICES, LOSSES, % SOLD AND COSTS YOU SET ABOVE. PUT FARM OVERHEADS IN "OTHER FIXED" ABOVE.{' '}
+          EACH SCENARIO OF THE HOUSEHOLD BUDGET, WITH CCSS AND INCOME TAX ADDED, AT THE MIX, PRICES, LOSSES, % SOLD AND COSTS YOU SET ABOVE: SUPPLIES, THE WHOLE ICE BILL, THE REPLACEMENT FUND AND THE FARM OVERHEADS.{' '}
           <button type="button" className="ck-link" onClick={() => set({ tab: 'HOME' })}>OPEN HOUSEHOLD BUDGET</button>
         </div>
         <div className="rc-wrap">

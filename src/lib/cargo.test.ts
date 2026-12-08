@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { MemoryBackend, Store, uuid } from './store'
-import { meterShape, nextRunRef, onHandMap, stockState, weeklyUse, weeksLeft, type Item, type Move } from './cargo'
+import { meterShape, nextRunRef, onHandMap, stockState, weeklyUse, weeksLeft, type Item, type Move, type Price } from './cargo'
+import { lastPrices } from './ledger'
 import { runLines, weeklyPlanUse } from './stockplan'
-import { bookRun, newItem, newMove, receive, removeItem, seedStarter, setCount, undoRun } from './cargoActions'
+import { bookRun, newItem, newMove, receive, removeItem, seedSheetPrices, seedStarter, setCount, undoRun } from './cargoActions'
 import { SEED_ITEMS } from '../data/cargo'
 
 const item = (p: Partial<Item> = {}): Item => newItem({ name: 'Thing', unit: 'kg', ...p })
@@ -117,10 +118,28 @@ describe('store', () => {
     expect(onHandMap(s.rows<Move>('stock_moves')).get(saw.id)).toBeCloseTo(480 - 141.5, 1)
     await undoRun(s, 'RUN-1')
     expect(onHandMap(s.rows<Move>('stock_moves')).get(saw.id)).toBe(480)
-    expect(s.rows('item_prices')).toHaveLength(1)
+    // The batch cost sheet's 5 prices, plus the delivery's own price.
+    expect(s.rows('item_prices')).toHaveLength(6)
+    expect(s.rows<Price>('item_prices').filter((p) => p.item_id === saw.id)).toHaveLength(2)
+    expect(lastPrices(s.rows<Price>('item_prices')).get(saw.id)).toBe(300) // the delivery is newer than the sheet
     await removeItem(s, saw.id)
-    expect(s.rows('item_prices')).toHaveLength(0)
+    expect(s.rows('item_prices')).toHaveLength(4)
     expect(s.rows<Move>('stock_moves').some((m) => m.item_id === saw.id)).toBe(false)
+  })
+  it("the batch cost sheet prices are loaded once, only where an item has no price", async () => {
+    const s = mk()
+    await seedStarter(s, false)
+    const items = s.rows<Item>('items')
+    const price = lastPrices(s.rows<Price>('item_prices'))
+    const by = (code: string) => price.get(items.find((i) => i.code === code)!.id)
+    expect(by('SAWDUST')).toBe(373) // wood pellets landed, ₡ a kg
+    expect(by('SOY-HULL')).toBe(331)
+    expect(by('BAG-10')).toBe(394)
+    expect(by('SPAWN-BAG')).toBe(273)
+    expect(by('GRAIN')).toBe(1200)
+    expect(by('SPAWN')).toBeUndefined() // bought spawn is priced per species in the spawn calculator
+    expect(s.rows<Price>('item_prices').every((p) => p.priced_on === '2026-12-06' && /BATCH COST SHEET/.test(p.supplier ?? ''))).toBe(true)
+    expect(await seedSheetPrices(s, true)).toBe(0) // all priced already
   })
   it('a count of zero is still recorded', async () => {
     const s = mk()

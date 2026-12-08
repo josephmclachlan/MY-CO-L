@@ -1,6 +1,7 @@
 // Writes for CARGO. Every change to a count is a stock move; nothing edits a count in place.
 
 import { SEED_ITEMS } from '../data/cargo'
+import { SHEET_DAY, SHEET_PRICES, SHEET_SUPPLIER } from '../data/costsheets'
 import { uuid, type Store } from './store'
 import { today, type Item, type Move, type Price } from './cargo'
 import type { UseLine } from './stockplan'
@@ -9,6 +10,8 @@ const SEEDED = 'mycol.cargo.seeded.v1'
 // Items added to the starter list after a farm was already seeded. Each is offered once per device.
 const TOPUP = 'mycol.cargo.topup.v1'
 const TOPUP_CODES = ['SPAWN'] // bought spawn, review 6 Dec 2026
+// Joseph's batch cost sheet prices (8 Dec 2026), written once per device to items that have no price yet.
+const SHEET_PRICED = 'mycol.cargo.sheetprices.v1'
 
 const fromSeed = (s: (typeof SEED_ITEMS)[number]): Item => ({
   id: uuid(),
@@ -35,7 +38,7 @@ export async function seedStarter(store: Store, force: boolean): Promise<number>
   } catch {
     // storage blocked: seed only if the table is empty
   }
-  if (!force && seeded && topped) return 0
+  if (!force && seeded && topped) return (await seedSheetPrices(store, false), 0)
   await store.ensure('items')
   const have = store.rows<Item>('items')
   const codes = new Set(have.map((i) => i.code))
@@ -50,6 +53,33 @@ export async function seedStarter(store: Store, force: boolean): Promise<number>
       localStorage.setItem(SEEDED, '1')
       localStorage.setItem(TOPUP, TOPUP_CODES.join(','))
     } catch { /* ignore */ }
+  } catch {
+    return 0
+  }
+  await seedSheetPrices(store, force)
+  return add.length
+}
+
+/**
+ * Joseph's batch cost sheet prices (src/data/costsheets.ts) as CARGO price records dated 6 Dec 2026, for each
+ * starter item that has no price yet. A price typed later is newer, so it wins. Returns how many were written.
+ */
+export async function seedSheetPrices(store: Store, force: boolean): Promise<number> {
+  if (store.backend.kind === 'locked' || store.backend.stale) return 0
+  try {
+    if (!force && localStorage.getItem(SHEET_PRICED)) return 0
+  } catch { /* storage blocked: write only where no price exists */ }
+  await store.ensure('items')
+  await store.ensure('item_prices')
+  const priced = new Set(store.rows<Price>('item_prices').map((p) => p.item_id))
+  const add: Price[] = []
+  for (const it of store.rows<Item>('items')) {
+    const crc = it.code ? SHEET_PRICES[it.code] : undefined
+    if (crc && !priced.has(it.id)) add.push({ id: uuid(), item_id: it.id, priced_on: SHEET_DAY, price_crc: crc, supplier: SHEET_SUPPLIER, created_at: new Date().toISOString() })
+  }
+  try {
+    if (add.length) await store.put('item_prices', add)
+    try { localStorage.setItem(SHEET_PRICED, '1') } catch { /* ignore */ }
   } catch {
     return 0
   }

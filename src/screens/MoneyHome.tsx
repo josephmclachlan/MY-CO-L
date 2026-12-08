@@ -8,7 +8,7 @@ import { incomeGoals } from '../lib/goals'
 import { fmtCrc as crcBase } from '../lib/cargo'
 import { bandsFor, ccssMonth, inHandFrom } from '../lib/crtax'
 import { HOUSE_CHECKS, drawPerMonth, newLine, perMonth, type Household, type HouseLine } from '../lib/household'
-import { whatIf } from '../lib/money'
+import { WEEKS_PER_MONTH, whatIf } from '../lib/money'
 import { CART_BLOCKS } from '../lib/spawncalc'
 import { todayIso } from '../lib/xeno'
 import { Confirm } from './CookParts'
@@ -149,6 +149,8 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
               <tr><td>INCOME TAX A YEAR</td>{cols.map((c) => <td key={c.k}>{c.tax ? fmtCrc(c.tax.incomeTaxYear) : '--'}</td>)}</tr>
               <tr><td>YOUR CCSS A YEAR</td>{cols.map((c) => <td key={c.k}>{!c.tax ? '--' : `${fmtCrc(c.tax.ccssYear)} (${c.tax.ccssPct}%)`}</td>)}</tr>
               <tr><td>THE FARM MUST CLEAR A MONTH</td>{cols.map((c) => <td key={c.k}>{c.tax ? `${fmtCrc(c.tax.beforeAllYear / 12)} (${c.tax.effectivePct.toFixed(0)}% TO TAX + CCSS)` : '--'}</td>)}</tr>
+              <tr><td>PLUS FIXED A MONTH: ICE BILL PART THAT STAYS, REPLACEMENT FUND, OVERHEADS</td>{cols.map((c) => <td key={c.k}>{c.tax ? `${fmtCrc(planOut.powerFixedMonth)} + ${fmtCrc(planOut.fundWeek * WEEKS_PER_MONTH)} + ${fmtCrc(h.farmFixed)}` : '--'}</td>)}</tr>
+              <tr><td>EACH BAG LEAVES AFTER SUPPLIES AND ITS POWER</td>{cols.map((c) => <td key={c.k}>{c.need ? fmtCrc(c.need.out.marginPerBag) : '--'}</td>)}</tr>
               <tr className="pl-total"><td>BAGS A WEEK</td>{cols.map((c) => <td key={c.k} className={c.tax && !c.need ? 'lg-warn-text' : ''}>{!c.tax ? 'TYPE THE LINES ABOVE' : c.need ? c.need.bags : 'NEVER AT THESE NUMBERS'}</td>)}</tr>
               <tr><td>KILOS TO SELL A WEEK</td>{cols.map((c) => <td key={c.k}>{c.need ? (Math.round(c.need.out.soldKgWeek * 10) / 10).toFixed(1) : '--'}</td>)}</tr>
               <tr><td>STEAM CARTS A WEEK ({CART_BLOCKS} BAGS EACH)</td>{cols.map((c) => <td key={c.k}>{c.need ? c.need.carts : '--'}</td>)}</tr>
@@ -164,7 +166,7 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
             : <span className="dim">EACH TIME YOU TAKE MONEY OUT FOR THE HOUSE, LOG IT ON SPENDING (6.2) AS OWNER'S PAY. AFTER ONE FULL MONTH THIS LINE SHOWS WHAT THE FARM REALLY PAID YOU AGAINST WHAT YOU NEED.</span>}
         </div>
         <div className="dim tiny">
-          WORKED AT THE CROP PLAN'S MIX AND PRICES, {input.lostPct}% OF BLOCKS LOST, {input.sellPct}% OF THE CROP SOLD, {fmtCrc(base.planPerBlock)} OF SUPPLIES A BLOCK{base.noCargoPrices ? ' (CARGO HAS NO PRICES YET, SO THIS IS TOO LOW: ADD PRICES IN CARGO)' : ''}, THE POWER BILL ESTIMATE AND THE OVERHEADS ABOVE. THE STRONGEST LEVERS ARE SELLING MORE OF WHAT IS PICKED AND LOSING FEWER BLOCKS.{' '}
+          WORKED AT THE CROP PLAN'S MIX AND PRICES, {input.lostPct}% OF BLOCKS LOST, {input.sellPct}% OF THE CROP SOLD, {fmtCrc(base.planPerBlock)} OF SUPPLIES A BLOCK{base.noCargoPrices ? ' (CARGO HAS NO PRICES YET, SO THIS IS TOO LOW: ADD PRICES IN CARGO)' : ''}, THE WHOLE ICE BILL ESTIMATE ({fmtCrc(base.input.powerAtPlan)} AT {base.planBags} BAGS), THE REPLACEMENT FUND ({fmtCrc(base.costs.fundMonth)} A MONTH) AND THE OVERHEADS ABOVE. THE STRONGEST LEVERS ARE SELLING MORE OF WHAT IS PICKED AND LOSING FEWER BLOCKS.{' '}
           <button type="button" className="ck-link" onClick={onOpenWhatIf}>TRY OTHER NUMBERS IN WHAT-IF</button>
         </div>
         <div className="dim tiny">

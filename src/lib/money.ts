@@ -1032,6 +1032,8 @@ export interface WhatIfIn {
   powerVariablePct: number
   /** Other fixed costs a month (rent, accountant, permits, wages not per block), ₡. */
   fixedPerMonth: number
+  /** Equipment replacement fund a month (REPLACEMENT FUND), ₡. A fixed cost: it does not grow with bags. Left out = 0. */
+  fundPerMonth?: number
   /** % of blocks lost before they fruit (contamination). Left out = 0. */
   lostPct?: number
 }
@@ -1053,6 +1055,16 @@ export interface WhatIfOut {
   powerMonth: number
   powerWeek: number
   fixedWeek: number
+  /** Replacement fund a week (fundPerMonth / weeks a month). */
+  fundWeek: number
+  /** The part of the power bill that stays whatever the bags, a month. */
+  powerFixedMonth: number
+  /** Power one more bag a week adds, per bag. */
+  powerPerBag: number
+  /** What one bag sells for at this mix, less its supplies and its power: what each bag leaves to pay the fixed costs. */
+  marginPerBag: number
+  /** Fixed costs a month: fixed power + other fixed + replacement fund. */
+  fixedMonth: number
   costWeek: number
   profitWeek: number
   profitMonth: number
@@ -1094,7 +1106,8 @@ export function whatIf(i: WhatIfIn): WhatIfOut {
   const powerMonth = fixedPower + perBagPower * bags
   const powerWeek = powerMonth / WEEKS_PER_MONTH
   const fixedWeek = i.fixedPerMonth / WEEKS_PER_MONTH
-  const costWeek = suppliesWeek + powerWeek + fixedWeek
+  const fundWeek = Math.max(0, i.fundPerMonth ?? 0) / WEEKS_PER_MONTH
+  const costWeek = suppliesWeek + powerWeek + fixedWeek + fundWeek
   const profitWeek = salesWeek - costWeek
   // Per bag at this mix: sales a bag - supplies a bag - power a bag. Fixed = fixed power + other fixed.
   const salesPerBag = bags > 0 ? salesWeek / bags : (() => {
@@ -1102,7 +1115,7 @@ export function whatIf(i: WhatIfIn): WhatIfOut {
     return one.salesWeek / 100
   })()
   const unit = salesPerBag - i.costPerBlock - perBagPower / WEEKS_PER_MONTH
-  const fixedAll = fixedPower / WEEKS_PER_MONTH + fixedWeek
+  const fixedAll = fixedPower / WEEKS_PER_MONTH + fixedWeek + fundWeek
   const breakEvenBags = unit > 0 ? fixedAll / unit : null
   return {
     rows,
@@ -1114,6 +1127,11 @@ export function whatIf(i: WhatIfIn): WhatIfOut {
     powerMonth,
     powerWeek,
     fixedWeek,
+    fundWeek,
+    powerFixedMonth: fixedPower,
+    powerPerBag: perBagPower / WEEKS_PER_MONTH,
+    marginPerBag: unit,
+    fixedMonth: fixedAll * WEEKS_PER_MONTH,
     costWeek,
     profitWeek,
     profitMonth: profitWeek * WEEKS_PER_MONTH,

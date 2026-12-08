@@ -133,7 +133,7 @@ export function Budget({ f }: { f: Farm }) {
 
 // ---------- What-if ----------
 
-type Typed = { bags: string; lost: string; sell: string; cpb: string; fixed: string; varPct: string; supIva: string; shares: Record<string, string>; prices: Record<string, string> }
+type Typed = { bags: string; lost: string; sell: string; cpb: string; fixed: string; fund: string; varPct: string; supIva: string; shares: Record<string, string>; prices: Record<string, string> }
 
 export function WhatIf({ f }: { f: Farm }) {
   const nav = useNav()
@@ -145,6 +145,7 @@ export function WhatIf({ f }: { f: Farm }) {
     sell: String(base.input.sellPct),
     cpb: '',
     fixed: house.farmFixed ? String(house.farmFixed) : '',
+    fund: '',
     varPct: '60',
     supIva: String(IVA_RATES.suppliesPct),
     shares: Object.fromEntries(base.input.species.map((s) => [s.key, String(Math.round(s.sharePct * 10) / 10)])),
@@ -165,6 +166,7 @@ export function WhatIf({ f }: { f: Farm }) {
     costPerBlock: n(t.cpb) ?? base.planPerBlock,
     powerVariablePct: n(t.varPct) ?? 60,
     fixedPerMonth: n(t.fixed) ?? 0,
+    fundPerMonth: n(t.fund) ?? base.costs.fundMonth,
     species: base.input.species.map((s) => ({ ...s, sharePct: n(t.shares[s.key] ?? '') ?? 0, pricePerKg: n(t.prices[s.key] ?? '') ?? s.pricePerKg })),
   }
   const out = whatIf(input)
@@ -182,7 +184,7 @@ export function WhatIf({ f }: { f: Farm }) {
       <div className="d-grid kpi">
         <Kpi label="Profit a month" value={crcShort(out.profitMonth)} color={out.profitMonth < 0 ? RED : MONEY.color} sentence={`Before CCSS and income tax: about ${crc(tax.inHandMonth)} in hand after them. About ${out.profitMonth < 0 ? 'minus ' : ''}US$${Math.round(Math.abs(out.profitMonth) / fx).toLocaleString('en-US')}.`} />
         <Kpi label="Sales a month" value={crcShort(out.salesMonth)} color={MONEY.color} sentence={`${kgf(out.soldKgWeek)} sold a week of ${kgf(out.kgWeek)} picked.`} />
-        <Kpi label="Costs a month" value={crcShort(out.costMonth)} color={MONEY.color} sentence={`Blocks ${crcShort(out.suppliesWeek * (52 / 12))}, power ${crcShort(out.powerMonth)}, other ${crcShort(input.fixedPerMonth)}.`} />
+        <Kpi label="Costs a month" value={crcShort(out.costMonth)} color={MONEY.color} sentence={`Blocks ${crcShort(out.suppliesWeek * (52 / 12))}, power ${crcShort(out.powerMonth)}, equipment fund ${crcShort(out.fundWeek * (52 / 12))}, overheads ${crcShort(input.fixedPerMonth)}.`} />
         <Kpi label="Break-even" value={out.breakEvenBags === null ? 'Never' : `${Math.ceil(out.breakEvenBags)} bags`} color={out.breakEvenBags === null ? RED : MONEY.color} sentence={out.breakEvenBags === null ? 'Each bag costs more than it sells for at these numbers.' : 'a week, at this mix and these prices.'} />
       </div>
       <div className="d-grid halves">
@@ -192,7 +194,8 @@ export function WhatIf({ f }: { f: Farm }) {
             <NumField label="Blocks lost, %" value={t.lost} onChange={(v) => set({ lost: v })} step={1} hint={`Contamination target ${base.input.lostPct}%. A guess.`} />
             <NumField label="Crop sold, %" value={t.sell} onChange={(v) => set({ sell: v })} step={5} hint={`The waste line leaves ${base.input.sellPct}%. A guess.`} />
             <NumField label="Cost a block (supplies, hours, wear)" value={t.cpb} onChange={(v) => set({ cpb: v })} money decimal={false} step={100} hint={t.cpb ? 'Your figure.' : `Plan week: ${crc(base.planPerBlock)}${base.noCargoPrices ? '. Supplies have no prices yet, so this is too low.' : '.'}`} />
-            <NumField label="Other fixed costs a month" value={t.fixed} onChange={(v) => set({ fixed: v })} money decimal={false} step={10000} hint="Accountant, permits, insurance, paid help." />
+            <NumField label="Equipment fund a month" value={t.fund} onChange={(v) => set({ fund: v })} money decimal={false} step={10000} hint={t.fund ? 'Your figure.' : `Equipment fund: ${crc(base.costs.fundMonth)}${base.costs.fundUnpriced ? `, ${base.costs.fundUnpriced} ${base.costs.fundUnpriced === 1 ? 'item' : 'items'} with no cost yet` : ''}.`} />
+            <NumField label="Other fixed costs a month" value={t.fixed} onChange={(v) => set({ fixed: v })} money decimal={false} step={10000} hint="Farm overheads: accountant, permits, insurance, paid help." />
             <NumField label="Power that grows with bags, %" value={t.varPct} onChange={(v) => set({ varPct: v })} step={5} hint={`The bill at ${base.planBags} bags: ${crc(base.input.powerAtPlan)}. A guess.`} />
           </div>
         </Card>
@@ -246,6 +249,7 @@ export function WhatIf({ f }: { f: Farm }) {
         {Math.abs(out.sharesPct - 100) > 0.5 && <p className="small muted">The mix adds to {out.sharesPct.toFixed(1)}%, so it is scaled to 100%.</p>}
         <p className="small muted">The price is what you keep after IVA. A business pays the IVA on top; at the feria it is inside the final price, so for feria kilos use the final price divided by {(1 + DEFAULT_IVA_PCT / 100).toFixed(2)}.</p>
       </Card>
+      <CostsCounted out={out} input={input} base={base} typedCost={!!t.cpb} />
       <Card title="Your taxes at these numbers" right={<Btn sm kind="quiet" onClick={() => nav.go('tax')}>Tax calendar</Btn>}>
         <div className="d-facts wide">
           <div>
@@ -291,6 +295,27 @@ export function WhatIf({ f }: { f: Farm }) {
         )}
       </Card>
     </Page>
+  )
+}
+
+/** Every cost in the bags-needed sum, one line each: what a bag leaves, and the fixed costs it must pay for. */
+function CostsCounted({ out, input, base, typedCost }: { out: ReturnType<typeof whatIf>; input: WhatIfIn; base: ReturnType<typeof useGoalBase>; typedCost?: boolean }) {
+  const nav = useNav()
+  const perBag = out.bags > 0 ? out.salesWeek / out.bags : null
+  const c = base.costs
+  const parts = [`substrate, bags and spawn ${crc(c.consumables)}`, c.labour ? `hours ${crc(c.labour)}` : '', c.wear ? `wear ${crc(c.wear)}` : ''].filter(Boolean).join(', ')
+  return (
+    <Card title="Every cost counted" right={<Btn sm kind="quiet" onClick={() => nav.go('reserve')}>Equipment fund</Btn>}>
+      <div className="d-facts wide">
+        <div><b>{perBag === null ? '-' : crc(perBag)}</b><span>one bag sells for, at this mix, kilos sold and prices</span></div>
+        <div><b>{crc(input.costPerBlock)}</b><span>supplies a bag{typedCost ? ' (your figure)' : `: ${parts}`}</span></div>
+        <div><b>{crc(out.powerPerBag)}</b><span>power one more bag adds ({input.powerVariablePct}% of the ICE bill grows with bags)</span></div>
+        <div><b style={{ color: out.marginPerBag < 0 ? RED : undefined }}>{crc(out.marginPerBag)}</b><span>each bag leaves to pay the fixed costs and you</span></div>
+        <div><b>{crc(out.fixedMonth)}</b><span>fixed a month: {crc(out.powerFixedMonth)} of the ICE bill that stays, {crc(out.fundWeek * (52 / 12))} equipment fund, {crc(input.fixedPerMonth)} farm overheads</span></div>
+      </div>
+      <p className="small muted">Bags needed = (fixed costs + what the farm must clear) ÷ what each bag leaves. Supply prices come from Stock (your batch cost sheet until you type newer ones), the fund from Equipment fund (your build and lab-order sheets), the ICE bill from the Price book. Wear in the price book is left out while the fund is counted, so nothing counts twice.</p>
+      {base.noCargoPrices && <p className="small" style={{ color: RED }}>Stock has no supply prices, so supplies a bag are too low.</p>}
+    </Card>
   )
 }
 
@@ -342,6 +367,7 @@ export function HouseholdGoal({ f }: { f: Farm }) {
   return (
     <Page title="Household goal" sub="What home needs in hand each month, and the bags a week that pay for it after CCSS and income tax." actions={<Btn kind="primary" onClick={() => setEdit('new')}>Add a line</Btn>}>
       {goals.some((g) => g.tax) ? <GoalTable goals={goals} /> : <p className="muted">Type what each line costs below. The bags a week that pay for each scenario show here.</p>}
+      <CostsCounted out={whatIf({ ...input, bagsPerWeek: goals[k].need?.bags ?? base.planBags })} input={input} base={base} />
       <div className="d-grid kpi">
         <Kpi label="Today's plan clears" value={crcShort(planOut.profitMonth)} color={planOut.profitMonth < 0 ? RED : MONEY.color} sentence={`a month at ${base.planBags} bags a week: about ${crc(planInHand)} in hand after CCSS and tax.`} onClick={() => nav.go('whatif')} />
         <Kpi label="Taken out for home" value={draw ? crcShort(draw.avg) : '-'} color={MONEY.color} sentence={draw ? `a month over the last ${draw.months} full ${draw.months > 1 ? 'months' : 'month'}${goals[k].home > 0 ? `, against ${crc(goals[k].home)} needed` : ''}.` : 'Log money taken for home as owner’s pay under Spending.'} />
