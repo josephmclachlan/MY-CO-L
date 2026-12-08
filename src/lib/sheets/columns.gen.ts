@@ -550,6 +550,7 @@ export const DB_COLUMNS: Record<string, Record<string, ColumnSpec>> = {
     receipt_no: { kind: 'text' },
     iva_crc: { kind: 'number' },
     invoice_no: { kind: 'text' },
+    pay_method: { kind: 'text', choices: ['cash','sinpe','card','transfer'] },
   },
   sensor_readings: {
     id: { kind: 'text' },

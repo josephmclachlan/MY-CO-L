@@ -1,3 +1,4 @@
+import { Sources } from './Sources'
 import type { ReactNode } from 'react'
 import type { Farm } from '../data'
 import { Today } from './Today'
@@ -47,6 +48,7 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   owed: (f) => <Owed f={f} />,
   trends: (f) => <SalesTrends f={f} />,
   pnl: (f) => <Pnl f={f} />,
+  sources: (f) => <Sources f={f} />,
   cash: (f) => <Cash f={f} />,
   budget: (f) => <Budget f={f} />,
   whatif: (f) => <WhatIf f={f} />,

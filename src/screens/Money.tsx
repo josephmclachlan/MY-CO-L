@@ -29,6 +29,7 @@ import { budgetSeed, incomeGoals } from '../lib/goals'
 import { TAX_ASSUMPTIONS, taxPlan } from '../lib/crtax'
 import { DEFAULT_IVA_PCT, ivaOf, withIva } from '../lib/iva'
 import { HouseholdTab, useHousehold } from './MoneyHome'
+import { SourceBar, SourcesTab } from './MoneySources'
 import { ReserveTab, TaxTab, TripsTab } from './MoneyTax'
 import { weekOf } from '../lib/ledger'
 import { parseLots, type Sale } from '../lib/trade'
@@ -74,14 +75,15 @@ import {
   type WasteEntry,
   type WasteRoute,
 } from '../lib/money'
-import { addMove, addWaste, deleteMoves, deleteWaste, fillBudget, issueReceipts, markOwed, markPaid, seedBudget, setBudget, writeOff } from '../lib/moneyActions'
+import { addMove, addWaste, deleteMoves, deleteWaste, fillBudget, issueReceipts, markOwed, markPaid, seedBudget, setBudget, setPayMethod, writeOff } from '../lib/moneyActions'
+import { PAY_LABEL, PAY_METHODS, sourceOf, type PayMethod } from '../lib/paymethod'
 
 // MONEY (build G6): money owed and receipts, spending, monthly profit and loss, the 12-month cash flow,
 // the budget, sales trends, the waste log, trace and recall, and the what-if planner.
 // Every amount is in colones first; US$ is at each record's own day's rate, never today's.
 
-export type MoneyTab = 'OWED' | 'RECEIPTS' | 'SPEND' | 'PNL' | 'CASH' | 'BUDGET' | 'TRENDS' | 'WASTE' | 'TRACE' | 'WHATIF' | 'HOME' | 'TAX' | 'TRIPS' | 'RESERVE' | 'GUESSES'
-export const MONEY_TABS: MoneyTab[] = ['OWED', 'RECEIPTS', 'SPEND', 'PNL', 'CASH', 'BUDGET', 'TRENDS', 'WASTE', 'TRACE', 'WHATIF', 'HOME', 'TAX', 'TRIPS', 'RESERVE', 'GUESSES']
+export type MoneyTab = 'OWED' | 'RECEIPTS' | 'SPEND' | 'PNL' | 'CASH' | 'BUDGET' | 'TRENDS' | 'WASTE' | 'TRACE' | 'WHATIF' | 'HOME' | 'TAX' | 'TRIPS' | 'RESERVE' | 'GUESSES' | 'SOURCES'
+export const MONEY_TABS: MoneyTab[] = ['OWED', 'RECEIPTS', 'SPEND', 'PNL', 'CASH', 'BUDGET', 'TRENDS', 'WASTE', 'TRACE', 'WHATIF', 'HOME', 'TAX', 'TRIPS', 'RESERVE', 'GUESSES', 'SOURCES']
 const TAB_LABEL: Record<MoneyTab, string> = {
   OWED: 'MONEY OWED',
   RECEIPTS: 'RECEIPTS',
@@ -93,6 +95,7 @@ const TAB_LABEL: Record<MoneyTab, string> = {
   WASTE: 'WASTE LOG',
   TRACE: 'TRACE + RECALL',
   WHATIF: 'WHAT-IF PLANNER',
+  SOURCES: 'PAYMENT SOURCES',
   HOME: 'HOUSEHOLD BUDGET',
   TAX: 'TAX CALENDAR',
   TRIPS: 'TRIP LOG (KM)',
@@ -235,12 +238,14 @@ export function Money({ x, set, say, onOpenTrade, onOpenLedger }: { x: MoneyStat
       </label>}
       {(x.tab === 'OWED' || x.tab === 'RECEIPTS') && <div className="od-pay" role="note">{PAYMENT_RULE}</div>}
       {x.tab === 'OWED' && <OwedTab d={d} say={say} onOpenTrade={onOpenTrade} set={set} />}
-      {x.tab === 'RECEIPTS' && <ReceiptsTab d={d} x={x} set={set} say={say} />}
+      {(x.tab === 'PNL' || x.tab === 'CASH' || x.tab === 'TRENDS' || x.tab === 'RECEIPTS' || x.tab === 'SOURCES') && <SourceBar d={d} />}
+      {x.tab === 'SOURCES' && <SourcesTab d={d.view} />}
+      {x.tab === 'RECEIPTS' && <ReceiptsTab d={d.view} x={x} set={set} say={say} />}
       {x.tab === 'SPEND' && <SpendTab d={d} say={say} onOpenLedger={onOpenLedger} bill={x.bill ?? null} clearBill={() => set({ bill: null })} />}
-      {x.tab === 'PNL' && <PnlTab d={d} x={x} set={set} onOpenLedger={onOpenLedger} />}
-      {x.tab === 'CASH' && <CashTab d={d} set={set} say={say} />}
+      {x.tab === 'PNL' && <PnlTab d={d.view} x={x} set={set} onOpenLedger={onOpenLedger} />}
+      {x.tab === 'CASH' && <CashTab d={d.view} set={set} say={say} />}
       {x.tab === 'BUDGET' && <BudgetTab d={d} x={x} set={set} say={say} />}
-      {x.tab === 'TRENDS' && <TrendsTab d={d} x={x} set={set} />}
+      {x.tab === 'TRENDS' && <TrendsTab d={d.view} x={x} set={set} />}
       {x.tab === 'WASTE' && <WasteTab d={d} say={say} />}
       {x.tab === 'TRACE' && <TraceTab d={d} x={x} set={set} say={say} />}
       {x.tab === 'WHATIF' && <WhatIfTab d={d} set={set} />}
@@ -265,6 +270,7 @@ function OwedTab({ d, say, onOpenTrade, set }: { d: MoneyData; say: Say; onOpenT
   const store = useStore()
   const [pick, setPick] = useState<string[]>([])
   const [day, setDay] = useState(d.today)
+  const [method, setMethod] = useState<PayMethod>('sinpe')
   const o = d.owed
   const from = addDays(weekOf(d.today), -21)
   const share = buyerShare(d.sales, from, d.today, d.practice.buyerCapPct)
@@ -343,10 +349,11 @@ function OwedTab({ d, say, onOpenTrade, set }: { d: MoneyData; say: Say; onOpenT
           </div>
           <div className="ck-fields">
             <label className="ck-field"><span>DAY THE CASH CAME IN</span><PickInput type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label>
+            <div className="ck-field"><span>PAID BY</span><div className="lg-btns">{PAY_METHODS.map((p) => <button key={p} type="button" className={`btn ${method === p ? 'on' : ''}`} aria-pressed={method === p} onClick={() => setMethod(p)}>{PAY_LABEL[p].toUpperCase()}</button>)}</div></div>
           </div>
           <div className="lg-btns">
             <button type="button" className="btn" onClick={() => setPick(pick.length === o.rows.length ? [] : o.rows.map((r) => r.sale.id))}>{pick.length === o.rows.length ? 'PICK NONE' : 'PICK ALL'}</button>
-            <button type="button" className="btn on" disabled={!picked.length} onClick={() => void run(`MARKED ${picked.length} SALE${picked.length === 1 ? '' : 'S'} PAID ${day}`, async () => { await markPaid(store, pick, day) }).then((ok) => ok && setPick([]))}>
+            <button type="button" className="btn on" disabled={!picked.length} onClick={() => void run(`MARKED ${picked.length} SALE${picked.length === 1 ? '' : 'S'} PAID ${day}`, async () => { await markPaid(store, pick, day, method) }).then((ok) => ok && setPick([]))}>
               MARK {picked.length || ''} PAID
             </button>
           </div>
@@ -419,7 +426,7 @@ function ReceiptsTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: Set
         {list.length === 0 ? <div className="dim">NO SALES YET. SALES ARE LOGGED IN TRADE OR FROM THE PICK LIST.</div> : (
           <div className="rc-wrap">
             <table className="lg-table rc-table">
-              <thead><tr><th>DAY</th><th>BUYER</th><th>PRODUCT</th><th>₡</th><th>PAID</th><th className="hide-sm">RECEIPT</th></tr></thead>
+              <thead><tr><th>DAY</th><th>BUYER</th><th>PRODUCT</th><th>₡</th><th>PAID</th><th>BY</th><th className="hide-sm">RECEIPT</th></tr></thead>
               <tbody>
                 {shown.map((s) => (
                   <tr key={s.id} tabIndex={0} className={s.id === x.sale ? 'sel' : ''} onClick={() => set({ sale: s.id })}>
@@ -428,6 +435,7 @@ function ReceiptsTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: Set
                     <td>{sp(s.species_key ?? 'unknown')}{s.form !== 'fresh' ? ` ${s.form.toUpperCase()}` : ''}</td>
                     <td>{fmtCrc(Number(s.amount_crc))}</td>
                     <td>{payStatus(s) === 'paid' ? paidDay(s) : payStatus(s) === 'owed' ? <span className="lg-warn-text">OWED</span> : 'WRITTEN OFF'}</td>
+                    <td>{sourceOf(s) === 'unset' ? '--' : PAY_LABEL[sourceOf(s)].toUpperCase()}</td>
                     <td className="hide-sm">{s.receipt_no ?? '--'}</td>
                   </tr>
                 ))}
@@ -453,6 +461,16 @@ function ReceiptsTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: Set
             {payStatus(sel) !== 'paid' && <button type="button" className="btn" onClick={() => void run(`SALE MARKED PAID ${d.today}`, async () => { await markPaid(store, [sel.id], d.today) })}>MARK PAID TODAY</button>}
             <HistoryButton table="sales" id={sel.id} />
           </div>
+          {payStatus(sel) === 'paid' && (
+            <div className="ck-field">
+              <span>PAID BY</span>
+              <div className="lg-btns">
+                {PAY_METHODS.map((p) => (
+                  <button key={p} type="button" className={`btn ${sourceOf(sel) === p ? 'on' : ''}`} aria-pressed={sourceOf(sel) === p} onClick={() => void run(`PAID BY ${PAY_LABEL[p].toUpperCase()}`, async () => { await setPayMethod(store, [sel.id], p) })}>{PAY_LABEL[p].toUpperCase()}</button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="dim tiny">A RECEIPT NUMBER, ONCE GIVEN, NEVER CHANGES. THIS IS NOT AN ELECTRONIC INVOICE (FACTURA ELECTRONICA): ASK THE ACCOUNTANT WHICH SALES NEED ONE.</div>
         </div>
       )}

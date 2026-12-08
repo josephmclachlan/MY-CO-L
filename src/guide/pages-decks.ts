@@ -245,6 +245,7 @@ export const DECK_PAGES: GSection[] = [
           ['6.10 TAX CALENDAR', 'Tax returns, permits and renewals, with what is due when.'],
           ['6.11 REPLACEMENT FUND', 'What to save each month to replace equipment as it wears out.'],
           ['6.12 TRIP LOG', 'Kilometres driven for the farm, and delivery cost for each kilo sold.'],
+          ['6.13 PAYMENT SOURCES', 'Money in by cash, SINPE, card and transfer, and how each one moves.'],
         ],
       },
     ],

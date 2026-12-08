@@ -918,6 +918,7 @@ Changing kilograms, price or day starts a new version on a Monday and keeps the 
 - **6.10 TAX CALENDAR**: Tax returns, permits and renewals, with what is due when.
 - **6.11 REPLACEMENT FUND**: What to save each month to replace equipment as it wears out.
 - **6.12 TRIP LOG**: Kilometres driven for the farm, and delivery cost for each kilo sold.
+- **6.13 PAYMENT SOURCES**: Money in by cash, SINPE, card and transfer, and how each one moves.
 
 ## MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4, 6.9 TO 6.12)
 
@@ -939,6 +940,7 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **6.10 TAX CALENDAR**: The TAX CALENDAR tab.
 - **6.11 REPLACEMENT FUND**: The REPLACEMENT FUND tab.
 - **6.12 TRIP LOG**: The TRIP LOG (KM) tab.
+- **6.13 PAYMENT SOURCES**: The PAYMENT SOURCES tab.
 
 ### THE TABS
 
@@ -956,6 +958,7 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **TAX CALENDAR**: Every return due to Hacienda and every permit or renewal you add, with the due day. Tap a line to see what to have ready, what filing late costs, and to mark it filed. A return is due even when there is nothing to pay. The IVA box shows the IVA charged on sales, the IVA paid on purchases and what to set aside for the four-month return.
 - **REPLACEMENT FUND**: Your equipment, what each item costs to replace and how long it lasts. It shows what to set aside each month and for each block.
 - **TRIP LOG (KM)**: Kilometres driven for the farm. It shows what delivery costs for each kilo sold.
+- **PAYMENT SOURCES**: Money in by how buyers paid: cash, SINPE, card or transfer. Each month as a bar split by method, and a VARIANCE table of this month against the average month before. The SALES PAID BY bar on this tab, PROFIT AND LOSS, 12-MONTH CASH FLOW, SALES TRENDS and RECEIPTS shows only the methods you pick (costs stay whole). Taxes always count every sale.
 - **GUESSES**: The figures the app guessed (age bands, how much power grows with bags, and so on) for you to check.
 
 ### MARK A SALE PAID

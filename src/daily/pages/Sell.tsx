@@ -1,3 +1,4 @@
+import { SourceFilter } from './Sources'
 import { useMemo, useState } from 'react'
 import { AGE_BUCKETS, trends, totalTrend, type TrendBy } from '../../lib/money'
 import { bySpecies, byChannel, buyers as buyerTotals, between, type Sale } from '../../lib/trade'
@@ -153,7 +154,7 @@ export function SalesLog({ f }: { f: Farm }) {
   const [range, setRange] = useState<Range>('90')
   const [by, setBy] = useState<'species' | 'channel' | 'buyer'>('species')
   const from = range === 'all' ? null : addDays(f.today, -Number(range))
-  const list = useMemo(() => between(f.money.sales, from, f.today).sort((a, b) => b.sold_on.localeCompare(a.sold_on)), [f.money.sales, from, f.today])
+  const list = useMemo(() => between(f.money.view.sales, from, f.today).sort((a, b) => b.sold_on.localeCompare(a.sold_on)), [f.money.view.sales, from, f.today])
   const tot = useMemo(() => {
     if (by === 'species') return bySpecies(list).map((t) => ({ key: t.key, label: speciesLook(t.key).name, value: Math.round(t.crc), color: speciesLook(t.key).color, note: kgf(t.kg) }))
     if (by === 'channel') return byChannel(list).map((t) => ({ key: t.key, label: channelName(t.key), value: Math.round(t.crc), color: sectionById('sell').color, note: kgf(t.kg) }))
@@ -170,6 +171,9 @@ export function SalesLog({ f }: { f: Farm }) {
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <Tabs value={tab} onPick={setTab} options={[{ id: 'log', label: 'Log' }, { id: 'totals', label: 'Totals' }]} />
         <Segmented label="Range" value={range} onPick={setRange} options={[{ id: '30', label: '30 days' }, { id: '90', label: '90 days' }, { id: '365', label: 'Year' }, { id: 'all', label: 'All' }]} />
+      </div>
+      <div style={{ marginTop: 12 }}>
+        <SourceFilter f={f} />
       </div>
       {tab === 'log' ? (
         <RecordTable
@@ -222,8 +226,8 @@ export function SalesTrends({ f }: { f: Farm }) {
   const [table, setTable] = useState(false)
   // Full weeks only: a week still running would always look like a drop (fair comparison, docs/DAILY-DESIGN.md).
   const end = addDays(weekOf(f.today), -7)
-  const all = useMemo(() => totalTrend(f.money.sales, end, 12), [f.money.sales, end])
-  const ts = useMemo(() => trends(f.money.sales, by, end, 12).slice(0, 6), [f.money.sales, by, end])
+  const all = useMemo(() => totalTrend(f.money.view.sales, end, 12), [f.money.view.sales, end])
+  const ts = useMemo(() => trends(f.money.view.sales, by, end, 12).slice(0, 6), [f.money.view.sales, by, end])
   const labels = all.weeks.map((w) => dayShort(w))
   const color = (k: string, i: number) => (by === 'species' ? speciesLook(k).color : ['#1D63D8', '#B0286E', '#00757A', '#B4530A', '#6A4BC4', '#56606A'][i % 6])
   const name = (k: string) => (by === 'species' ? speciesLook(k).name : by === 'channel' ? channelName(k) : k)
@@ -231,6 +235,7 @@ export function SalesTrends({ f }: { f: Farm }) {
   const pct = (v: number | null) => (v === null ? '-' : `${v >= 0 ? '+' : ''}${Math.round(v)}%`)
   return (
     <Page title="Sales trends" sub="Sales by week over the last 12 full weeks, before IVA. This week joins once it ends.">
+      <SourceFilter f={f} />
       <div className="d-grid kpi">
         <Kpi label="12 weeks" value={crcShort(all.total)} color={sectionById('sell').color} sentence="All sales, before IVA." />
         <Kpi label="Last week vs the one before" value={pct(all.wow)} color={sectionById('sell').color} up={all.wow === null ? null : all.wow >= 0} />

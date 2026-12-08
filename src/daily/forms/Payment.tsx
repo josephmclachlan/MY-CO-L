@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { issueReceipts, markPaid } from '../../lib/moneyActions'
+import { PAY_LABEL, PAY_METHODS, type PayMethod } from '../../lib/paymethod'
 import type { Farm } from '../data'
 import { sectionById } from '../nav/dailyMap'
-import { Btn, Check, DayField, PickField, crc, dayShort, kgf, usePhone } from '../ui/kit'
+import { Btn, Check, DayField, PickField, Segmented, crc, dayShort, kgf, usePhone } from '../ui/kit'
 import { speciesLook } from '../species'
 import { FormFrame, useSave } from './frame'
 
@@ -18,6 +19,7 @@ export function PaymentForm({ f, buyer: start, onClose }: { f: Farm; buyer?: str
   const [ticked, setTicked] = useState<Set<string> | null>(null)
   const ids = useMemo(() => ticked ?? new Set(b?.sales.map((s) => s.sale.id) ?? []), [ticked, b])
   const [day, setDay] = useState(f.today)
+  const [method, setMethod] = useState<PayMethod>('sinpe')
   const save = useSave()
   const total = b ? b.sales.filter((s) => ids.has(s.sale.id)).reduce((n, s) => n + s.sale.amount_crc, 0) : 0
   const missing = !b ? 'Choose the buyer' : !ids.size ? 'Tick a sale' : null
@@ -27,7 +29,7 @@ export function PaymentForm({ f, buyer: start, onClose }: { f: Farm; buyer?: str
     const r = await save.run(
       `PAID ${b.buyer.toUpperCase()} ${crc(total)}`,
       async () => {
-        await markPaid(save.store, list, day)
+        await markPaid(save.store, list, day, method)
         await issueReceipts(save.store, list)
         return list.length
       },
@@ -68,6 +70,7 @@ export function PaymentForm({ f, buyer: start, onClose }: { f: Farm; buyer?: str
             ))}
           </div>
         )}
+        <Segmented label="Paid by" block value={method} options={PAY_METHODS.map((p) => ({ id: p, label: PAY_LABEL[p] }))} onPick={setMethod} />
         <DayField label="Day the money came in" value={day} onChange={setDay} today={f.today} max={f.today} />
       </div>
     </FormFrame>

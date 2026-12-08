@@ -1,3 +1,4 @@
+import { SourceFilter } from './Sources'
 import { useMemo, useState } from 'react'
 import { addMonths, breakEven, monthOf, pnlMonth, type PnlRow } from '../../lib/money'
 import { avgKgPerBlock } from '../../lib/kgblock'
@@ -28,7 +29,7 @@ function Lines({ rows, head }: { rows: PnlRow[]; head: string }) {
 }
 
 export function Pnl({ f }: { f: Farm }) {
-  const m = f.money
+  const m = f.money.view
   const now = monthOf(f.today)
   const [month, setMonth] = useState(now)
   const [table, setTable] = useState(false)
@@ -40,6 +41,7 @@ export function Pnl({ f }: { f: Farm }) {
   }, [now, m.pnl, m.sales, f.rec.recs])
   return (
     <Page title="Profit and loss" sub="Sales minus costs, in the month they happened. Sales are before IVA. Profit is before income tax and before what you take home." actions={<MonthStep month={month} setMonth={setMonth} max={now} />}>
+      <SourceFilter f={f} />
       <div className="d-grid kpi">
         <Kpi label="Sales" value={crcShort(p.revenue)} color={MONEY.color} sentence={p.budgetRevenue ? `Budget ${crcShort(p.budgetRevenue)}.` : 'No budget set.'} />
         <Kpi label="Costs" value={crcShort(p.cost)} color={MONEY.color} sentence={p.budgetCost ? `Budget ${crcShort(p.budgetCost)}.` : 'No budget set.'} />
