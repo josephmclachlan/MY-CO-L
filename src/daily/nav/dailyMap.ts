@@ -96,7 +96,7 @@ export const PAGES: DailyPage[] = [
   { station: 'life', section: 'farm', title: 'Climate', about: 'Rooms now, sensor graphs and alarms.', tier: 'N' },
   { station: 'grid', section: 'farm', title: 'Power', about: 'Breakers, loads and the generator.', tier: 'N' },
   { station: 'cuts', section: 'farm', title: 'Power cuts', about: 'Every cut and how long it lasted.', tier: 'N', tabs: [{ label: 'Cuts', terminal: ['POWER CUTS'] }] },
-  { station: 'deckplan', section: 'farm', title: 'Rooms plan', about: 'Rooms and equipment, drawn to scale.', tier: 'B' },
+  { station: 'deckplan', section: 'farm', title: 'Rooms plan', about: 'Rooms and equipment, drawn to scale.', tier: 'N' },
   { station: 'water', section: 'farm', title: 'Water tests', about: 'Water tests and when the next is due.', tier: 'N', tabs: [{ label: 'Water', terminal: ['WATER'] }] },
   { station: 'upkeep', section: 'farm', title: 'Upkeep and cleaning', about: 'Maintenance and cleaning logs.', tier: 'N', tabs: [{ label: 'Upkeep', terminal: ['MAINTENANCE'] }, { label: 'Cleaning', terminal: ['CLEANING'] }] },
   { station: 'safety', section: 'farm', title: 'Safety', about: 'Incident log, pest log and the emergency sheet.', tier: 'N', tabs: [{ label: 'Incidents', terminal: ['INCIDENTS'] }, { label: 'Pests', terminal: ['PESTS'] }, { label: 'Emergency sheet', terminal: ['EMERGENCY'] }] },

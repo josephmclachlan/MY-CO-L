@@ -3273,3 +3273,139 @@ html.glove .dly .d-row {
   width: 96px;
   text-align: right;
 }
+
+/* ---------- rooms plan ---------- */
+
+.dly .d-planwrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .dly .d-planwrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dly .d-roompanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dly .d-plan {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 8px;
+}
+.dly .d-plan text {
+  font-family: 'Inter', system-ui, sans-serif;
+  text-anchor: middle;
+}
+.dly .d-plan .tag {
+  font-size: 10px;
+  fill: var(--d-faint);
+}
+.dly .d-plan .tag.start {
+  text-anchor: start;
+}
+.dly .d-plan .tag.end {
+  text-anchor: end;
+}
+.dly .d-plan .rack {
+  fill: var(--d-surface-2);
+  stroke: var(--d-line);
+}
+.dly .d-plan .inner {
+  fill: none;
+  stroke: var(--d-line-strong);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.dly .d-plan .door {
+  stroke: var(--d-surface);
+  stroke-width: 4;
+}
+.dly .d-plan .room {
+  cursor: pointer;
+  outline: none;
+}
+.dly .d-plan .room .wall {
+  fill: transparent;
+  stroke: var(--d-ink-2);
+  stroke-width: 2;
+  transition: fill 0.2s;
+}
+.dly .d-plan .room.open .wall {
+  stroke-dasharray: 6 5;
+  stroke-width: 1.5;
+}
+.dly .d-plan .room:hover .wall,
+.dly .d-plan .room:focus-visible .wall {
+  fill: var(--d-surface-2);
+  fill-opacity: 0.6;
+}
+.dly .d-plan .room.sel .wall {
+  fill: var(--d-sec-tint);
+  fill-opacity: 0.55;
+  stroke: var(--d-sec);
+  stroke-width: 3;
+}
+.dly .d-plan .room.bad .wall {
+  stroke: var(--d-soon);
+  stroke-width: 3;
+}
+.dly .d-plan .room .name {
+  font-size: 14px;
+  font-weight: 650;
+  fill: var(--d-ink);
+  paint-order: stroke;
+  stroke: var(--d-surface);
+  stroke-width: 4px;
+}
+.dly .d-plan .room .kw {
+  font-family: var(--d-num);
+  font-size: 12px;
+  fill: var(--d-ink-2);
+  paint-order: stroke;
+  stroke: var(--d-surface);
+  stroke-width: 4px;
+}
+.dly .d-plan .glyphs {
+  pointer-events: none;
+}
+.dly .d-plan .g,
+.dly .d-plan .g > * {
+  fill: var(--d-surface);
+  stroke: var(--d-line-strong);
+  stroke-width: 1.2;
+}
+.dly .d-plan .g.lit,
+.dly .d-plan .g.lit > circle,
+.dly .d-plan .g.lit > rect {
+  fill: var(--d-sec);
+  stroke: var(--d-sec-deep);
+}
+.dly .d-plan .g.lit > path {
+  stroke: var(--d-surface);
+}
+.dly .d-plan .labels {
+  pointer-events: none;
+}
+.dly .d-kv.d-kv-stack > div {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.dly .d-kv.d-kv-stack > div > span {
+  font-size: 12px;
+  color: var(--d-muted);
+}
+.dly .d-kv.d-kv-stack > div > b {
+  font-family: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.dly .d-brkitems .it > b.num {
+  white-space: nowrap;
+}

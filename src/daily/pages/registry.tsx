@@ -12,6 +12,7 @@ import { Cash } from './Cash'
 import { History, Reminders, Tuning } from './Other'
 import { Climate } from './FarmClimate'
 import { PowerGrid } from './FarmGrid'
+import { RoomsPlan } from './FarmRooms'
 import { Supplies, Waste } from './Stock'
 import { Buyers, Market } from './Buyers'
 import { Orders, PriceList } from './Orders'
@@ -52,6 +53,7 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   tax: (f) => <Tax f={f} />,
   life: (f) => <Climate f={f} />,
   grid: (f) => <PowerGrid f={f} />,
+  deckplan: (f) => <RoomsPlan f={f} />,
   history: () => <History />,
   tuning: () => <Tuning />,
   manifest: (f) => <Supplies f={f} />,

@@ -25,7 +25,7 @@ const ampsOf = (c: Circuit, w: number) => (c.leg === 'B' ? w / 240 : w / 120)
 const slotsOf = (tag: string) => tag.split('-').map(Number).filter((n) => Number.isFinite(n) && n > 0)
 const firstSlot = (c: Circuit) => Math.min(...(slotsOf(c.tag).length ? slotsOf(c.tag) : [99]))
 const ROOM_WORD = (r: RoomId) => (r === 'outside' ? 'Outside' : plain(roomById(r)?.name ?? r))
-const warnText = (t: string) => plain(t).replace(/\b(\d+(?:\.\d+)?) a\b/gi, '$1 A').replace(/\bl([12])\b/gi, 'L$1').replace(/\b12ks\b/gi, '12Ks').replace(/\b36k\b/gi, '36K').replace(/\bmegachefs?\b/gi, (m) => (m.toLowerCase().endsWith('s') ? 'MegaChefs' : 'MegaChef'))
+export const warnText = (t: string) => plain(t).replace(/\b(\d+(?:\.\d+)?) a\b/gi, '$1 A').replace(/\bl([12])\b/gi, 'L$1').replace(/\b12ks\b/gi, '12Ks').replace(/\b36k\b/gi, '36K').replace(/\bmegachefs?\b/gi, (m) => (m.toLowerCase().endsWith('s') ? 'MegaChefs' : 'MegaChef'))
 const levelColor = (share: number) => (share > 1 ? LATE : share > NEAR_LIMIT ? 'var(--d-soon)' : FARM.color)
 
 type PTab = 'box' | 'rooms' | 'rules' | 'gen'
@@ -212,14 +212,14 @@ function LegMeter({ name, amps, limit, unit = 'A' }: { name: string; amps: numbe
   )
 }
 
-function BreakerRow({ c, onOpen }: { c: Circuit; onOpen: () => void }) {
+export function BreakerRow({ c, onOpen }: { c: Circuit; onOpen?: () => void }) {
   const p = usePower()
   const isOn = p.on.has(c.id)
   const w = circuitWatts(c, p.config.overrides)
   const est = c.items.some((i) => i.est)
   return (
     <div className={`d-brk${isOn ? ' on' : ''}`}>
-      <button type="button" className="main" onClick={onOpen} aria-label={`${plain(c.name)}: details`}>
+      <button type="button" className="main" onClick={onOpen ?? (() => p.toggle(c.id))} aria-label={onOpen ? `${warnText(c.name)}: details` : `${warnText(c.short)}: switch ${isOn ? 'off' : 'on'}`}>
         <span className="slot num">{c.tag}</span>
         <span className="name">
           <b>{warnText(c.short)}</b>
