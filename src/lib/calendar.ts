@@ -39,6 +39,7 @@ export const CAL_KINDS = [
   { id: 'clean', topic: 'farm', label: 'Cleaning' },
   { id: 'upkeep', topic: 'farm', label: 'Upkeep' },
   { id: 'water', topic: 'farm', label: 'Water tests' },
+  { id: 'deliver', topic: 'sell', label: 'Deliveries (weekly orders)' },
   { id: 'sale', topic: 'sell', label: 'Sales' },
   { id: 'tax', topic: 'money', label: 'Tax and permits' },
   { id: 'ramp', topic: 'plan', label: 'Ramp checks and steps' },
@@ -115,6 +116,8 @@ export interface CalInput {
   route: 'weekly' | 'fortnight' | 'direct'
   rampStart: string
   improve: { id: string; day: string; title: string }[]
+  /** Standing-order deliveries in the range (orders.orderLines per week); skipped weeks are left out by the caller or carry kg 0. */
+  deliveries?: { id: string; day: string; buyer: string; kg: number; species: string }[]
 }
 
 const inRange = (day: string, i: Pick<CalInput, 'from' | 'to'>) => day >= i.from && day <= i.to
@@ -360,6 +363,23 @@ export function plannedEvents(i: CalInput): CalEvent[] {
     const day = knockOf(i.rampStart, s.from)
     if (inRange(day, i) && day >= i.today) out.push(ev({ id: `prs:${s.n}`, day, kind: 'ramp', state: 'planned', title: `Ramp step ${s.n}: ${s.bags} bags a week`, short: `Step up to ${s.bags}`, go: { page: 'ramp' } }))
   }
+  // --- Standing-order deliveries (orders.orderLines): one line a day, naming each buyer and kilos.
+  const del = new Map<string, { buyer: string; kg: number; species: string[] }[]>()
+  for (const d of i.deliveries ?? []) {
+    if (d.kg <= 0 || d.day < i.today || !inRange(d.day, i)) continue
+    const list = del.get(d.day) ?? []
+    const b = list.find((x) => x.buyer === d.buyer)
+    if (b) {
+      b.kg += d.kg
+      if (!b.species.includes(d.species)) b.species.push(d.species)
+    } else list.push({ buyer: d.buyer, kg: d.kg, species: [d.species] })
+    del.set(d.day, list)
+  }
+  for (const [day, list] of del) {
+    const kg = list.reduce((t, b) => t + b.kg, 0)
+    const who = list.map((b) => b.buyer).sort()
+    out.push(ev({ id: `pd:${day}`, day, kind: 'deliver', state: 'planned', title: `Deliver ${kg1(kg)}: ${who.join(', ')}`, short: `Deliver ${kg1(kg)}`, detail: list.map((b) => `${b.buyer} ${kg1(b.kg)} (${b.species.map(i.speciesName).join(', ')})`).join('; '), go: { page: 'orders', intent: `week:${mondayOf(day)}` } }))
+  }
   for (const m of i.improve) {
     const late = m.day < i.today
     const day = late ? i.today : m.day
@@ -436,4 +456,77 @@ export function rackLoad(spans: CalSpan[], days: string[]): { day: string; incub
     for (const s of spans) if (s.from <= day && day <= s.to) s.stage === 'incubation' ? (incubation += s.blocks) : (fruiting += s.blocks)
     return { day, incubation, fruiting }
   })
+}
+
+// ---------- the day's planned jobs as reminders (one schedule, Joseph 8 Dec 2026) ----------
+// The weekly routine ("Tuesday is knock day") used to be fixed text per weekday. Now it is the calendar's own
+// planned jobs for today, so a knock reminder only shows on a day a knock is planned, with its blocks.
+// Kinds that already have their own reminder (moves, picks, bank tubes, cleaning, upkeep, water, tax,
+// improvement checks) are left out here so nothing shows twice.
+
+export type RoutineScreen = 'PROPULSION' | 'XENO' | 'ORDERS' | 'SCHEDULE' | 'SEQUENCE'
+export interface RoutineJob {
+  key: string
+  /** Upper case, like every Terminal reminder (Daily writes it plain). */
+  text: string
+  /** The checklist to open (FACILITY > CHECKLISTS), when the job has one. */
+  check?: 'cook' | 'knock'
+  /** Where the Terminal opens it. */
+  screen: RoutineScreen
+  /** The Daily page and intent. */
+  go: { page: string; intent?: string }
+}
+
+const ROUTINE_KINDS: CalKind[] = ['steam', 'knock', 'plate', 'g1', 'g2', 'labcook', 'deliver', 'ramp']
+const SCREEN_OF: Partial<Record<CalKind, RoutineScreen>> = { steam: 'PROPULSION', knock: 'SEQUENCE', plate: 'XENO', g1: 'XENO', g2: 'XENO', labcook: 'XENO', deliver: 'ORDERS', ramp: 'SCHEDULE' }
+
+/** Today's planned (or late) routine jobs from the calendar, in the calendar's order. */
+export function routineFor(events: CalEvent[], today: string): RoutineJob[] {
+  const out: RoutineJob[] = []
+  for (const e of events) {
+    if (e.day !== today || e.state === 'done' || !ROUTINE_KINDS.includes(e.kind)) continue
+    const up = (t: string) => t.toUpperCase()
+    let text = up(e.title)
+    let check: RoutineJob['check']
+    if (e.kind === 'steam') {
+      text = `TODAY: ${text}. ${e.detail ? `${up(e.detail)} ` : ''}OPEN THE STEAM RUN CHECKLIST.`
+      check = 'cook'
+    } else if (e.kind === 'knock') {
+      text = `TODAY: ${text}${e.detail ? ` (${up(e.detail)})` : ''}. OPEN THE KNOCK DAY CHECKLIST.`
+      check = 'knock'
+    } else text = `TODAY: ${text}${e.detail ? `. ${up(e.detail)}` : ''}`
+    out.push({ key: `routine:${e.id}`, text, check, screen: SCREEN_OF[e.kind] ?? 'SCHEDULE', go: e.go })
+  }
+  return out
+}
+
+/** The calendar's planned jobs as a phone calendar file: all-day events with an 08:00 alert. */
+export function calendarIcs(events: CalEvent[], stampMs: number): string {
+  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+  const day8 = (d: string) => d.replace(/-/g, '')
+  const dt = new Date(stampMs).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MYCOL//CALENDAR//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:MY/CO/L farm']
+  for (const e of events) {
+    if (e.state === 'done') continue
+    const sum = `${e.title}`.slice(0, 120)
+    lines.push(
+      'BEGIN:VEVENT',
+      // Same job, same day = same UID, so importing the file again updates instead of doubling.
+      `UID:${e.id.replace(/[^A-Za-z0-9:_-]/g, '_')}@mycol`,
+      `DTSTAMP:${dt}`,
+      `DTSTART;VALUE=DATE:${day8(e.day)}`,
+      `DTEND;VALUE=DATE:${day8(addDays(e.day, 1))}`,
+      `SUMMARY:${esc(sum)}`,
+      ...(e.detail ? [`DESCRIPTION:${esc(e.detail.slice(0, 400))}`] : []),
+      `CATEGORIES:${esc(kindDef(e.kind).label)}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${esc(sum)}`,
+      'TRIGGER:PT8H',
+      'END:VALARM',
+      'END:VEVENT',
+    )
+  }
+  lines.push('END:VCALENDAR')
+  return lines.join('\r\n') + '\r\n'
 }

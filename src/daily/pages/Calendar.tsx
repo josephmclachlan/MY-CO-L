@@ -1,16 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { useTable } from '../../store/StoreContext'
-import { useLab } from '../../store/useLab'
-import { useRole } from '../../settings/RoleContext'
-import { lineSpecies, weekLines } from '../../data/cropplan'
-import { isOwnSource } from '../../data/spawnsources'
-import { bankAge, isBankTube } from '../../lib/bank'
-import { calendar as taxCalendar, type ComplianceItem, type Filing } from '../../lib/compliance'
-import { CAL_KINDS, CAL_TOPICS, calendarEvents, daysIn, lotSpans, rackLoad, mondayOf, monthGrid, type CalEvent, type CalInput, type CalKind, type CalSpan, type CalTopic } from '../../lib/calendar'
+import { useSchedule } from '../../store/useSchedule'
+import { CAL_KINDS, CAL_TOPICS, calendarIcs, daysIn, rackLoad, mondayOf, monthGrid, type CalEvent, type CalKind, type CalSpan, type CalTopic } from '../../lib/calendar'
 import { addDays } from '../../lib/xeno'
-import type { CookRun } from '../../lib/cook'
 import type { Farm } from '../data'
-import { useNav } from '../nav/route'
+import { useIntent, useNav } from '../nav/route'
+import { downloadFile } from '../../lib/download'
+import { useToast } from '../ui/toast'
 import { sectionById } from '../nav/dailyMap'
 import { Btn, Card, CheckRow, IconBtn, Overlay, Segmented, dayLong, dayShort, monthLong, usePhone } from '../ui/kit'
 import { Icon } from '../ui/icons'
@@ -57,50 +52,7 @@ const topicColor = (t: CalTopic) => sectionById(t)
 const WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const dow = (d: string) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7
 
-/** Everything the calendar reads, gathered from the same hooks the other pages use. */
-function useCalendarInput(f: Farm, from: string, to: string): CalInput {
-  const lab = useLab()
-  const role = useRole()
-  const filings = useTable<Filing>('tax_filings')
-  const items = useTable<ComplianceItem>('compliance_items')
-  return useMemo(() => {
-    const tax = role.money
-      ? taxCalendar({ today: f.today, filings, items, aheadDays: Math.max(60, Math.ceil((Date.parse(to) - Date.parse(f.today)) / 86400000) + 7) })
-          .filter((r) => !r.filing && !r.habit)
-          .map((r) => ({ key: r.key, day: r.due, text: plain(`${r.name}${r.item ? '' : ` ${r.label}`}`) }))
-      : []
-    const bank = lab.cultures.filter(isBankTube).map((c) => ({ culture: c, due: bankAge(c, lab.cultures, lab.checks, lab.tests, lab.practice, f.today).due }))
-    return {
-      today: f.today,
-      from,
-      to,
-      speciesName: (k: string) => speciesLook(k).name,
-      strains: lab.strains,
-      cultures: lab.cultures,
-      grain: lab.runs,
-      cooks: f.rec.cooks as CookRun[],
-      lots: f.rec.lots,
-      rows: f.rows,
-      harvests: f.rec.harvests,
-      sales: f.money.sales,
-      cleanLog: f.rem.cleanLog,
-      cleanDue: f.rem.cleanDue,
-      maintLog: f.rem.maintLog,
-      maintNames: new Map(f.rem.maint.map((m) => [m.id, plain(m.name)])),
-      maintDue: f.rem.board.map((m) => ({ ...m, item: { ...m.item, name: plain(m.item.name) } })),
-      water: f.rem.water,
-      waterDue: f.rem.waterDue,
-      waterEvery: f.rem.settings.waterEvery,
-      tax,
-      bank,
-      weekPlan: (day: string) => weekLines(day, f.crop).map((l) => ({ species: lineSpecies(l), blocks: l.blocks, own: isOwnSource(l.source) })),
-      firstKnock: lab.practice.rampStart,
-      route: lab.practice.smallLineRoute,
-      rampStart: lab.practice.rampStart,
-      improve: f.improvements.filter((x) => x.status === 'trying' && x.check_on).map((x) => ({ id: x.id, day: x.check_on as string, title: x.title })),
-    }
-  }, [f, lab, role.money, filings, items, from, to])
-}
+const nameOf = (k: string) => speciesLook(k).name
 
 export function Calendar({ f }: { f: Farm }) {
   const phone = usePhone()
@@ -113,20 +65,32 @@ export function Calendar({ f }: { f: Farm }) {
   })
   const view: View = prefs.view ?? (phone ? 'list' : 'ribbon')
   const ribbonDays = phone ? 7 : 21
+  // 'day:YYYY-MM-DD' (a "See on calendar" link from another page) opens the calendar on that day.
+  const intent = useIntent()
+  const goDay = intent?.startsWith('day:') && /^\d{4}-\d{2}-\d{2}$/.test(intent.slice(4)) ? intent.slice(4) : null
+  const start = goDay ?? f.today
   // The anchor: the ribbon's first Monday, the month in view, or the list's first day.
-  const [anchor, setAnchor] = useState(() => addDays(mondayOf(f.today), phone ? 0 : -7))
-  const [month, setMonth] = useState(f.today.slice(0, 7))
-  const [listFrom, setListFrom] = useState(f.today)
-  const [openDay, setOpenDay] = useState<string | null>(null)
+  const [anchor, setAnchor] = useState(() => addDays(mondayOf(start), phone || goDay ? 0 : -7))
+  const [month, setMonth] = useState(start.slice(0, 7))
+  const [listFrom, setListFrom] = useState(goDay ? mondayOf(goDay) : f.today)
+  const [openDay, setOpenDay] = useState<string | null>(goDay)
   const [openEv, setOpenEv] = useState<CalEvent | null>(null)
-  const [pickDay, setPickDay] = useState(f.today)
+  const [pickDay, setPickDay] = useState(start)
   const [showKinds, setShowKinds] = useState(false)
 
   const grid = useMemo(() => monthGrid(month), [month])
   const range = view === 'ribbon' ? { from: anchor, to: addDays(anchor, ribbonDays - 1) } : view === 'month' ? { from: grid[0], to: grid[grid.length - 1] } : { from: listFrom, to: addDays(listFrom, 27) }
-  const input = useCalendarInput(f, range.from, range.to)
-  const all = useMemo(() => calendarEvents(input), [input])
-  const spans = useMemo(() => lotSpans(input), [input])
+  // The one schedule every dated thing in the app reads (src/store/useSchedule.ts).
+  const { events: all, spans } = useSchedule(range.from, range.to, nameOf, plain)
+  // The phone calendar file: the next 60 days of planned jobs, whatever range is on screen.
+  const ahead = useSchedule(f.today, addDays(f.today, 60), nameOf, plain)
+  const toast = useToast()
+  const exportIcs = () => {
+    const hide = (e: CalEvent) => prefs.hideTopics.includes(e.topic) || prefs.hideKinds.includes(e.kind)
+    const list = ahead.events.filter((e) => e.state !== 'done' && !hide(e))
+    downloadFile(`mycol-calendar-${f.today}.ics`, calendarIcs(list, Date.now()), 'text/calendar')
+    toast.note(`${list.length} jobs saved for your phone calendar. Open the file on the phone to add them. Each rings at 8 AM.`)
+  }
   const hideT = new Set(prefs.hideTopics)
   const hideK = new Set(prefs.hideKinds)
   const shown = all.filter((e) => !hideT.has(e.topic) && !hideK.has(e.kind))
@@ -161,7 +125,14 @@ export function Calendar({ f }: { f: Farm }) {
     <Page
       title="Calendar"
       sub="Every farm job by day, done and planned: lab transfers, steam and cooling, knocks, moves, picks, cleaning, upkeep, water, tax and the ramp."
-      actions={<Segmented label="View" value={view} onPick={(v) => setPrefs({ view: v })} options={[{ id: 'ribbon', label: 'Ribbon' }, { id: 'month', label: 'Month' }, { id: 'list', label: 'List' }]} />}
+      actions={
+        <>
+          <Btn sm kind="quiet" onClick={exportIcs}>
+            Add to phone calendar
+          </Btn>
+          <Segmented label="View" value={view} onPick={(v) => setPrefs({ view: v })} options={[{ id: 'ribbon', label: 'Ribbon' }, { id: 'month', label: 'Month' }, { id: 'list', label: 'List' }]} />
+        </>
+      }
     >
       <Card flush>
         <div className="d-cal-bar">
@@ -258,7 +229,7 @@ export function Calendar({ f }: { f: Farm }) {
 
 const PAGE_NAMES: Record<string, string> = {
   bank: 'Culture bank', stock: 'Culture stock', spawnplan: 'Spawn planner', cooks: 'Steam cooks', lots: 'Lots', harvest: 'Harvests', runplan: 'Run planner',
-  saleslog: 'Sales', upkeep: 'Upkeep and cleaning', water: 'Water tests', tax: 'Tax calendar', ramp: 'Ramp plan', improve: 'Improvements',
+  saleslog: 'Sales', orders: 'Weekly orders', upkeep: 'Upkeep and cleaning', water: 'Water tests', tax: 'Tax calendar', ramp: 'Ramp plan', improve: 'Improvements',
 }
 const pageName = (p: string) => PAGE_NAMES[p] ?? 'the page'
 

@@ -13,7 +13,6 @@ import { PestsTab } from './FacilityPests'
 import { useRole } from '../settings/RoleContext'
 import { useFacility, useFacilityEditor, useReminders, type FacilityData } from '../store/useFacility'
 import {
-  ROUTINE,
   cutStats,
   fmtHours,
   fmtMin,
@@ -41,7 +40,7 @@ export interface FacState {
 export const FAC_START: FacState = { tab: 'STATUS', check: null }
 type SetFac = (p: Partial<FacState>) => void
 
-export type GoScreen = 'FACILITY' | 'MONEY' | 'MISSION' | 'XENO' | 'CARGO' | 'TRADE' | 'ATMOS'
+export type GoScreen = 'FACILITY' | 'MONEY' | 'MISSION' | 'XENO' | 'CARGO' | 'TRADE' | 'ATMOS' | 'PROPULSION' | 'ORDERS' | 'SEQUENCE' | 'SCHEDULE'
 
 export const FACILITY_GUESSES = [
   'Times are the farm clock (Costa Rica, UTC-6, no daylight saving). A day or month is always the farm\'s day or month, whatever the phone clock says.',
@@ -278,9 +277,9 @@ function RemindersTab({ d, reminders, say, onGo, set }: { d: FacilityData; remin
           <div>FROM XENOGENETICS: BANK TUBES DUE, NO OFF-SITE COPY, NO T/E TEST.</div>
           <div>FROM CARGO: LOW STOCK. FROM MONEY: BUYERS WHO OWE.</div>
           <div>FROM HERE: UPKEEP JOBS, FILTERS, WATER TESTS, CLEANING, CHECKLISTS, POWER OUT, YOUR OWN REMINDERS.</div>
-          <div>EACH WEEK: {Object.values(ROUTINE).map((r) => r.text.split(':')[0]).join(', ')}.</div>
+          <div>FROM THE FARM CALENDAR: TODAY'S PLANNED STEAM COOK, KNOCK, LAB TRANSFERS, DELIVERIES AND RAMP CHECKS. A KNOCK REMINDER ONLY SHOWS ON A DAY THE PLAN HAS A KNOCK.</div>
         </div>
-        <label className="fc-check"><input type="checkbox" checked={settings.routineOn} onChange={(e) => void run('ROUTINE REMINDERS', () => save({ routineOn: e.target.checked }, e.target.checked ? 'ROUTINE REMINDERS ON' : 'ROUTINE REMINDERS OFF'))} /> SHOW THE WEEKLY ROUTINE (MON STEAM, TUE KNOCK ...)</label>
+        <label className="fc-check"><input type="checkbox" checked={settings.routineOn} onChange={(e) => void run('ROUTINE REMINDERS', () => save({ routineOn: e.target.checked }, e.target.checked ? 'ROUTINE REMINDERS ON' : 'ROUTINE REMINDERS OFF'))} /> SHOW TODAY'S PLANNED JOBS FROM THE CALENDAR (STEAM, KNOCK, LAB, DELIVERIES)</label>
         <div className="ck-fields ck-quick">
           <label className="ck-field"><span>SHOW THIS MANY DAYS AHEAD</span>
             <Buttons label="Days ahead" value={String(settings.leadDays)} options={['0', '1', '2', '3', '7'].map((v) => ({ id: v, label: v }))} onPick={(v) => { sound.chirp(); void run(`SHOW ${v} DAYS AHEAD`, () => save({ leadDays: Number(v) }, `REMINDER LEAD ${v} D`)) }} />
