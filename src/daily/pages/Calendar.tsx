@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSchedule } from '../../store/useSchedule'
 import { CAL_KINDS, CAL_TOPICS, calendarIcs, daysIn, rackLoad, mondayOf, monthGrid, type CalEvent, type CalKind, type CalSpan, type CalTopic } from '../../lib/calendar'
 import { addDays } from '../../lib/xeno'
 import type { Farm } from '../data'
-import { useIntent, useNav } from '../nav/route'
+import { useIntent } from '../nav/route'
 import { downloadFile } from '../../lib/download'
 import { useToast } from '../ui/toast'
+import { Chip, DayList, EventSheet } from '../ui/schedule'
 import { sectionById } from '../nav/dailyMap'
 import { Btn, Card, CheckRow, IconBtn, Overlay, Segmented, dayLong, dayShort, monthLong, usePhone } from '../ui/kit'
 import { Icon } from '../ui/icons'
@@ -18,7 +19,6 @@ import { plain } from '../plain'
 // first view). Colour is the topic, the same colours as the menu. Solid = done, outlined = planned, orange edge = late.
 // Every date comes from src/lib/calendar.ts; this page only lays them out.
 
-const LATE = '#B4530A'
 type View = 'ribbon' | 'month' | 'list'
 interface Prefs {
   view: View | null
@@ -56,7 +56,6 @@ const nameOf = (k: string) => speciesLook(k).name
 
 export function Calendar({ f }: { f: Farm }) {
   const phone = usePhone()
-  const nav = useNav()
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs)
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((was) => {
     const next = { ...was, ...p }
@@ -199,55 +198,8 @@ export function Calendar({ f }: { f: Farm }) {
           <DayList list={byDay.get(openDay) ?? []} onEvent={(e) => (setOpenDay(null), setOpenEv(e))} />
         </Overlay>
       )}
-      {openEv && (
-        <Overlay
-          title={openEv.title}
-          onClose={() => setOpenEv(null)}
-          narrow
-          foot={
-            <Btn kind="primary" big block onClick={() => (setOpenEv(null), nav.go(openEv.go.page, openEv.go.intent))}>
-              Open {pageName(openEv.go.page)}
-            </Btn>
-          }
-        >
-          <div className="d-stack">
-            <p>
-              <b>{dayLong(openEv.day)}</b>
-              {openEv.day === f.today ? ' (today)' : ''}
-            </p>
-            <p>
-              <EvTag e={openEv} /> {CAL_KINDS.find((k) => k.id === openEv.kind)?.label}
-            </p>
-            {openEv.detail && <p className="small muted">{openEv.detail}</p>}
-            {openEv.state === 'late' && <p className="small" style={{ color: LATE }}>This was due before today and is not logged yet.</p>}
-          </div>
-        </Overlay>
-      )}
+      {openEv && <EventSheet e={openEv} today={f.today} onClose={() => setOpenEv(null)} />}
     </Page>
-  )
-}
-
-const PAGE_NAMES: Record<string, string> = {
-  bank: 'Culture bank', stock: 'Culture stock', spawnplan: 'Spawn planner', cooks: 'Steam cooks', lots: 'Lots', harvest: 'Harvests', runplan: 'Run planner',
-  saleslog: 'Sales', orders: 'Weekly orders', upkeep: 'Upkeep and cleaning', water: 'Water tests', tax: 'Tax calendar', ramp: 'Ramp plan', improve: 'Improvements',
-}
-const pageName = (p: string) => PAGE_NAMES[p] ?? 'the page'
-
-function evStyle(e: CalEvent): CSSProperties {
-  const s = topicColor(e.topic)
-  return { ['--c' as string]: s.color, ['--t' as string]: s.tint, ['--k' as string]: s.deep }
-}
-function EvTag({ e }: { e: CalEvent }) {
-  return <span className={`d-cal-tag ${e.state}`} style={evStyle(e)}>{e.state === 'done' ? 'Done' : e.state === 'late' ? 'Late' : 'Planned'}</span>
-}
-function Chip({ e, onEvent, short = true }: { e: CalEvent; onEvent: (e: CalEvent) => void; short?: boolean }) {
-  return (
-    <button type="button" className={`d-cal-chip ${e.state}`} style={evStyle(e)} title={`${e.title}${e.detail ? ` · ${e.detail}` : ''}`} onClick={() => onEvent(e)}>
-      <span>
-        {e.state === 'late' && <b className="lt">Late: </b>}
-        {short && e.short ? e.short : e.title}
-      </span>
-    </button>
   )
 }
 
@@ -412,26 +364,6 @@ function PhoneMonth({ grid, month, today, byDay, pick, onPick, onEvent }: { grid
         <DayList list={byDay.get(pick) ?? []} onEvent={onEvent} />
       </div>
     </>
-  )
-}
-
-function DayList({ list, onEvent }: { list: CalEvent[]; onEvent: (e: CalEvent) => void }) {
-  if (!list.length) return <p className="small muted">Nothing on this day.</p>
-  return (
-    <ul className="d-cal-list">
-      {list.map((e) => (
-        <li key={e.id}>
-          <button type="button" className={`d-cal-row ${e.state}`} style={evStyle(e)} onClick={() => onEvent(e)}>
-            <i className="bar" />
-            <span className="txt">
-              <b>{e.title}</b>
-              {e.detail && <span className="small muted">{e.detail}</span>}
-            </span>
-            <EvTag e={e} />
-          </button>
-        </li>
-      ))}
-    </ul>
   )
 }
 

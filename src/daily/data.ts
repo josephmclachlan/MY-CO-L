@@ -13,10 +13,15 @@ import { averageSplit, usePlan } from '../data/cropplan'
 import type { Reminder } from '../lib/facility'
 import { useTable } from '../store/StoreContext'
 import { IMPROVE_KEY, IMPROVE_TABLE, improveReminders, type Improvement } from '../lib/improve'
-import type { SectionId } from './nav/dailyMap'
+import { pageByStation, type SectionId } from './nav/dailyMap'
 
 /** Which Daily section a reminder belongs to, and the page that fixes it. */
-export function reminderHome(r: Pick<Reminder, 'kind' | 'go' | 'key'>): { section: SectionId; page: string; intent?: string } {
+export function reminderHome(r: Pick<Reminder, 'kind' | 'go' | 'key' | 'page'>): { section: SectionId; page: string; intent?: string } {
+  // The calendar's jobs carry their own page (src/lib/calendar.ts routineFor).
+  if (r.page) {
+    const p = pageByStation(r.page.page)
+    if (p) return { section: p.section, page: r.page.page, intent: r.page.intent }
+  }
   if (r.key.startsWith(IMPROVE_KEY)) return { section: 'today', page: 'improve', intent: `open:${r.key.slice(IMPROVE_KEY.length)}` }
   if (r.go?.tab === 'PESTS') return { section: 'farm', page: 'safety', intent: 'tab:pests' }
   if (r.go?.tab === 'INCIDENTS') return { section: 'farm', page: 'safety', intent: 'tab:incidents' }

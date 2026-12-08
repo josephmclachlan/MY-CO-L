@@ -39,6 +39,11 @@ import type { Harvest } from '../lib/ledger'
 import type { BankTest, ViabilityCheck } from '../lib/bank'
 import { useSensors } from './useSensors'
 import { climateLine } from '../lib/sensors'
+import { useSchedule } from './useSchedule'
+import { routineFor } from '../lib/calendar'
+import { SPECIES } from '../data/species'
+
+const upperSpecies = (k: string) => (SPECIES.find((s) => s.id === k)?.name ?? k).toUpperCase()
 
 /** The time now, refreshed every `ms` while a screen is looking (a cut that is still going counts up). */
 export function useNow(ms = 30000): number {
@@ -104,6 +109,9 @@ export function useReminders() {
   const role = useRole()
   const practice = usePractice()
   const cargo = useCargo()
+  // Today's planned jobs (steam, knock, lab, deliveries, ramp checks) from the one schedule.
+  const sched = useSchedule(f.today, f.today, upperSpecies)
+  const routine = useMemo(() => routineFor(sched.events, f.today), [sched.events, f.today])
   const reminders = useMemo(() => {
     const rows = board(lots, losses, harvests)
     const reorders = cargo.rows.filter((r) => r.state === 'LOW' || r.state === 'OUT').map((r) => ({ id: r.item.id, name: r.item.name, state: r.state as string, weeks: r.weeks }))
@@ -131,8 +139,9 @@ export function useReminders() {
       custom: f.custom,
       openCut: f.summary.open,
       now: f.now,
+      routine,
     })
-  }, [f.today, f.settings, f.board, f.waterDue, f.cleanDue, f.checkDue, f.custom, f.summary.open, f.now, lots, losses, harvests, cultures, grain, strains, checks, tests, sales, practice, cargo.rows, filings, dates, role.money, buyers, buyerLog, incidents, pests])
+  }, [routine, f.today, f.settings, f.board, f.waterDue, f.cleanDue, f.checkDue, f.custom, f.summary.open, f.now, lots, losses, harvests, cultures, grain, strains, checks, tests, sales, practice, cargo.rows, filings, dates, role.money, buyers, buyerLog, incidents, pests])
   // Climate alarms from ATMOSPHERICS (the power cut is already the first reminder).
   const sens = useSensors()
   const all = useMemo(() => {
