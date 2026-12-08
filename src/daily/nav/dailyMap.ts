@@ -66,6 +66,7 @@ export const PAGES: DailyPage[] = [
   { station: 'cooks', section: 'grow', title: 'Steam cooks', about: 'Each steam cook and its temperature curve.', tier: 'N' },
   { station: 'runplan', section: 'grow', title: 'Run planner', about: 'The split for each knock: species, spawn, cart, rooms and supplies.', tier: 'N' },
   { station: 'yield', section: 'grow', title: 'Yields', about: 'Kilos a block, scorecards and strain trials.', tier: 'N' },
+  { station: 'ramp', section: 'grow', title: 'Ramp plan', about: 'From 30 bags a week in January to a full cart of 150: steps, checks and dates.', tier: 'N', daily: true },
   { station: 'runs', section: 'grow', title: 'Run trends', about: 'Every run: cook, mix, rooms, yield and profit.', tier: 'N' },
   // Lab
   { station: 'strains', section: 'lab', title: 'Strains', about: 'Every strain and its family tree.', tier: 'N', tabs: [{ label: 'List', terminal: ['STRAINS'] }, { label: 'Family tree', terminal: ['LINEAGE'] }] },

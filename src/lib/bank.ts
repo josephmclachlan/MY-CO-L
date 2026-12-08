@@ -8,6 +8,7 @@
 import type { Row } from './store'
 import type { LotLoss } from './hazard'
 import type { Harvest } from './ledger'
+import { RAMP_START, cleanStart } from './ramp'
 import {
   addDays,
   daysBetween,
@@ -66,6 +67,8 @@ export interface Practice {
    * A species missing here is IN TEST: its lots stay open for up to TEST_FLUSH_MAX flushes until marked SPENT.
    */
   flushPlan: Record<string, number>
+  /** First knock of the production ramp (src/lib/ramp.ts). Moving it moves every ramp date by the same weeks. */
+  rampStart: string
 }
 
 export const PRACTICE_ID = 'practice'
@@ -89,6 +92,7 @@ export const DEFAULT_PRACTICE: Practice = {
   roomIncBlocks: 0,
   roomFruitBlocks: 650,
   flushPlan: {},
+  rampStart: RAMP_START,
 }
 
 /** Which defaults are guesses waiting on Joseph (shown on screen and in the PR). */
@@ -141,6 +145,7 @@ export function mergePractice(v: unknown): Practice {
     roomIncBlocks: Math.round(num(o.roomIncBlocks, d.roomIncBlocks, 0, 20000)),
     roomFruitBlocks: Math.round(num(o.roomFruitBlocks, d.roomFruitBlocks, 0, 20000)),
     flushPlan: mergeFlushPlan(o.flushPlan),
+    rampStart: cleanStart(o.rampStart),
   }
 }
 

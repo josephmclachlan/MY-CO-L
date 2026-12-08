@@ -28,6 +28,7 @@ import { Cooks } from './Cooks'
 import { Yields } from './Yields'
 import { RunTrends } from './RunTrends'
 import { RunPlanner } from './RunPlanner'
+import { Ramp } from './Ramp'
 import { Strains } from './LabStrains'
 import { CultureStock } from './LabStock'
 import { CultureBank } from './LabBank'
@@ -84,6 +85,7 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   yield: (f) => <Yields f={f} />,
   runs: (f) => <RunTrends f={f} />,
   runplan: (f) => <RunPlanner f={f} />,
+  ramp: (f) => <Ramp f={f} />,
   strains: (f) => <Strains f={f} />,
   stock: (f) => <CultureStock f={f} />,
   bank: (f) => <CultureBank f={f} />,
