@@ -4,6 +4,9 @@
 // tier N = a native Daily screen, G = a Daily list page (first release opens the Terminal screen),
 // B = a bridge card that opens the Terminal at that station.
 
+import { STAFF_MODULES } from '../../lib/roles'
+import { stationById } from '../../nav/decks'
+
 export type SectionId = 'today' | 'grow' | 'lab' | 'stock' | 'sell' | 'money' | 'farm' | 'library' | 'settings'
 export type Tier = 'N' | 'G' | 'B'
 
@@ -107,10 +110,16 @@ export const PAGES: DailyPage[] = [
   { station: 'guide', section: 'library', title: 'User guide', about: 'How Daily works, and where everything is.', tier: 'N' },
   // Settings
   { station: 'history', section: 'settings', title: 'Edit history', about: 'Every change, undo, and saving status.', tier: 'N' },
-  { station: 'vault', section: 'settings', title: 'Backup and sync', about: 'Backup, export, restore and the Google Sheet.', tier: 'B' },
-  { station: 'crew', section: 'settings', title: 'People and access', about: 'Owner and staff roles, and the device lock.', tier: 'B' },
+  { station: 'vault', section: 'settings', title: 'Backup and sync', about: 'Backup, export, restore and the Google Sheet.', tier: 'N' },
+  { station: 'crew', section: 'settings', title: 'People and access', about: 'Owner and staff roles, and the device lock.', tier: 'N' },
   { station: 'tuning', section: 'settings', title: 'Look and language', about: 'Version, language, gloves and text size.', tier: 'N' },
 ]
 
 export const pageByStation = (id: string) => PAGES.find((p) => p.station === id) ?? null
 export const pagesOf = (s: SectionId) => PAGES.filter((p) => p.section === s)
+
+// Owner-only pages follow the Terminal's role rule (src/lib/roles.ts): a station whose screen staff cannot open.
+export const ownerOnly = (station: string): boolean => {
+  const s = stationById(station)
+  return !!s && !STAFF_MODULES.includes(s.screen)
+}

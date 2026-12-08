@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../../settings/AppContext'
+import { useRole } from '../../settings/RoleContext'
 import { useTable, useUndo } from '../../store/StoreContext'
 import { EDIT_LOG } from '../../lib/store'
 import { tableName, type EditEntry } from '../../lib/history'
 import { monthOf, pnlMonth } from '../../lib/money'
 import type { Farm } from '../data'
 import { useNav } from '../nav/route'
-import { pagesOf, sectionById, type SectionId } from '../nav/dailyMap'
+import { ownerOnly, pagesOf, sectionById, type SectionId } from '../nav/dailyMap'
 import { Btn, Card, Kpi, crcShort, kgf, dayShort, Empty, secStyle } from '../ui/kit'
 import { Page } from '../ui/page'
 import { Icon } from '../ui/icons'
@@ -201,7 +202,8 @@ function sectionNumbers(id: SectionId, f: Farm): { label: string; value: string;
 export function Landing({ id, f }: { id: SectionId; f: Farm }) {
   const nav = useNav()
   const s = sectionById(id)
-  const pages = pagesOf(id)
+  const staff = useRole().role === 'staff'
+  const pages = pagesOf(id).filter((p) => !(staff && ownerOnly(p.station)))
   const due = [...f.due.overdue, ...f.due.today].filter((r) => reminderHome(r).section === id)
   const nums = sectionNumbers(id, f)
   let grp: string | undefined

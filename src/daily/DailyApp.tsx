@@ -18,6 +18,10 @@ import { Shell } from './shell/Shell'
 import { Bridge } from './pages/Bridge'
 import { Landing } from './pages/Other'
 import { NATIVE } from './pages/registry'
+import { useRole } from '../settings/RoleContext'
+import { ownerOnly } from './nav/dailyMap'
+import { Page } from './ui/page'
+import { Card } from './ui/kit'
 import { HarvestForm } from './forms/Harvest'
 import { SaleForm } from './forms/Sale'
 import { NewLotForm } from './forms/NewLot'
@@ -42,6 +46,7 @@ function titleOf(page: string): string {
 
 function Body() {
   const nav = useNav()
+  const staff = useRole().role === 'staff'
   const f = useFarm()
   const page = nav.page
   // New sale and New block lot are forms: opening the page opens the form on top of its section.
@@ -71,6 +76,14 @@ function Body() {
   }, [])
   let content: ReactNode
   if (page.startsWith('sec:')) content = <Landing id={page.slice(4) as SectionId} f={f} />
+  else if (staff && ownerOnly(page))
+    content = (
+      <Page title={titleOf(page)}>
+        <Card title="Owner only">
+          <p className="small">This device is locked to staff. The owner can open this page after typing the PIN in Settings, People and access.</p>
+        </Card>
+      </Page>
+    )
   else if (NATIVE[page]) content = NATIVE[page](f)
   else content = <Bridge station={page} />
   const form = nav.form

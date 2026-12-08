@@ -14,6 +14,7 @@ import { Climate } from './FarmClimate'
 import { PowerGrid } from './FarmGrid'
 import { RoomsPlan } from './FarmRooms'
 import { Hazards, SpeciesFiles, Textbook } from './Library'
+import { Crew, Vault } from './Settings'
 import { Guide } from './Guide'
 import { Supplies, Waste } from './Stock'
 import { Buyers, Market } from './Buyers'
@@ -60,6 +61,8 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   hazard: (f) => <Hazards f={f} />,
   textbook: (f) => <Textbook f={f} />,
   guide: (f) => <Guide f={f} />,
+  vault: (f) => <Vault f={f} />,
+  crew: (f) => <Crew f={f} />,
   history: () => <History />,
   tuning: () => <Tuning />,
   manifest: (f) => <Supplies f={f} />,

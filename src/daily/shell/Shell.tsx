@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useApp } from '../../settings/AppContext'
+import { useRole } from '../../settings/RoleContext'
 import { useSync, useUndo, type LampState } from '../../store/StoreContext'
-import { SECTIONS, pagesOf, sectionById, type SectionId } from '../nav/dailyMap'
+import { SECTIONS, ownerOnly, pagesOf, sectionById, type SectionId } from '../nav/dailyMap'
 import { useNav } from '../nav/route'
 import { Icon } from '../ui/icons'
 import { Btn, Segmented, secStyle, usePhone, Overlay } from '../ui/kit'
@@ -48,7 +49,8 @@ export function GloveSwitch() {
 function Rail({ farm }: { farm: Farm }) {
   const nav = useNav()
   const here = nav.section.id
-  const sections = SECTIONS.filter((s) => s.id !== 'settings')
+  const staff = useRole().role === 'staff'
+  const sections = SECTIONS.filter((s) => s.id !== 'settings' && (!staff || s.id === 'today' || pagesOf(s.id).some((p) => !ownerOnly(p.station))))
   const settings = sectionById('settings')
   // Keep the open page in sight when the rail is taller than the window.
   useEffect(() => {
@@ -56,7 +58,7 @@ function Rail({ farm }: { farm: Farm }) {
     if (el && 'scrollIntoView' in el) (el as HTMLElement).scrollIntoView({ block: 'nearest' })
   }, [nav.page])
   const Sub = ({ id }: { id: SectionId }) => {
-    const pages = pagesOf(id).filter((p) => p.station !== 'today')
+    const pages = pagesOf(id).filter((p) => p.station !== 'today' && !(staff && ownerOnly(p.station)))
     let grp: string | undefined
     return (
       <div className="d-subnav" style={secStyle(sectionById(id))}>
