@@ -34,7 +34,8 @@ export interface SoundSettings {
   typing: number // blip per character
   chatter: number // data bursts locked to data animations
   drone: number // two-tone drone while a screen is working
-  hum: number // quiet always-on room hum
+  hum: number // quiet room hum (only while humOn)
+  humOn: boolean // off by default (Joseph, 8 Dec 2026: no constant background hum)
   signals: number // confirm beep, chirps, swoop, whoosh, alarm
   warble: number // processing warble
   glitch: number // rare dropouts and crackle, only while text prints
@@ -84,6 +85,7 @@ export const DEFAULTS: Settings = {
     chatter: 0.45,
     drone: 0.35,
     hum: 0.3,
+    humOn: false,
     signals: 0.55,
     warble: 0.4,
     glitch: 0.35,

@@ -88,10 +88,11 @@ export function Tuning({ onAlarm, onReplayBoot, onSay }: { onAlarm: () => void; 
     if (!snd.enabled) said.push(tt('SOUND ON'))
     if (k === 'glitch' && !snd.glitchOn) said.push('GLITCHES ON')
     if (k === 'ambience' && !snd.ambienceOn) said.push('AMBIENCE ON')
+    if (k === 'hum' && !snd.humOn) said.push('ROOM HUM ON')
     if (said.length) onSay(said.join(' // '))
     update((s) => ({
       ...s,
-      sound: { ...s.sound, [k]: v, enabled: true, ...(k === 'glitch' ? { glitchOn: true } : k === 'ambience' ? { ambienceOn: true } : {}) },
+      sound: { ...s.sound, [k]: v, enabled: true, ...(k === 'glitch' ? { glitchOn: true } : k === 'ambience' ? { ambienceOn: true } : k === 'hum' ? { humOn: true } : {}) },
     }))
   }
   const runTest = (t: Test) => after(wake(), () => run(t))
@@ -247,6 +248,13 @@ export function Tuning({ onAlarm, onReplayBoot, onSay }: { onAlarm: () => void; 
         </div>
         {out('drone')}
 
+        <div className="tune-row">
+          <span className="lbl">ROOM HUM</span>
+          <button type="button" className={`btn ${snd.humOn ? 'on' : ''}`} onClick={() => (snd.humOn ? setSound('humOn', false) : void wake({ humOn: true }))}>
+            {snd.humOn ? 'ON' : 'OFF'}
+          </button>
+          <span className="dim">CONSTANT BACKGROUND HUM. OFF BY DEFAULT.</span>
+        </div>
         <Meter label="ROOM HUM" value={snd.hum} onChange={(v) => setLevel('hum', v)} format={pct} />
 
         <Meter label="SIGNALS" value={snd.signals} onChange={(v) => setLevel('signals', v)} format={pct} />

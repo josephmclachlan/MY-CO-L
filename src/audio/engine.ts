@@ -2,8 +2,8 @@
 // there are no sound files.
 //
 // The rule (Joseph, 5 Nov 2026): sound follows the screen. Nothing in here
-// plays on its own timer except the quiet room hum (and the optional ambience
-// layer, off by default). Everything else is called by a component at the
+// plays on its own timer except the optional room hum and ambience layers
+// (both off by default; Joseph, 8 Dec 2026: no constant background hum). Everything else is called by a component at the
 // moment something appears on screen:
 //   typeChar()            - one character typed onto the screen
 //   beginData()/endData() - a data animation starts / stops (columns, wireframes)
@@ -143,10 +143,11 @@ export class SoundEngine {
     for (const l of LAYERS) {
       let level = s[l] * LAYER_SCALE[l]
       if (l === 'ambience' && !s.ambienceOn) level = 0
+      if (l === 'hum' && !s.humOn) level = 0
       if (l === 'glitch' && !s.glitchOn) level = 0
       this.bus[l].gain.setTargetAtTime(level, t, 0.05)
     }
-    if (s.enabled) this.startHum()
+    if (s.enabled && s.humOn) this.startHum()
     else this.stopHum()
     if (s.enabled && s.ambienceOn) this.startAmbience()
     else this.stopAmbience()
