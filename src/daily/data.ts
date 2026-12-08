@@ -109,7 +109,7 @@ export function useFarm() {
       bump(badges, home.section, alarm)
       bump(pageBadges, home.page, alarm)
     }
-    return { today, rec, money, rt, rem, sens, rows, cold, kgWeeks, salesWeeks, due, plan, planKg, pipe, badges, pageBadges, lostByLot, crop, improvements }
+    return { today, rec, money, rt, rem, sens, rows, cold, kgWeeks, salesWeeks, due, plan, planKg, pipe, badges, pageBadges, lostByLot, crop, improvements, sched }
   }, [rec, money, rt, rem, sens, crop, improvements, today, practice.rampStart, sched])
 }
 export type Farm = ReturnType<typeof useFarm>
