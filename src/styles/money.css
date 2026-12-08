@@ -50,3 +50,7 @@
   .mn-linegrid { grid-template-columns: minmax(0, 1fr); position: sticky; left: 0; max-width: calc(100vw - 112px); }
   .mn-linegrid b { white-space: nowrap; }
 }
+
+/* What-if TAXES box: small note under each big figure, and the accountant list. */
+.mn-taxes .lg-big > div > em { font-style: normal; }
+.mn-assume { margin: 2px 0 6px; padding-left: 1.4em; display: grid; gap: 2px; }

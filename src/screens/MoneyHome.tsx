@@ -6,12 +6,12 @@ import { useHousehold } from '../store/useHousehold'
 import { saveHousehold } from '../lib/moneyActions'
 import { incomeGoals } from '../lib/goals'
 import { fmtCrc as crcBase } from '../lib/cargo'
-import { bandsFor, incomeTax } from '../lib/crtax'
-import { HOUSE_CHECKS, drawPerMonth, newLine, perMonth, takeHomeFrom, type Household, type HouseLine } from '../lib/household'
+import { bandsFor, ccssMonth, inHandFrom } from '../lib/crtax'
+import { HOUSE_CHECKS, drawPerMonth, newLine, perMonth, type Household, type HouseLine } from '../lib/household'
 import { whatIf } from '../lib/money'
 import { CART_BLOCKS } from '../lib/spawncalc'
 import { todayIso } from '../lib/xeno'
-import { Confirm, Guess } from './CookParts'
+import { Confirm } from './CookParts'
 
 // HOUSEHOLD BUDGET (BURSAR): what the household needs each month, in three scenarios, and the bags a week that
 // pay for it after CCSS and income tax. Logic in src/lib/household.ts, src/lib/crtax.ts and bagsForProfit.
@@ -67,8 +67,7 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
 
   const input = { ...base.input, fixedPerMonth: h.farmFixed }
   const planOut = whatIf(input)
-  const ccss = h.ccssPct ?? 0
-  const planInHand = takeHomeFrom(planOut.profitMonth, ccss, (p) => incomeTax(p, year))
+  const planInHand = inHandFrom(planOut.profitMonth, year, h.ccssPct)
   const cols = incomeGoals(h, input, year).map((g) => ({ k: g.k, t: { home: g.home, farm: g.farm }, tax: g.tax, need: g.need }))
   const anyFarm = cols.some((c) => c.t.farm > 0)
   const cashMoves = useTable<{ id: string; day: string; line: string; amount_crc: number }>('cash_moves')
@@ -132,9 +131,9 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
         <div className="section-title">WHAT THE FARM MUST DO // BAGS A WEEK FOR EACH SCENARIO</div>
         <div className="ck-fields ck-quick">
           <label className="ck-field">
-            <span>YOUR CCSS % OF INCOME <Guess /></span>
+            <span>YOUR CCSS % (ONLY IF CCSS SET YOU ONE)</span>
             <Cell value={h.ccssPct ? String(h.ccssPct) : ''} label="CCSS percent" onSave={(v) => save({ ...h, ccssPct: num(v) }, 'CCSS % SAVED')} />
-            <em>{h.ccssPct ? 'YOUR FIGURE' : 'NOT SET, SO LEFT OUT. IT IS A LARGE LINE: ASK YOUR ACCOUNTANT'}</em>
+            <em>{h.ccssPct ? 'YOUR FIGURE' : `BLANK = THE CCSS SCALE: ${ccssMonth(planOut.profitMonth, year, null).pct}% AT TODAY'S PLAN`}</em>
           </label>
           <label className="ck-field">
             <span>FARM OVERHEADS ₡ A MONTH</span>
@@ -148,8 +147,8 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
             <tbody>
               <tr><td>IN HAND A MONTH (HOME TOTAL)</td>{cols.map((c) => <td key={c.k}>{fmtCrc(c.t.home)}</td>)}</tr>
               <tr><td>INCOME TAX A YEAR</td>{cols.map((c) => <td key={c.k}>{c.tax ? fmtCrc(c.tax.incomeTaxYear) : '--'}</td>)}</tr>
-              <tr><td>YOUR CCSS A YEAR</td>{cols.map((c) => <td key={c.k}>{!c.tax ? '--' : h.ccssPct ? fmtCrc(c.tax.ccssYear) : 'NOT SET'}</td>)}</tr>
-              <tr><td>THE FARM MUST CLEAR A MONTH</td>{cols.map((c) => <td key={c.k}>{c.tax ? `${fmtCrc(c.tax.beforeAllYear / 12)} (${c.tax.effectivePct.toFixed(0)}% TO TAX${h.ccssPct ? ' + CCSS' : ''})` : '--'}</td>)}</tr>
+              <tr><td>YOUR CCSS A YEAR</td>{cols.map((c) => <td key={c.k}>{!c.tax ? '--' : `${fmtCrc(c.tax.ccssYear)} (${c.tax.ccssPct}%)`}</td>)}</tr>
+              <tr><td>THE FARM MUST CLEAR A MONTH</td>{cols.map((c) => <td key={c.k}>{c.tax ? `${fmtCrc(c.tax.beforeAllYear / 12)} (${c.tax.effectivePct.toFixed(0)}% TO TAX + CCSS)` : '--'}</td>)}</tr>
               <tr className="pl-total"><td>BAGS A WEEK</td>{cols.map((c) => <td key={c.k} className={c.tax && !c.need ? 'lg-warn-text' : ''}>{!c.tax ? 'TYPE THE LINES ABOVE' : c.need ? c.need.bags : 'NEVER AT THESE NUMBERS'}</td>)}</tr>
               <tr><td>KILOS TO SELL A WEEK</td>{cols.map((c) => <td key={c.k}>{c.need ? (Math.round(c.need.out.soldKgWeek * 10) / 10).toFixed(1) : '--'}</td>)}</tr>
               <tr><td>STEAM CARTS A WEEK ({CART_BLOCKS} BAGS EACH)</td>{cols.map((c) => <td key={c.k}>{c.need ? c.need.carts : '--'}</td>)}</tr>
@@ -169,7 +168,7 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
           <button type="button" className="ck-link" onClick={onOpenWhatIf}>TRY OTHER NUMBERS IN WHAT-IF</button>
         </div>
         <div className="dim tiny">
-          INCOME TAX: PERSONA FISICA BANDS FOR {bands.year}{bands.exact ? '' : ` (NO TABLE FOR ${year} YET: THE NEWEST IS USED)`}, ON A FULL YEAR OF PROFIT; CCSS COMES OFF FIRST. A PLAN, NOT TAX ADVICE: YOUR ACCOUNTANT FILES THE REAL FIGURES.
+          INCOME TAX: PERSONA FISICA BANDS FOR {bands.year}{bands.exact ? '' : ` (NO TABLE FOR ${year} YET: THE NEWEST IS USED)`}, ON A FULL YEAR OF PROFIT; YOUR OWN CCSS COMES OFF FIRST (THE CCSS SCALE FOR INDEPENDENT WORKERS, 7.05% TO 19.11% BY INCOME, UNLESS YOU TYPED A FIGURE). A PLAN, NOT TAX ADVICE: YOUR ACCOUNTANT FILES THE REAL FIGURES.
         </div>
       </div>
 

@@ -19,7 +19,7 @@ export interface IncomeGoal {
 }
 
 export function incomeGoals(h: Household, input: WhatIfIn, year: number): IncomeGoal[] {
-  const ccss = h.ccssPct ?? 0
+  const ccss = h.ccssPct // null = the CCSS scale
   return Array.from({ length: SCENARIOS }, (_, k) => {
     const t = houseTotals(h, k)
     const tax = t.home > 0 ? goalTax(t.home, ccss, year) : null

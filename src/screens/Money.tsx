@@ -26,6 +26,7 @@ import { estimateMid, salePrice } from '../lib/rates'
 import { addDays } from '../lib/xeno'
 import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
 import { budgetSeed, incomeGoals } from '../lib/goals'
+import { TAX_ASSUMPTIONS, taxPlan } from '../lib/crtax'
 import { DEFAULT_IVA_PCT, ivaOf, withIva } from '../lib/iva'
 import { HouseholdTab, useHousehold } from './MoneyHome'
 import { ReserveTab, TaxTab, TripsTab } from './MoneyTax'
@@ -1283,6 +1284,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
   const [fixed, setFixed] = useState('')
   const [varPct, setVarPct] = useState('60')
   const [lost, setLost] = useState(String(d.practice.contamTargetPct))
+  const [supIva, setSupIva] = useState('1')
   const house = useHousehold()
   const [shares, setShares] = useState<Record<string, string>>(() => Object.fromEntries(base.map((s) => [s.key, String(Math.round((s.bags / planBags) * 1000) / 10)])))
   const [prices, setPrices] = useState<Record<string, string>>({})
@@ -1302,7 +1304,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
   const fx = d.fx.today.rate
   const year = Number(d.today.slice(0, 4))
   // The income goal: each household scenario's monthly need, taxed back to what the farm must clear.
-  const ccss = house.ccssPct ?? 0
+  const tax = taxPlan({ profitMonth: out.profitMonth, salesMonth: out.salesMonth, suppliesMonth: out.suppliesWeek * WEEKS_PER_MONTH, powerMonth: out.powerMonth, fixedMonth: input.fixedPerMonth, year, ccssPct: house.ccssPct, iva: { suppliesPct: num(supIva) ?? 1 } })
   const goals = incomeGoals(house, input, year).map((g) => ({ name: g.name, want: g.tax ? g.home : null, tax: g.tax, need: g.need }))
   return (
     <div className="lg-stack">
@@ -1356,6 +1358,23 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
         <div className="dim tiny">US$ AT TODAY&apos;S RATE ₡{fx} (A PLAN, NOT A RECORD). NOTHING HERE IS SAVED.</div>
         <div className="dim tiny">₡/KG HERE IS WHAT YOU KEEP AFTER IVA. A BUSINESS PAYS THE IVA ON TOP. AT THE FERIA THE IVA IS INSIDE THE FINAL PRICE, SO FOR FERIA KILOS USE THE FINAL PRICE DIVIDED BY {(1 + DEFAULT_IVA_PCT / 100).toFixed(2)}.</div>
       </div>
+      <div className="ck-box mn-taxes">
+        <div className="section-title">TAXES // WHAT YOU OWE AT THESE NUMBERS</div>
+        <div className="lg-big">
+          <div><span>YOUR CCSS / MONTH</span><b>{fmtCrc(tax.ccss.month)}</b><em className="dim tiny">{tax.ccss.auto ? `CCSS SCALE LEVEL ${tax.ccss.level}: ${tax.ccss.pct}%${tax.ccss.base > Math.max(0, out.profitMonth) ? ' OF THE MINIMUM' : ''}` : `YOUR ${tax.ccss.pct}%`}</em></div>
+          <div><span>INCOME TAX / YEAR</span><b>{fmtCrc(tax.incomeTaxYear)}</b><em className="dim tiny">{fmtCrc(tax.incomeTaxMonth)} A MONTH TO PUT ASIDE</em></div>
+          <div><span>IVA / MONTH</span><b>{fmtCrc(Math.abs(tax.iva.month))}</b><em className="dim tiny">{tax.iva.month < 0 ? 'IN YOUR FAVOUR' : `CHARGED ${fmtCrc(tax.iva.charged)} LESS ${fmtCrc(tax.iva.credit)} PAID`}</em></div>
+          <div><span>EACH FORM 151 (4 MONTHS)</span><b>{fmtCrc(Math.abs(tax.iva.perReturn))}</b><em className="dim tiny">{tax.iva.perReturn < 0 ? 'IN YOUR FAVOUR' : 'IVA TO PAY'}</em></div>
+          <div><span>PUT ASIDE / MONTH</span><b>{fmtCrc(tax.setAsideMonth)}</b><em className="dim tiny">CCSS + INCOME TAX + IVA</em></div>
+          <div><span>IN HAND / MONTH</span><b className={tax.inHandMonth < 0 ? 'lg-warn-text' : ''}>{fmtCrc(tax.inHandMonth)}</b><em className="dim tiny">{tax.effectivePct === null ? 'NO PROFIT TO TAX' : `${tax.effectivePct.toFixed(1)}% OF PROFIT TO CCSS + TAX`}</em></div>
+        </div>
+        <div className="ck-fields ck-quick">
+          <label className="ck-field" style={{ maxWidth: '24em' }}><span>IVA PAID ON SUPPLIES % <Guess /></span><input inputMode="decimal" aria-label="IVA paid on supplies percent" value={supIva} onChange={(e) => setSupIva(e.target.value)} /><em>1% = PYMPA LIST INPUTS. 13% IF THEY ARE NOT ON THE LIST, 0 IF NO E-INVOICE</em></label>
+        </div>
+        <div className="dim tiny">FOR YOUR ACCOUNTANT TO CONFIRM:</div>
+        <ul className="dim tiny mn-assume">{TAX_ASSUMPTIONS.map((a) => <li key={a}>{a.toUpperCase()}</li>)}</ul>
+        <div className="dim tiny">A PLAN, NOT TAX ADVICE. INCOME TAX BANDS {tax.bandsYear}{tax.bandsExact ? '' : ` (NO TABLE FOR ${year} YET)`}; CCSS SCALE {tax.ccss.scaleYear}{tax.ccss.scaleExact ? '' : ` (NO SCALE FOR ${year} YET)`}. YOUR CCSS % IS SET UNDER HOUSEHOLD BUDGET; BLANK = THE CCSS SCALE.</div>
+      </div>
       <div className="ck-box">
         <div className="section-title">INCOME GOAL // FROM WHAT YOU NEED TO TAKE HOME, BACK TO BAGS A WEEK</div>
         <div className="dim tiny">
@@ -1373,8 +1392,8 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
                     <>
                       <td>{fmtCrc(g.want)}</td>
                       <td>{fmtCrc(g.tax.incomeTaxYear)}</td>
-                      <td>{ccss ? fmtCrc(g.tax.ccssYear) : 'NOT SET'}</td>
-                      <td>{fmtCrc(g.tax.beforeAllYear / 12)} <small>({g.tax.effectivePct.toFixed(0)}% GOES TO TAX{ccss ? ' + CCSS' : ''})</small></td>
+                      <td>{fmtCrc(g.tax.ccssYear)} <small>({g.tax.ccssPct}%)</small></td>
+                      <td>{fmtCrc(g.tax.beforeAllYear / 12)} <small>({g.tax.effectivePct.toFixed(0)}% GOES TO TAX + CCSS)</small></td>
                       <td className={g.need === null ? 'lg-warn-text' : ''}>{g.need === null ? 'NEVER AT THESE NUMBERS' : g.need.bags}</td>
                       <td>{g.need === null ? '--' : kgF(g.need.out.soldKgWeek)}</td>
                       <td>{g.need === null ? '--' : g.need.carts}</td>
