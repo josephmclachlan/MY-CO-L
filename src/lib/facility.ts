@@ -720,6 +720,40 @@ export function maintBoard(items: MaintItem[], cuts: PowerCut[], today: string, 
     .sort((a, b) => severity(a.state) - severity(b.state) || (a.dueOn ?? '9').localeCompare(b.dueOn ?? '9') || a.item.name.localeCompare(b.item.name))
 }
 
+/** Monday of the farm week a day falls in. */
+export function weekOf(day: string): string {
+  const dow = (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7
+  return addDays(day, -dow)
+}
+export interface LoadWeek {
+  /** Monday of the week. */
+  week: string
+  /** Jobs that come due that week (a late job counts in this week). */
+  jobs: number
+  names: string[]
+}
+/**
+ * The upkeep load over the coming weeks: how many calendar jobs come due in each farm week, repeating each job at
+ * its interval. Late jobs count in this week. Jobs on generator hours only are left out (their day is not known).
+ */
+export function maintLoad(items: MaintItem[], today: string, weeks = 8): LoadWeek[] {
+  const first = weekOf(today)
+  const out: LoadWeek[] = Array.from({ length: weeks }, (_, i) => ({ week: addDays(first, i * 7), jobs: 0, names: [] }))
+  const end = addDays(first, weeks * 7)
+  for (const it of items) {
+    if (it.active === false || !it.every_days) continue
+    let due = addDays(it.last_done_on ?? it.started_on, it.every_days)
+    if (due < first) due = first
+    for (let guard = 0; due < end && guard < 400; guard++) {
+      const w = out[Math.floor(daysBetween(first, due) / 7)]
+      w.jobs++
+      w.names.push(it.name)
+      due = addDays(due < today ? today : due, it.every_days)
+    }
+  }
+  return out
+}
+
 export interface MaintInput {
   name: string
   category: MaintCategory

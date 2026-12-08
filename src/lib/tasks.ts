@@ -141,8 +141,12 @@ export interface TaskTimer {
   since: number
 }
 
-/** Hours between two moments, rounded to the nearest 0.05 h (3 minutes). Never below 0.05. */
+/** Hours are kept in quarter hours (Joseph, 6 Dec 2026: "hours per task in quarter hours, not minutes"). */
+export const HOUR_STEP = 0.25
+export const toQuarter = (h: number) => Math.round(h / HOUR_STEP) * HOUR_STEP
+
+/** Hours between two moments, rounded to the nearest quarter hour. Never below a quarter. */
 export function timerHours(since: number, now: number): number {
   const h = Math.max(0, now - since) / 3600000
-  return Math.max(0.05, Math.round(h * 20) / 20)
+  return Math.max(HOUR_STEP, toQuarter(h))
 }

@@ -7,13 +7,16 @@ import { weekOf, addDays } from '../../lib/ledger'
 import type { Farm } from '../data'
 import { useNav } from '../nav/route'
 import { sectionById } from '../nav/dailyMap'
-import { Btn, Card, Kpi, Segmented, SpeciesBadge, Tabs, crc, crcShort, dayShort, kgf, Empty, usePhone } from '../ui/kit'
+import { Btn, Card, Kpi, Overlay, Segmented, SpeciesBadge, Tabs, crc, crcShort, dayShort, kgf, Empty, usePhone } from '../ui/kit'
 import { BarList, ChartTools, LineChart, MiniTable, PartBar, type Series } from '../ui/charts'
 import { Page } from '../ui/page'
 import { RecordTable } from '../ui/table'
 import { speciesLook } from '../species'
 import { ColdBar } from './parts'
 import { plain } from '../plain'
+import { SaleSheet } from './SaleSheet'
+import { useSave } from '../forms/frame'
+import { issueReceipts } from '../../lib/moneyActions'
 
 const channelName = (c: string) => plain(CHANNELS.find((x) => x.id === c)?.label ?? c)
 const AGE_COL = ['#9BC2F5', '#4E8BE6', '#1D63D8', '#B42318']
@@ -29,7 +32,7 @@ export function Cold({ f }: { f: Farm }) {
       <div className="d-grid kpi">
         <Kpi label="On hand" value={kgf(c.onHand)} color={sectionById('stock').color} sentence="Picked inside the shelf life, not yet sold." />
         <Kpi label="Oldest" value={c.oldest === null ? '-' : `${c.oldest} days`} color={sectionById('stock').color} sentence={late.length ? `${kgf(late.reduce((n, b) => n + b.kg, 0))} should go today.` : 'Nothing near the end of its shelf life.'} up={late.length ? false : null} />
-        <Kpi label="Went past its shelf life" value={kgf(c.stale)} color="#B42318" sentence="Last 30 days, never logged as sold or written off." />
+        <Kpi label="Went past its shelf life" value={kgf(c.stale)} color="#B42318" sentence="Went off in the last 30 days and was never logged as sold or written off. Log it under Surplus and waste." />
       </div>
       {c.onHand > 0 && (
         <Card title="By age">
@@ -61,7 +64,7 @@ export function Cold({ f }: { f: Farm }) {
                   <Btn sm kind="primary" onClick={() => nav.open('sale')}>
                     Sell
                   </Btn>
-                  <Btn sm kind="outline" onClick={() => nav.toTerminal('waste')}>
+                  <Btn sm kind="outline" onClick={() => nav.go('waste', 'add')}>
                     Dry or give away
                   </Btn>
                 </div>
@@ -78,6 +81,9 @@ export function Cold({ f }: { f: Farm }) {
 export function Owed({ f }: { f: Farm }) {
   const nav = useNav()
   const o = f.money.owed
+  const [who, setWho] = useState<string | null>(null)
+  const [saleId, setSaleId] = useState<string | null>(null)
+  const open = o.buyers.find((b) => b.buyer === who) ?? null
   return (
     <Page title="Money owed" sub="Who owes what, oldest first. Every buyer pays cash on delivery unless a sale was put on account." actions={<Btn kind="primary" onClick={() => nav.open('payment')}>Payment received</Btn>}>
       <div className="d-grid kpi">
@@ -95,7 +101,7 @@ export function Owed({ f }: { f: Farm }) {
         <div className="d-list" style={{ background: 'var(--d-surface)', border: '1px solid var(--d-line)', borderRadius: 12 }}>
           {o.buyers.map((b) => (
             <div key={b.buyer} className="d-row" style={{ padding: '10px 14px' }}>
-              <span className="main">
+              <span className="main" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setWho(b.buyer)} onKeyDown={(e) => e.key === 'Enter' && setWho(b.buyer)}>
                 <b>{b.buyer}</b>
                 <small>
                   {b.n} sale{b.n === 1 ? '' : 's'} · oldest {dayShort(b.oldest)}, {b.days} days
@@ -109,6 +115,31 @@ export function Owed({ f }: { f: Farm }) {
           ))}
         </div>
       )}
+      {open && !saleId && (
+        <Overlay title={`${open.buyer} owes ${crc(open.crc)}`} onClose={() => setWho(null)} narrow>
+          <div className="d-list">
+            {open.sales.map((x) => (
+              <button key={x.sale.id} type="button" className="d-row" onClick={() => setSaleId(x.sale.id)}>
+                <span className="main">
+                  <b>
+                    {dayShort(x.sale.sold_on)} · {speciesLook(x.sale.species_key ?? '').name} · {kgf(Number(x.sale.kg), 2)}
+                  </b>
+                  <small>
+                    {x.sale.receipt_no ?? 'No receipt number'} · {x.days} days
+                  </small>
+                </span>
+                <b className="num" style={{ color: x.days > 30 ? 'var(--d-alarm)' : undefined }}>{crc(Number(x.sale.amount_crc))}</b>
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <Btn kind="primary" onClick={() => (setWho(null), nav.open({ kind: 'payment', buyer: open.buyer }))}>
+              Payment received
+            </Btn>
+          </div>
+        </Overlay>
+      )}
+      {saleId && <SaleSheet id={saleId} today={f.today} onClose={() => setSaleId(null)} />}
     </Page>
   )
 }
@@ -130,6 +161,9 @@ export function SalesLog({ f }: { f: Farm }) {
       .slice(0, 12)
       .map((b) => ({ key: b.name, label: b.name, value: Math.round(b.crc), color: sectionById('sell').color, note: kgf(b.kg) }))
   }, [list, by])
+  const [saleId, setSaleId] = useState<string | null>(null)
+  const sv = useSave()
+  const noNumber = f.money.sales.filter((x) => !x.receipt_no)
   const paid = (s: Sale) => (s.pay_status === 'owed' ? 'Owed' : s.pay_status === 'written_off' ? 'Written off' : 'Paid')
   return (
     <Page title="Sales" sub="Every sale, and totals by species, channel and buyer. Totals are before IVA." actions={<Btn kind="primary" onClick={() => nav.open('sale')}>New sale</Btn>}>
@@ -142,19 +176,22 @@ export function SalesLog({ f }: { f: Farm }) {
           rows={list}
           rowKey={(s) => s.id}
           csv="sales"
+          noun="sales"
+          find={(s) => `${s.buyer ?? ''} ${channelName(s.channel)} ${speciesLook(s.species_key).name} ${s.receipt_no ?? ''} ${(s.lot_codes ?? []).join(' ')}`}
+          onRow={(s) => setSaleId(s.id)}
           title={(s) => `${s.buyer ?? channelName(s.channel)} · ${crc(s.amount_crc)}`}
           lead={(s) => <SpeciesBadge species={s.species_key} />}
           empty={<Empty text="No sales in this range." action="New sale" onAction={() => nav.open('sale')} />}
           cols={[
             { key: 'day', label: 'Day', cell: (s) => dayShort(s.sold_on), val: (s) => s.sold_on },
-            { key: 'buyer', label: 'Buyer', cell: (s) => s.buyer ?? '-', val: (s) => s.buyer ?? '' },
+            { key: 'buyer', card: false, label: 'Buyer', cell: (s) => s.buyer ?? '-', val: (s) => s.buyer ?? '' },
             { key: 'ch', label: 'Channel', cell: (s) => channelName(s.channel), val: (s) => s.channel },
-            { key: 'sp', label: 'Species', cell: (s) => speciesLook(s.species_key).name, val: (s) => speciesLook(s.species_key).name },
+            { key: 'sp', card: false, label: 'Species', cell: (s) => speciesLook(s.species_key).name, val: (s) => speciesLook(s.species_key).name },
             { key: 'kg', label: 'Kilos', cell: (s) => kgf(Number(s.kg), 2), val: (s) => Number(s.kg), right: true },
-            { key: 'total', label: 'Total ₡', cell: (s) => crc(s.amount_crc), val: (s) => s.amount_crc, right: true },
-            { key: 'iva', label: 'IVA ₡', cell: (s) => crc(s.iva_crc ?? 0), val: (s) => s.iva_crc ?? 0, right: true },
+            { key: 'total', card: false, label: 'Total ₡', cell: (s) => crc(s.amount_crc), val: (s) => s.amount_crc, right: true },
+            { key: 'iva', card: false, label: 'IVA ₡', cell: (s) => crc(s.iva_crc ?? 0), val: (s) => s.iva_crc ?? 0, right: true },
             { key: 'paid', label: 'Paid', cell: (s) => <span style={{ color: s.pay_status === 'owed' ? 'var(--d-soon)' : undefined }}>{paid(s)}</span>, val: (s) => paid(s) },
-            { key: 'rc', label: 'Receipt', cell: (s) => s.receipt_no ?? '-', val: (s) => s.receipt_no ?? '' },
+            { key: 'rc', card: false, label: 'Receipt', cell: (s) => s.receipt_no ?? '-', val: (s) => s.receipt_no ?? '' },
           ]}
         />
       ) : (
@@ -165,6 +202,14 @@ export function SalesLog({ f }: { f: Farm }) {
           </p>
         </Card>
       )}
+      {noNumber.length > 0 && (
+        <div>
+          <Btn sm kind="quiet" disabled={sv.busy} onClick={() => void sv.run(`GAVE RECEIPT NUMBERS TO ${noNumber.length} SALES`, () => issueReceipts(sv.store, noNumber.map((x) => x.id)), (r) => `${r.length} sales got a receipt number.`)}>
+            Give receipt numbers to {noNumber.length} sale{noNumber.length === 1 ? '' : 's'} without one
+          </Btn>
+        </div>
+      )}
+      {saleId && <SaleSheet id={saleId} today={f.today} onClose={() => setSaleId(null)} />}
     </Page>
   )
 }
@@ -175,7 +220,8 @@ export function SalesTrends({ f }: { f: Farm }) {
   const phone = usePhone()
   const [by, setBy] = useState<TrendBy>('species')
   const [table, setTable] = useState(false)
-  const end = weekOf(f.today)
+  // Full weeks only: a week still running would always look like a drop (fair comparison, docs/DAILY-DESIGN.md).
+  const end = addDays(weekOf(f.today), -7)
   const all = useMemo(() => totalTrend(f.money.sales, end, 12), [f.money.sales, end])
   const ts = useMemo(() => trends(f.money.sales, by, end, 12).slice(0, 6), [f.money.sales, by, end])
   const labels = all.weeks.map((w) => dayShort(w))
@@ -184,10 +230,10 @@ export function SalesTrends({ f }: { f: Farm }) {
   const series: Series[] = ts.map((t, i) => ({ key: t.key, name: name(t.key), color: color(t.key, i), values: t.crc }))
   const pct = (v: number | null) => (v === null ? '-' : `${v >= 0 ? '+' : ''}${Math.round(v)}%`)
   return (
-    <Page title="Sales trends" sub="Sales by week over the last 12 weeks, before IVA.">
+    <Page title="Sales trends" sub="Sales by week over the last 12 full weeks, before IVA. This week joins once it ends.">
       <div className="d-grid kpi">
         <Kpi label="12 weeks" value={crcShort(all.total)} color={sectionById('sell').color} sentence="All sales, before IVA." />
-        <Kpi label="This week vs last" value={pct(all.wow)} color={sectionById('sell').color} up={all.wow === null ? null : all.wow >= 0} />
+        <Kpi label="Last week vs the one before" value={pct(all.wow)} color={sectionById('sell').color} up={all.wow === null ? null : all.wow >= 0} />
         <Kpi label="Last 4 weeks vs the 4 before" value={pct(all.fourOnFour)} color={sectionById('sell').color} up={all.fourOnFour === null ? null : all.fourOnFour >= 0} />
         <Kpi label="Trend" value={all.slopePct === null ? '-' : `${pct(all.slopePct)} a week`} color={sectionById('sell').color} sentence="Straight line through the 12 weeks." up={all.slopePct === null ? null : all.slopePct >= 0} />
       </div>

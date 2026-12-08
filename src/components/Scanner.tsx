@@ -9,7 +9,8 @@ import jsQR from 'jsqr'
 type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> }
 type DetectorCtor = new (o: { formats: string[] }) => Detector
 
-export function Scanner({ onText, onError }: { onText: (t: string) => void; onError: (m: string) => void }) {
+/** The camera and photo reader without its buttons, so each face can draw its own. */
+export function useQrReader(onText: (t: string) => void, onError: (m: string) => void) {
   const video = useRef<HTMLVideoElement>(null)
   const cv = useRef<HTMLCanvasElement | null>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -105,6 +106,11 @@ export function Scanner({ onText, onError }: { onText: (t: string) => void; onEr
     }
   }
 
+  return { on, start, stop, fromFile, video, file }
+}
+
+export function Scanner({ onText, onError }: { onText: (t: string) => void; onError: (m: string) => void }) {
+  const { on, start, stop, fromFile, video, file } = useQrReader(onText, onError)
   return (
     <div className="sc-box">
       <div className="lg-btns">

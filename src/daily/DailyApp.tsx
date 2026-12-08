@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
@@ -7,18 +7,22 @@ import '@fontsource/space-grotesk/500.css'
 import '@fontsource/space-grotesk/700.css'
 import './styles/daily.css'
 import { takeGoto } from '../lib/face'
-import { useFarm, type Farm } from './data'
+import { keyFromHash } from '../lib/xeno'
+import { cartFromHash } from '../lib/scan'
+import { useFarm } from './data'
 import { pageByStation, type SectionId } from './nav/dailyMap'
 import { DailyNav, useNav } from './nav/route'
 import { PhoneCtx, usePhoneQuery } from './ui/kit'
 import { ToastProvider } from './ui/toast'
 import { Shell } from './shell/Shell'
-import { Today } from './pages/Today'
-import { Bridge } from './pages/Bridge'
-import { Harvests, Lots } from './pages/Grow'
-import { Cold, Owed, SalesLog, SalesTrends } from './pages/Sell'
-import { Cash, Pnl, Tax } from './pages/Money'
-import { Climate, History, Landing, Reminders, Tuning } from './pages/Other'
+import { Landing } from './pages/Other'
+import { NATIVE } from './pages/registry'
+import { useRole } from '../settings/RoleContext'
+import { useSync } from '../store/StoreContext'
+import { SignIn } from './pages/SignIn'
+import { ownerOnly } from './nav/dailyMap'
+import { Page } from './ui/page'
+import { Card } from './ui/kit'
 import { HarvestForm } from './forms/Harvest'
 import { SaleForm } from './forms/Sale'
 import { NewLotForm } from './forms/NewLot'
@@ -28,25 +32,8 @@ import { PaymentForm } from './forms/Payment'
 
 // MY/CO/L Daily: the plain, modern face of the app (plan: /mnt/project-files/app-plans/daily/daily-design-spec.md).
 // It sits under the same providers as the Terminal (main.tsx > FaceGate), so both read and write the same
-// records with the same lib actions. Pages Daily does not draw yet open the Terminal at that station.
+// records with the same lib actions. Every station has a native page (src/daily/pages/registry.tsx).
 
-/** Stations Daily draws itself. Every other station in dailyMap.ts shows its bridge card. */
-export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
-  today: (f) => <Today f={f} />,
-  reminders: (f) => <Reminders f={f} />,
-  lots: (f) => <Lots f={f} />,
-  harvest: (f) => <Harvests f={f} />,
-  cold: (f) => <Cold f={f} />,
-  saleslog: (f) => <SalesLog f={f} />,
-  owed: (f) => <Owed f={f} />,
-  trends: (f) => <SalesTrends f={f} />,
-  pnl: (f) => <Pnl f={f} />,
-  cash: (f) => <Cash f={f} />,
-  tax: (f) => <Tax f={f} />,
-  life: (f) => <Climate f={f} />,
-  history: () => <History />,
-  tuning: () => <Tuning />,
-}
 /** Stations that are a form: the page opens the form over the section. */
 const FORM_PAGES: Record<string, 'harvest' | 'sale' | 'newlot'> = { newlot: 'newlot', sale: 'sale' }
 
@@ -60,6 +47,8 @@ function titleOf(page: string): string {
 
 function Body() {
   const nav = useNav()
+  const staff = useRole().role === 'staff'
+  const locked = useSync().lamp === 'LOCKED'
   const f = useFarm()
   const page = nav.page
   // New sale and New block lot are forms: opening the page opens the form on top of its section.
@@ -70,18 +59,51 @@ function Body() {
       nav.go(`sec:${pageByStation(page)!.section}`)
     }
   }, [page, nav])
+  // A scanned label opens straight onto its record (#xeno/c/<id>, #xeno/b/<id>) or its cart (#cart/<code>).
+  useEffect(() => {
+    const scan = () => {
+      const hash = window.location.hash
+      const key = keyFromHash(hash)
+      const cart = cartFromHash(hash)
+      if (!key && !cart) return
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      if (cart) nav.go('lots', `cart:${cart}`)
+      else if (key!.startsWith('b:')) (nav.go('lots'), nav.open({ kind: 'move', lotId: key!.slice(2) }))
+      else nav.go('stock', `open:${key}`)
+    }
+    scan()
+    window.addEventListener('hashchange', scan)
+    return () => window.removeEventListener('hashchange', scan)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   let content: ReactNode
-  if (page.startsWith('sec:')) content = <Landing id={page.slice(4) as SectionId} f={f} />
+  if (locked) content = <SignIn />
+  else if (page.startsWith('sec:')) content = <Landing id={page.slice(4) as SectionId} f={f} />
+  else if (staff && ownerOnly(page))
+    content = (
+      <Page title={titleOf(page)}>
+        <Card title="Owner only">
+          <p className="small">This device is locked to staff. The owner can open this page after typing the PIN in Settings, People and access.</p>
+        </Card>
+      </Page>
+    )
   else if (NATIVE[page]) content = NATIVE[page](f)
-  else content = <Bridge station={page} />
+  else
+    content = (
+      <Page title={titleOf(page)}>
+        <Card title="Page not found">
+          <p className="small">This link points to a page Daily does not have. Pick a section on the left, or search at the top.</p>
+        </Card>
+      </Page>
+    )
   const form = nav.form
   return (
     <Shell farm={f} title={titleOf(page)}>
-      {content}
+      <Fragment key={nav.visit}>{content}</Fragment>
       {form?.kind === 'harvest' && <HarvestForm f={f} lotId={form.lotId} onClose={nav.close} />}
       {form?.kind === 'sale' && <SaleForm f={f} onClose={nav.close} />}
       {form?.kind === 'newlot' && <NewLotForm f={f} onClose={nav.close} />}
-      {form?.kind === 'spend' && <SpendingForm f={f} onClose={nav.close} />}
+      {form?.kind === 'spend' && <SpendingForm f={f} bill={form.bill} onClose={nav.close} />}
       {form?.kind === 'move' && <MoveLotForm f={f} lotId={form.lotId} onClose={nav.close} />}
       {form?.kind === 'payment' && <PaymentForm f={f} buyer={form.buyer} onClose={nav.close} />}
     </Shell>
@@ -113,3 +135,5 @@ export default function DailyApp() {
     </PhoneCtx.Provider>
   )
 }
+
+export { NATIVE }

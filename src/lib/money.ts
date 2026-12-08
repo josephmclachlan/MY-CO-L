@@ -411,6 +411,25 @@ export function wasteWeeks(sales: Sale[], waste: WasteEntry[], endWeek: string, 
   return rows
 }
 
+export interface WasteSummary {
+  soldKg: number
+  surplusKg: number
+  /** Surplus as a share of sold + surplus over the weeks given, %. */
+  sharePct: number | null
+  /** Thrown out or composted since the first of those weeks, at the list price. */
+  lostCrc: number
+  /** Samples given since the first of those weeks, at the list price. */
+  sampleCrc: number
+}
+/** The headline figures over some weeks of `wasteWeeks` (the SURPLUS + WASTE box and Daily's page). */
+export function wasteSummary(weeks: WasteWeek[], waste: WasteEntry[], priceOf: (species: string) => number | null): WasteSummary {
+  const soldKg = weeks.reduce((t, w) => t + w.soldKg, 0)
+  const surplusKg = weeks.reduce((t, w) => t + w.surplusKg, 0)
+  const from = weeks[0]?.week ?? '9999'
+  const value = (routes: WasteRoute[]) => waste.filter((w) => w.logged_on >= from && routes.includes(w.route)).reduce((t, w) => t + n(w.kg) * (priceOf(w.species_key) ?? 0), 0)
+  return { soldKg, surplusKg, sharePct: soldKg + surplusKg > 0 ? (surplusKg / (soldKg + surplusKg)) * 100 : null, lostCrc: value(['unsold', 'compost']), sampleCrc: value(['sample']) }
+}
+
 export function checkWaste(i: { day: string; species: string; kg: number | null; route: string }): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(i.day)) return 'PICK THE DAY.'
   if (!i.species) return 'PICK THE SPECIES.'

@@ -4,7 +4,7 @@ import { Overlay, usePhone } from '../ui/kit'
 import { Icon } from '../ui/icons'
 
 // "What happened?" (spec 3, Log something). The big four first, then the section you are in, then the rest.
-// Forms not yet drawn in Daily open the same form in the Terminal, and say so.
+// An entry is a quick form, or the page where that record is typed.
 
 interface Entry {
   label: string
@@ -36,6 +36,7 @@ const REST: Entry[] = [
   { label: 'Water test', sub: 'A test result', section: 'farm', station: 'water' },
   { label: 'Cleaning or upkeep done', sub: 'Tick off a job', section: 'farm', station: 'upkeep' },
   { label: 'Incident', sub: 'Something went wrong', section: 'farm', station: 'safety' },
+  { label: 'Improvement idea', sub: 'Something that wastes time, kilos or blocks', section: 'today', station: 'improve' },
 ]
 
 export function LogSomething({ onClose }: { onClose: () => void }) {
@@ -46,18 +47,18 @@ export function LogSomething({ onClose }: { onClose: () => void }) {
   const run = (e: Entry) => {
     onClose()
     if (e.form) nav.open(e.form)
-    else if (e.station) nav.toTerminal(e.station)
+    else if (e.station) nav.go(e.station, 'add')
   }
   const Row = ({ e }: { e: Entry }) => {
     const s = sectionById(e.section)
     return (
       <button type="button" className="d-row" onClick={() => run(e)}>
         <span className="d-ico-tile" style={{ background: s.color, width: 36, height: 36, borderRadius: 9, display: 'grid', placeItems: 'center', color: '#fff', flex: 'none' }}>
-          <Icon name={e.form ? 'plus' : 'terminal'} size={18} />
+          <Icon name="plus" size={18} />
         </span>
         <span className="main">
           <b>{e.label}</b>
-          <small>{e.form ? e.sub : `${e.sub} · opens in the Terminal`}</small>
+          <small>{e.sub}</small>
         </span>
         <span className="end">
           <Icon name="next" size={18} />

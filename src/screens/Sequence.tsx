@@ -17,7 +17,8 @@ import { useCargo } from '../store/useCargo'
 import { runLines } from '../lib/stockplan'
 import { lineRows, spawnNeed } from '../lib/spawnbuy'
 import { bookRun } from '../lib/cargoActions'
-import { fmtQty, nextRunRef, onHandMap } from '../lib/cargo'
+import { fmtQty, nextRunRef } from '../lib/cargo'
+import { bookedToday, runNote, runStock } from '../lib/runplanView'
 import { usePractice } from '../store/usePractice'
 
 // Steam cart: 25 blocks a level x 6 levels = 150 (Joseph, 21 Nov 2026, real 10 lb bag size).
@@ -286,12 +287,11 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
         // Blocks on bought spawn book kilos of SPAWN; only blocks on spawn made here book grain and spawn bags.
         const need = spawnNeed(lineRows(lines), calc.settings)
         const use = runLines(bags, { form: cargo.prefs.form, soyShare: cargo.prefs.soyShare, split: need.own, spareMasters: practice.spareMasters, bought: { blocks: need.boughtBlocks, kg: need.boughtKg } })
-        const hand = onHandMap(cargo.moves)
-        const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-        const already = cargo.moves.some((m) => m.run_ref?.startsWith(`RUN-${today}`) && m.notes?.startsWith(`${bags} BAGS`))
-        const rowsFor = use.map((l) => ({ l, it: cargo.items.find((i) => i.code === l.code) }))
-        const short = rowsFor.filter(({ l, it }) => it && (hand.get(it.id) ?? 0) - l.book < 0)
-        const note = `${bags} BAGS: ${lines.filter((l) => l.blocks > 0).map((l) => `${sourceById(l.source)?.label ?? l.source} ${l.blocks}`).join(', ')}`.slice(0, 200)
+        const today = new Date().toISOString().slice(0, 10)
+        const already = bookedToday(cargo.moves, bags, today)
+        const rowsFor = runStock(use, cargo.items, cargo.moves)
+        const short = rowsFor.filter((r) => r.short)
+        const note = runNote(bags, lines.map((l) => ({ label: sourceById(l.source)?.label ?? l.source, blocks: l.blocks })))
         const commit = async () => {
           const ref = nextRunRef(cargo.moves)
           try {
@@ -309,17 +309,14 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
             <table className="pl-table">
               <thead><tr><th>ITEM</th><th>USES</th><th>ON HAND</th><th>AFTER</th></tr></thead>
               <tbody>
-                {rowsFor.map(({ l, it }) => {
-                  const h = it ? hand.get(it.id) ?? 0 : 0
-                  return (
-                    <tr key={l.code}>
-                      <td>{it?.name ?? `${l.code} (MISSING)`}</td>
-                      <td>{fmtQty(l.book)} {l.unit}</td>
-                      <td>{it ? fmtQty(h) : '--'}</td>
-                      <td className={it && h - l.book < 0 ? 'warn' : ''}>{it ? fmtQty(h - l.book) : '--'}</td>
-                    </tr>
-                  )
-                })}
+                {rowsFor.map((r) => (
+                  <tr key={r.code}>
+                    <td>{r.item?.name ?? `${r.code} (MISSING)`}</td>
+                    <td>{fmtQty(r.book)} {r.unit}</td>
+                    <td>{r.hand === null ? '--' : fmtQty(r.hand)}</td>
+                    <td className={r.short ? 'warn' : ''}>{r.after === null ? '--' : fmtQty(r.after)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
             <div className="tiny dim">WORKED OUT FROM 4 LB DRY PER 10 LB BAG, {cargo.prefs.form === 'combo' ? 'COMBO PELLETS' : `${Math.round((1 - cargo.prefs.soyShare) * 100)}:${Math.round(cargo.prefs.soyShare * 100)} SAWDUST : SOY HULLS`}, AND 0.3 LB OF G2 SPAWN PER BAG (1 X 6 LB PER 20). SEE CARGO FOR EACH SOURCE.</div>

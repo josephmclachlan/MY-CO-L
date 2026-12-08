@@ -9,18 +9,18 @@ import { QrSvg } from '../components/Qr'
 import { PhotoStrip } from '../components/PhotoStrip'
 import { dropExtras } from '../lib/recordsActions'
 import { useApp } from '../settings/AppContext'
-import { useStore, useStoreStatus, useTable } from '../store/StoreContext'
+import { useStore, useStoreStatus } from '../store/StoreContext'
 import { RefText } from '../manual/ManualLinks'
 import { HazardPick } from '../components/HazardPick'
-import { hazardName, type LotLoss } from '../lib/hazard'
+import { hazardName } from '../lib/hazard'
 import { SPECIES } from '../data/species'
 import { weekLines } from '../data/cropplan'
 import { lineRows, sourceLabel, spawnNeed } from '../lib/spawnbuy'
 import { supplierById } from '../data/spawnsources'
 import { BankTab, PracticeFields, ContamPanel } from './XenoBank'
-import { usePractice } from '../store/usePractice'
-import type { Harvest } from '../lib/ledger'
-import { bankAge, bankStatus, fit75x, isHeld, spareBlocks, type BankTest, type ViabilityCheck } from '../lib/bank'
+import { useLab } from '../store/useLab'
+import { ageOf as labAgeOf, bankWarnings, labWarnings, spawnPlanRows, spawnPlanTotals } from '../lib/labView'
+import { bankStatus, isHeld, spareBlocks } from '../lib/bank'
 import {
   KIND_LABEL,
   GRAIN_MIXES,
@@ -44,18 +44,14 @@ import {
   nextStrainCode,
   pCounts,
   pLabel,
-  planChain,
   recordUrl,
-  shortfall,
   speciesOf,
   strainStock,
   notFuture,
   todayIso,
   type AgeCheck,
-  type BlockLot,
   type Culture,
   type CultureKind,
-  type GrainRun,
   type Strain,
   type TreeNode,
 } from '../lib/xeno'
@@ -90,25 +86,11 @@ export type Say = (text: string, warn?: boolean) => void
 
 // ---------- data ----------
 
-function useXenoData() {
-  const strains = useTable<Strain>('strains')
-  const cultures = useTable<Culture>('cultures')
-  const runs = useTable<GrainRun>('grain_runs')
-  const lots = useTable<BlockLot>('block_lots')
-  const lotLoss = useTable<LotLoss>('lot_losses')
-  const tests = useTable<BankTest>('bank_tests')
-  const checks = useTable<ViabilityCheck>('viability_checks')
-  const harvests = useTable<Harvest>('harvests')
-  const practice = usePractice()
-  const sorted = useMemo(() => [...strains].sort((a, b) => a.code.localeCompare(b.code)), [strains])
-  return { strains: sorted, cultures, runs, lots, lotLoss, tests, checks, harvests, practice }
-}
+const useXenoData = useLab
 export type XData = ReturnType<typeof useXenoData>
 
-/** Age or due state of any culture: bank tubes follow the bank rules (t08 Our farm), the rest the textbook limits. */
-export function ageOf(c: Culture, d: XData): AgeCheck {
-  return c.kind === 'slant' || c.kind === 'water' ? bankAge(c, d.cultures, d.checks, d.tests, d.practice) : cultureAge(c)
-}
+/** Age or due state of any culture (src/lib/labView.ts). */
+export const ageOf = (c: Culture, d: XData): AgeCheck => labAgeOf(c, d)
 
 export const spName = (key: string) => speciesOf(key)?.name ?? key.toUpperCase()
 
@@ -374,31 +356,7 @@ function StrainsTab({ d, x, set, say, onOpenSpecies }: { d: XData; x: XenoState;
 
 // ---------- STOCK ----------
 
-interface Warning {
-  key: string
-  strain: Strain
-  what: string
-  age: AgeCheck
-}
-
-function warnings(d: XData): Warning[] {
-  const out: Warning[] = []
-  const byId = new Map(d.strains.map((s) => [s.id, s]))
-  for (const c of d.cultures) {
-    if (!isActiveCulture(c)) continue
-    const s = byId.get(c.strain_id)
-    if (!s) continue
-    const a = ageOf(c, d)
-    if (a.state === 'warn' || a.state === 'over') out.push({ key: `c:${c.id}`, strain: s, what: c.label ?? `${pLabel(c.p_level)} ${KIND_LABEL[c.kind]}`, age: a })
-  }
-  for (const g of d.runs) {
-    const s = byId.get(g.strain_id)
-    if (!s || grainRemaining(g, d.runs, d.lots) <= 0) continue
-    const a = grainAge(g, s.species_key)
-    if (a.state === 'warn' || a.state === 'over') out.push({ key: `g:${g.id}`, strain: s, what: g.label ?? g.generation, age: a })
-  }
-  return out.sort((a, b) => (a.age.state === b.age.state ? b.age.days - a.age.days : a.age.state === 'over' ? -1 : 1))
-}
+const warnings = (d: XData) => labWarnings(d, (c) => `${pLabel(c.p_level)} ${KIND_LABEL[c.kind]}`)
 
 function AddMaster({ strain, d, say }: { strain: Strain; d: XData; say: Say }) {
   const store = useStore()
@@ -460,7 +418,7 @@ function StockTab({ d, x, set, say }: { d: XData; x: XenoState; set: SetXeno; sa
         </div>
       )}
       {(() => {
-        const bw = d.strains.filter((s) => s.active).flatMap((s) => bankStatus(s, d.cultures, d.checks, d.tests, d.practice).warnings.map((w) => ({ s, w })))
+        const bw = bankWarnings(d).map((x) => ({ s: x.strain, w: x.what }))
         return bw.length ? (
           <div className="xn-warns">
             {bw.map(({ s, w }) => (
@@ -990,23 +948,9 @@ function PlannerTab({ d, set }: { d: XData; set: SetXeno }) {
   // Only blocks on spawn made here go through plates, masters and G2. Bought spawn lines are listed apart.
   const need = spawnNeed(lineRows(weekLines(knock)))
   const week = need.own
-  const split = new Map(week.map((x) => [x.key, x.bags]))
-  const keys = [...new Set([...week.map((x) => x.key), ...d.strains.filter((s) => s.active).map((s) => s.species_key)])]
   const today = todayIso()
-
-  const rows = keys.map((key) => {
-    const blocks = prefs.blocks[key] ?? split.get(key) ?? 0
-    const options = d.strains.filter((s) => s.species_key === key && s.active)
-    const strain = options.find((s) => s.id === prefs.strain[key]) ?? options[0] ?? null
-    const plan = planChain(key, blocks, knock, d.practice.smallLineRoute)
-    const stock = strain ? strainStock(strain.id, key, d.cultures, d.runs, d.lots) : { plates: 0, g1: 0, g2: 0 }
-    const sf = strain ? shortfall(plan, stock) : { level: plan.route === 'none' ? ('ok' as const) : ('short' as const), next: plan.route === 'none' ? 'NO BLOCKS PLANNED' : 'NO STRAIN ON FILE FOR THIS SPECIES: REGISTER ONE UNDER STRAINS' }
-    return { key, blocks, options, strain, plan, stock, sf }
-  })
-  const tot = rows.reduce((a, r) => ({ blocks: a.blocks + r.plan.blocks, g2: a.g2 + r.plan.g2, g1: a.g1 + r.plan.g1, plates: a.plates + r.plan.plates }), { blocks: 0, g2: 0, g1: 0, plates: 0 })
-  // Steady week on the grain day: this plan's G2 plus its masters plus spares (t09-our-75x).
-  const fit = fit75x(rows.map((r) => ({ key: r.key, blocks: r.plan.blocks, spare: 0, g2: r.plan.g2, g1: r.plan.route === 'fortnight' ? 0.5 : r.plan.g1 })), d.practice)
-  const spares = rows.reduce((n, r) => n + spareBlocks(r.plan.blocks, d.practice.spareBlockPct), 0)
+  const rows = spawnPlanRows(d, week, knock, prefs, today)
+  const { fit, spares, ...tot } = spawnPlanTotals(rows, d.practice)
   const late = (day: string | null) => (day && day < today ? 'warn' : '')
 
   return (
@@ -1155,7 +1099,7 @@ function Label({ l }: { l: LabelData }) {
         <div className="xl-code">{l.code}</div>
         <div>{l.line1}</div>
         <div>{l.line2}</div>
-        <div className="xl-brand">MY/CO/L // NEGRA BAY</div>
+        <div className="xl-brand">MY/CO/L // BLACK FLAG FUNGI</div>
       </div>
     </div>
   )

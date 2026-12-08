@@ -1,21 +1,17 @@
 import { useMemo, useState } from 'react'
-import { addMonths, breakEven, cashFlow, lineLabel, monthOf, pnlMonth, type PnlRow } from '../../lib/money'
+import { addMonths, breakEven, monthOf, pnlMonth, type PnlRow } from '../../lib/money'
 import { avgKgPerBlock } from '../../lib/kgblock'
-import { calendar } from '../../lib/compliance'
-import { useTable } from '../../store/StoreContext'
-import type { ComplianceItem, Filing } from '../../lib/compliance'
 import type { Farm } from '../data'
-import { useNav } from '../nav/route'
 import { sectionById } from '../nav/dailyMap'
-import { Btn, Card, Kpi, crc, crcShort, monthLong, monthShort, dayShort, Empty } from '../ui/kit'
+import { Card, Kpi, crc, crcShort, monthLong, monthShort } from '../ui/kit'
 import { ChartTools, MiniTable, PairChart } from '../ui/charts'
 import { Page } from '../ui/page'
 import { IconBtn } from '../ui/kit'
-import { plain } from '../plain'
+import { moneyLine } from '../plain'
 
 const MONEY = sectionById('money')
 
-function MonthStep({ month, setMonth, max }: { month: string; setMonth: (m: string) => void; max: string }) {
+export function MonthStep({ month, setMonth, max }: { month: string; setMonth: (m: string) => void; max: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <IconBtn name="back" label="Month before" onClick={() => setMonth(addMonths(month, -1))} />
@@ -28,7 +24,7 @@ function MonthStep({ month, setMonth, max }: { month: string; setMonth: (m: stri
 function Lines({ rows, head }: { rows: PnlRow[]; head: string }) {
   const shown = rows.filter((r) => r.actual || r.budget)
   if (!shown.length) return <p className="small muted">No {head.toLowerCase()} this month.</p>
-  return <MiniTable head={[head, 'Actual', 'Budget', 'Better (+) or worse (−)']} rows={shown.map((r) => [plain(r.label), crc(r.actual), r.budget ? crc(r.budget) : '-', r.budget ? `${r.better >= 0 ? '+' : '−'}${crc(Math.abs(r.better))}` : '-'])} />
+  return <MiniTable head={[head, 'Actual', 'Budget', 'Better (+) or worse (−)']} rows={shown.map((r) => [moneyLine(r.line, r.label), crc(r.actual), r.budget ? crc(r.budget) : '-', r.budget ? `${r.better >= 0 ? '+' : '−'}${crc(Math.abs(r.better))}` : '-'])} />
 }
 
 export function Pnl({ f }: { f: Farm }) {
@@ -65,62 +61,6 @@ export function Pnl({ f }: { f: Farm }) {
           <Lines rows={p.costs} head="Line" />
         </Card>
       </div>
-    </Page>
-  )
-}
-
-export function Cash({ f }: { f: Farm }) {
-  const nav = useNav()
-  const m = f.money
-  const now = monthOf(f.today)
-  const [table, setTable] = useState(false)
-  const cf = useMemo(() => cashFlow(m.cash, m.bud, m.settings.startMonth ?? now, f.today, m.settings.openingCash, m.settings.floorMonths), [m.cash, m.bud, m.settings, now, f.today])
-  const nowM = cf.months.find((x) => x.basis === 'NOW')
-  const spending = useMemo(() => [...m.moves].sort((a, b) => b.day.localeCompare(a.day)).slice(0, 12), [m.moves])
-  return (
-    <Page title="Cash flow" sub="Cash in and out each month. Months to come use the budget." actions={<Btn kind="primary" onClick={() => nav.open('spend')}>Spending</Btn>}>
-      <div className="d-grid kpi">
-        <Kpi label="Cash now" value={crcShort(nowM?.end ?? cf.opening)} color={MONEY.color} sentence="End of this month so far." up={(nowM?.end ?? cf.opening) < cf.floor ? false : null} />
-        <Kpi label="Lowest point ahead" value={cf.low ? crcShort(cf.low.end) : '-'} color={cf.low && cf.low.end < cf.floor ? '#B42318' : MONEY.color} sentence={cf.low ? monthLong(cf.low.month) : 'No months ahead.'} />
-        <Kpi label="Cash floor" value={crcShort(cf.floor)} color={MONEY.color} sentence={`${m.settings.floorMonths} months of running costs.`} />
-      </div>
-      <Card title="Money in and out by month" right={<ChartTools asTable={table} onTable={setTable} csv={{ name: 'cash-flow', rows: [['Month', 'Basis', 'In (CRC)', 'Out (CRC)', 'Cash at month end (CRC)'], ...cf.months.map((x) => [x.month, x.basis, Math.round(x.cashIn), Math.round(x.cashOut), Math.round(x.end)])] }} />}>
-        {table ? (
-          <MiniTable head={['Month', 'In', 'Out', 'Cash at end']} rows={cf.months.map((x) => [`${monthLong(x.month)}${x.basis === 'PLAN' ? ' (plan)' : ''}`, crc(x.cashIn), crc(x.cashOut), crc(x.end)])} />
-        ) : (
-          <PairChart labels={cf.months.map((x) => monthShort(x.month))} a={cf.months.map((x) => x.cashIn)} b={cf.months.map((x) => x.cashOut)} aName="Money in" bName="Money out" color={MONEY.color} fmt={crcShort} label="Money in and out by month, with cash at the end of each month" line={cf.months.map((x) => x.end)} lineName="Cash at month end" />
-        )}
-      </Card>
-      <Card title="Latest spending" right={<Btn sm kind="quiet" onClick={() => nav.toTerminal('cash')}>All of it in the Terminal</Btn>}>
-        {spending.length ? <MiniTable head={['Day', 'What for', 'Amount']} rows={spending.map((s) => [dayShort(s.day), plain(lineLabel(s.line)), crc(s.amount_crc)])} /> : <Empty text="No spending logged yet." action="Spending" onAction={() => nav.open('spend')} />}
-      </Card>
-    </Page>
-  )
-}
-
-export function Tax({ f }: { f: Farm }) {
-  const nav = useNav()
-  const filings = useTable<Filing>('tax_filings')
-  const items = useTable<ComplianceItem>('compliance_items')
-  const rows = useMemo(() => calendar({ today: f.today, filings, items, aheadDays: 120 }), [f.today, filings, items])
-  const tone = (s: string) => (s === 'OVERDUE' ? 'var(--d-alarm)' : s === 'TODAY' || s === 'SOON' ? 'var(--d-soon)' : s === 'FILED' ? 'var(--d-good)' : 'var(--d-muted)')
-  const word: Record<string, string> = { FILED: 'Filed', OVERDUE: 'Late', TODAY: 'Due today', SOON: 'Due soon', LATER: 'Later' }
-  return (
-    <Page title="Tax calendar" sub="Returns, permits and renewals for the next four months. Filing late costs a fine even with nothing to pay." actions={<Btn kind="outline" onClick={() => nav.toTerminal('tax')}>Mark filed in the Terminal</Btn>}>
-      <Card flush>
-        <div className="d-list">
-          {rows.map((r) => (
-            <div key={r.key} className="d-row" style={{ padding: '10px 16px' }}>
-              <span className="main">
-                <b>{plain(r.name)}</b>
-                <small>Due {dayShort(r.due)}{r.left > 0 && r.state !== 'FILED' ? `, in ${r.left} days` : ''}</small>
-              </span>
-              <span className="d-chip" style={{ color: tone(r.state), background: 'var(--d-surface-2)' }}>{word[r.state] ?? r.state}</span>
-            </div>
-          ))}
-          {!rows.length && <p className="muted" style={{ padding: 16 }}>Nothing due in the next four months.</p>}
-        </div>
-      </Card>
     </Page>
   )
 }

@@ -3,7 +3,7 @@
 // The "noise" on boot and idle screens is made of these codes, never nonsense.
 
 export const STATION = {
-  company: 'NEGRA BAY BIOLOGICS',
+  company: 'BLACK FLAG FUNGI',
   station: 'TALAMANCA STATION',
   place: 'PLAYA NEGRA // LIMON // CR',
   system: 'MY/CO/L',

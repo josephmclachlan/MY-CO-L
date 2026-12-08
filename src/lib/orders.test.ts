@@ -745,3 +745,33 @@ describe("Catawba's picking windows (Joseph, 9 Nov 2026: Catawba is the baseline
     expect(real.ROOM_DAYS_OTHER.pick).toBe(5)
   })
 })
+
+describe('order plan sums shared by both faces', () => {
+  it('blocksForOrders: kilos per species, blocks needed, flagged short against the crop plan', async () => {
+    const { blocksForOrders, orderLines: ol } = await import('./orders')
+    const orders = [order('a', 'CAFE', { species_key: 'blue-oyster', kg: 4, start_on: '2026-11-02' }), order('b', 'SODA', { species_key: 'blue-oyster', kg: 2, start_on: '2026-11-02' }), order('c', 'SHOP', { species_key: 'lions-mane', kg: 3, form: 'dried', start_on: '2026-11-02' })]
+    const lines = ol(orders, [], '2026-11-09')
+    const rows = blocksForOrders(lines, [], 10, 5, (s) => (s === 'blue-oyster' ? 5 : null))
+    expect(rows.map((r) => r.species)).toEqual(['blue-oyster'])
+    expect(rows[0].kg).toBe(6)
+    // Catawba blue: kg per block from Catawba; blocks = ceil(6 / kgpb / 0.9) + 5% spare
+    const kpb = rows[0].fig.kgPerBlock as number
+    const withLoss = Math.ceil(6 / kpb / 0.9 - 0.0005)
+    expect(rows[0].need?.total).toBe(withLoss + Math.round(withLoss * 0.05))
+    expect(rows[0].short).toBe((rows[0].need?.total ?? 0) > 5)
+  })
+  it('forecastGrid: first week adds picks; short when fresh orders exceed supply', async () => {
+    const { forecastGrid, orderLines: ol } = await import('./orders')
+    const weeks = [{ week: '2026-11-09', byKg: new Map([['blue-oyster', 3]]), totalKg: 3 }, { week: '2026-11-16', byKg: new Map([['blue-oyster', 8]]), totalKg: 8 }]
+    const o = [order('a', 'CAFE', { species_key: 'blue-oyster', kg: 5, start_on: '2026-11-02' })]
+    const g = forecastGrid(weeks, [ol(o, [], '2026-11-09'), ol(o, [], '2026-11-16')], new Map([['blue-oyster', 1]]))
+    expect(g.rows[0].cells.map((c) => [c.supplyKg, c.orderedKg, c.short])).toEqual([[4, 5, true], [8, 5, false]])
+    expect(g.totals).toEqual([4, 8])
+  })
+  it('linesByDay groups by delivery day, soonest first', async () => {
+    const { linesByDay, orderLines: ol } = await import('./orders')
+    const o = [order('a', 'A', { day_of_week: 5, start_on: '2026-11-02' }), order('b', 'B', { day_of_week: 2, start_on: '2026-11-02' }), order('c', 'C', { day_of_week: 5, start_on: '2026-11-02' })]
+    const g = linesByDay(ol(o, [], '2026-11-09'))
+    expect(g.map(([d, ls]) => [d, ls.length])).toEqual([['2026-11-10', 1], ['2026-11-13', 2]])
+  })
+})

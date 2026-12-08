@@ -42,6 +42,8 @@ describe('weekly harvest sheet', () => {
     expect(s.rows[0].total).toBe(23.5)
     expect(s.rows[0].avg4).toBeCloseTo(23.5 / 4)
     expect(s.totals).toEqual([0, 0, 15.5, 11])
+    expect(s.grand).toBe(26.5)
+    expect(s.avg4).toBeCloseTo(26.5 / 4)
   })
 })
 
@@ -54,6 +56,9 @@ describe('weekly knock chart', () => {
     expect(bo.expectedKg).toBeCloseTo(63)
     expect(s.rows.find((r) => r.species === 'chestnut')!.expectedKg).toBeUndefined()
     expect(s.totals).toEqual([30, 50])
+    expect(s.grand).toBe(80)
+    expect(s.avg4).toBe(40)
+    expect(s.expectedKg).toBeCloseTo(63)
   })
 })
 
@@ -123,11 +128,12 @@ describe('hours per task', () => {
     expect(r.rows[0].task).toBe('knock')
     expect(r.byPerson).toEqual([{ person: 'JM', hours: 12 }, { person: 'ANA', hours: 2 }])
   })
-  it('rounds a timer to 3 minutes, never below 0.05 h', () => {
+  it('rounds a timer to the nearest quarter hour, never below a quarter (Joseph, 6 Dec 2026)', () => {
     expect(timerHours(0, 90 * 60000)).toBe(1.5)
-    expect(timerHours(0, 10 * 60000)).toBe(0.15)
-    expect(timerHours(0, 30000)).toBe(0.05)
-    expect(timerHours(1000, 0)).toBe(0.05)
+    expect(timerHours(0, 10 * 60000)).toBe(0.25)
+    expect(timerHours(0, 38 * 60000)).toBe(0.75)
+    expect(timerHours(0, 30000)).toBe(0.25)
+    expect(timerHours(1000, 0)).toBe(0.25)
   })
 })
 

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 // Daily's component kit (spec 4.6). Every control is drawn by the app: no system select, date, time or
 // number pickers anywhere (the iPhone wheel rule). daily.test.ts scans src/daily for them.
 
@@ -188,6 +189,23 @@ export function Check({ on, onChange, label }: { on: boolean; onChange: (v: bool
   )
 }
 
+/** A tick box with its words beside it, the whole row tappable. */
+export function CheckRow({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} className={`d-checkrow${on ? ' on' : ''}`} onClick={() => onChange(!on)}>
+      <span className="d-check" aria-hidden>
+        <span className="box">
+          <Icon name="check" size={16} stroke={3} />
+        </span>
+      </span>
+      <span className="t">
+        <span>{label}</span>
+        {sub && <span className="small muted">{sub}</span>}
+      </span>
+    </button>
+  )
+}
+
 // ---------- overlay: centred dialog on a computer, bottom sheet on a phone ----------
 
 export function Overlay({ title, onClose, children, foot, narrow, full, head }: { title: string; onClose: () => void; children: ReactNode; foot?: ReactNode; narrow?: boolean; full?: boolean; head?: ReactNode }) {
@@ -224,7 +242,10 @@ export function Overlay({ title, onClose, children, foot, narrow, full, head }: 
       before?.focus?.({ preventScroll: true })
     }
   }, [])
-  return (
+  // Drawn at the root of Daily, not inside the page: a page's entry animation makes "fixed" relative to the page,
+  // which left the scrim short and the phone sheet off screen on long pages.
+  const host = typeof document === 'undefined' ? null : document.querySelector('.dly .d-main') ?? document.querySelector('.dly')
+  const node = (
     <div className="d-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} className={`d-dialog${narrow ? ' narrow' : ''}${full ? ' full' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         {head ?? (
@@ -243,6 +264,7 @@ export function Overlay({ title, onClose, children, foot, narrow, full, head }: 
       </div>
     </div>
   )
+  return host ? createPortal(node, host) : node
 }
 
 // ---------- list picker (replaces every select) ----------
@@ -374,10 +396,14 @@ export function Calendar({ value, onPick, max, min, today }: { value: string; on
     </div>
   )
 }
-export function DayField({ label, value, onChange, today, max, hint }: { label: string; value: string; onChange: (d: string) => void; today: string; max?: string; hint?: string }) {
+export function DayField({ label, value, onChange, today, max, min, hint, quick }: { label: string; value: string; onChange: (d: string) => void; today: string; max?: string; min?: string; hint?: string; /** Quick-pick days in place of Today and Yesterday (a day to plan ahead for). */ quick?: { label: string; day: string }[] }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const yest = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10)
+  const days = quick ?? [
+    { label: 'Today', day: today },
+    { label: 'Yesterday', day: yest },
+  ]
   return (
     <Field label={label} id={id} hint={hint}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -387,19 +413,11 @@ export function DayField({ label, value, onChange, today, max, hint }: { label: 
             <b style={{ fontWeight: 600 }}>{relDay(value, today) === 'Today' ? `Today, ${dayShort(value)}` : dayLong(value)}</b>
           </span>
         </button>
-        <Segmented
-          label="Quick day"
-          value={value === today ? 't' : value === yest ? 'y' : 'x'}
-          options={[
-            { id: 't', label: 'Today' },
-            { id: 'y', label: 'Yesterday' },
-          ]}
-          onPick={(v) => onChange(v === 't' ? today : yest)}
-        />
+        <Segmented label="Quick day" value={value} options={days.map((q) => ({ id: q.day, label: q.label }))} onPick={(v) => onChange(v)} />
       </div>
       {open && (
         <Overlay title={label} onClose={() => setOpen(false)} narrow>
-          <Calendar value={value} today={today} max={max} onPick={(d) => (onChange(d), setOpen(false))} />
+          <Calendar value={value} today={today} max={max} min={min} onPick={(d) => (onChange(d), setOpen(false))} />
         </Overlay>
       )}
     </Field>

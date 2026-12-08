@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useApp } from '../../settings/AppContext'
+import { useRole } from '../../settings/RoleContext'
 import { useSync, useUndo, type LampState } from '../../store/StoreContext'
-import { SECTIONS, pagesOf, sectionById, type SectionId } from '../nav/dailyMap'
+import { SECTIONS, ownerOnly, pagesOf, sectionById, type SectionId } from '../nav/dailyMap'
 import { useNav } from '../nav/route'
 import { Icon } from '../ui/icons'
 import { Btn, Segmented, secStyle, usePhone, Overlay } from '../ui/kit'
@@ -17,7 +18,7 @@ export const LAMP_WORDS: Record<LampState, string> = {
   WAITING: 'Saved on this device. Will sync when online.',
   CONFLICT: 'Saved. Two edits clashed: see Edit history.',
   OFFLINE: 'Saved on this device. Will sync when online.',
-  LOCKED: 'Locked. Unlock in the Terminal.',
+  LOCKED: 'Not signed in. Nothing shows until you sign in.',
   'NOT SAVED': 'Not saving: this browser blocks storage.',
 }
 const LAMP_COLOR: Record<LampState, string> = { LOCAL: '#14603B', SYNCED: '#14603B', WAITING: '#7A4300', CONFLICT: '#B42318', OFFLINE: '#7A4300', LOCKED: '#B42318', 'NOT SAVED': '#B42318' }
@@ -47,10 +48,16 @@ export function GloveSwitch() {
 function Rail({ farm }: { farm: Farm }) {
   const nav = useNav()
   const here = nav.section.id
-  const sections = SECTIONS.filter((s) => s.id !== 'settings')
+  const staff = useRole().role === 'staff'
+  const sections = SECTIONS.filter((s) => s.id !== 'settings' && (!staff || s.id === 'today' || pagesOf(s.id).some((p) => !ownerOnly(p.station))))
   const settings = sectionById('settings')
+  // Keep the open page in sight when the rail is taller than the window.
+  useEffect(() => {
+    const el = document.querySelector('.dly .d-rail-list [aria-current="page"]')
+    if (el && 'scrollIntoView' in el) (el as HTMLElement).scrollIntoView({ block: 'nearest' })
+  }, [nav.page])
   const Sub = ({ id }: { id: SectionId }) => {
-    const pages = pagesOf(id).filter((p) => p.station !== 'today')
+    const pages = pagesOf(id).filter((p) => p.station !== 'today' && !(staff && ownerOnly(p.station)))
     let grp: string | undefined
     return (
       <div className="d-subnav" style={secStyle(sectionById(id))}>
@@ -61,7 +68,6 @@ function Rail({ farm }: { farm: Farm }) {
               {head && <span className="grp eyebrow">{head}</span>}
               <button type="button" className={nav.page === p.station ? 'on' : ''} aria-current={nav.page === p.station ? 'page' : undefined} onClick={() => nav.go(p.station)}>
                 {p.title}
-                {p.tier === 'B' && <span className="tier" title="Opens in the Terminal">↗</span>}
               </button>
             </div>
           )
@@ -78,6 +84,7 @@ function Rail({ farm }: { farm: Farm }) {
           <span>Black Flag Fungi</span>
         </span>
       </div>
+      <div className="d-rail-list">
       {sections.map((s) => {
         const b = farm.badges.get(s.id)
         const on = here === s.id
@@ -94,6 +101,7 @@ function Rail({ farm }: { farm: Farm }) {
           </div>
         )
       })}
+      </div>
       <div className="d-rail-foot">
         <button type="button" className={`d-nav${here === 'settings' ? ' on' : ''}`} onClick={() => nav.go('sec:settings')}>
           <span className="d-ico-tile" style={{ background: settings.color }}>
@@ -172,7 +180,7 @@ function MoreSheet({ farm, onClose }: { farm: Farm; onClose: () => void }) {
       {q.trim() ? (
         <div className="d-list" style={{ marginTop: 10 }}>
           {found.map((f) => (
-            <button key={f.key} type="button" className="d-row" onClick={() => (f.ask ? (onClose(), nav.toTerminal('ask')) : f.page && go(f.page))}>
+            <button key={f.key} type="button" className="d-row" onClick={() => (f.ask ? (onClose(), nav.go('ask', `q:${q.trim()}`)) : f.key === 'all' ? (onClose(), nav.go('search', `q:${q.trim()}`)) : f.page && go(f.page))}>
               <span className="main">
                 <b>{f.title}</b>
                 <small>{f.sub}</small>

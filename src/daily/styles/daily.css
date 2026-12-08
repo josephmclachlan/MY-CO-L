@@ -104,7 +104,7 @@
   border-right: 1px solid var(--d-line);
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  overflow: hidden;
   padding: 18px 12px 14px;
   gap: 2px;
 }
@@ -217,11 +217,6 @@
   box-shadow: inset 2px 0 0 var(--d-sec);
   background: var(--d-sec-tint);
 }
-.dly .d-subnav .tier {
-  font-size: 11px;
-  color: var(--d-faint);
-  margin-left: auto;
-}
 .dly .d-rail-foot {
   margin-top: auto;
   padding: 12px 6px 0;
@@ -328,6 +323,13 @@
 .dly .d-search {
   position: relative;
   width: min(440px, 40vw);
+  min-width: 200px;
+  flex: 0 1 auto;
+}
+/* On a tablet the page title keeps its words; the search box gives way first. */
+@media (max-width: 1180px) {
+  .dly .d-top .title { flex: 0 1 auto; }
+  .dly .d-search { width: auto; flex: 1 1 200px; max-width: 440px; margin-left: auto; }
 }
 .dly .d-search .box {
   display: flex;
@@ -509,8 +511,9 @@
 .dly .d-card-head h2 {
   font-size: 18px;
   line-height: 24px;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  /* A title keeps room for a few words; tools that do not fit beside it drop to the next line on a phone. */
+  min-width: min(100%, 13em);
 }
 .dly .d-grid {
   display: grid;
@@ -575,6 +578,13 @@ button.d-kpi:hover {
   align-items: flex-end;
   gap: 10px;
   justify-content: space-between;
+}
+.dly .d-kpi .val > span:first-child {
+  white-space: nowrap;
+}
+.dly .d-kpi .val > svg {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .dly .d-kpi .sen {
   font-size: 13px;
@@ -1419,17 +1429,29 @@ button.d-kpi:hover {
   border-bottom: 1px solid var(--d-line-soft);
   vertical-align: middle;
 }
+.dly .d-table td.nm {
+  /* The name column keeps room for two or three words; the table scrolls sideways before it squeezes names. */
+  min-width: 9.5em;
+}
 .dly .d-table tr:last-child td {
   border-bottom: 0;
 }
 .dly .d-table .r {
   text-align: right;
+  white-space: nowrap;
 }
 .dly .d-table tbody tr.click {
   cursor: pointer;
 }
 .dly .d-table tbody tr.click:hover {
   background: var(--d-surface-2);
+}
+/* The Terminal's keyboard row fill (dark phosphor) must not leak into Daily. */
+.dly tr[tabindex]:focus-visible,
+.dly li[tabindex]:focus-visible {
+  background: var(--d-surface-2);
+  outline: 2px solid var(--d-ink);
+  outline-offset: -2px;
 }
 .dly .d-rcards {
   display: flex;
@@ -1483,8 +1505,9 @@ button.d-kpi:hover {
   border-radius: 12px;
   padding: 16px;
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  align-items: stretch;
   text-align: left;
   min-height: 84px;
   transition: border-color 0.2s, transform 0.15s;
@@ -1495,11 +1518,11 @@ button.d-kpi:hover {
   transform: translateY(-1px);
 }
 .dly .d-pagecard .t {
-  flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 .dly .d-pagecard b {
   font-weight: 650;
@@ -1757,4 +1780,2290 @@ html.glove .dly .d-row {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* table toolbar: filter box, count, export, on one line */
+.dly .d-table-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  min-height: 36px;
+}
+.dly .d-table-tools .d-input {
+  max-width: 260px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+/* the section list scrolls on short screens; Settings and the version switch stay in view */
+.dly .d-rail-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+/* phone: the last row's button must clear the floating Log button */
+.dly.phone .d-page {
+  padding-bottom: 150px;
+}
+
+/* phone: the back link sits where the section name is, so the title keeps the full width */
+.dly .d-backlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  min-height: 32px;
+  margin-left: -4px;
+  padding: 0 6px 0 2px;
+  border-radius: 6px;
+  color: var(--d-sec-deep);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.dly .d-backlink:active {
+  background: var(--d-sec-tint);
+}
+
+/* week switcher (orders, price list) */
+.dly .d-weekbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dly .d-weekbar .wk {
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  text-align: center;
+}
+.dly .d-weekbar .wk small {
+  font-size: 12px;
+  color: var(--d-muted);
+}
+/* pack and deliver: one block per delivery day */
+.dly .d-dayblock + .d-dayblock {
+  margin-top: 16px;
+}
+.dly .d-dayhead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--d-line);
+}
+.dly .d-dayhead b {
+  font-size: 15px;
+}
+.dly .d-dayhead .small {
+  flex: 1;
+}
+.dly .d-packline {
+  flex-wrap: wrap;
+}
+/* buyer share bars with the cap as a tick */
+.dly .d-sharerow {
+  display: grid;
+  grid-template-columns: minmax(90px, 180px) 1fr 44px 96px;
+  align-items: center;
+  gap: 10px;
+}
+.dly .d-sharerow .nm {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dly .d-sharerow .bar {
+  position: relative;
+  height: 10px;
+  background: var(--d-sunken);
+  border-radius: 5px;
+}
+.dly .d-sharerow .bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 5px;
+}
+.dly .d-sharerow .bar em {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--d-ink);
+}
+.dly.phone .d-sharerow {
+  grid-template-columns: minmax(70px, 110px) 1fr 40px;
+}
+.dly.phone .d-sharerow > .small {
+  display: none;
+}
+
+/* trace: the chain as a vertical line of steps */
+.dly .d-chain {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.dly .d-chain-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 12px;
+  padding: 0 0 12px 22px;
+}
+.dly .d-chain-step::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--d-sec);
+}
+.dly .d-chain-step::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 17px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--d-line-strong);
+}
+.dly .d-chain-step.last::after {
+  display: none;
+}
+.dly .d-chain-step .k {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d-ink-2);
+}
+.dly.phone .d-chain-step {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+.dly .d-recall-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--d-line);
+}
+
+/* photos on a record */
+.dly .d-photos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dly .d-photos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dly .d-photos-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.dly .d-thumb {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 1px solid var(--d-line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--d-surface-2);
+  cursor: pointer;
+}
+.dly .d-thumb.on {
+  outline: 2px solid var(--d-sec);
+  outline-offset: 1px;
+}
+.dly .d-thumb img,
+.dly .d-photo-big img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.dly .d-photo-big {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dly .d-photo-big img {
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--d-sunken);
+}
+
+/* sheets: stacked content, notes, wrapped chip buttons, plain bullet lists */
+.dly .d-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dly .d-note-soon {
+  background: color-mix(in srgb, var(--d-soon) 12%, var(--d-surface));
+  border-left: 3px solid var(--d-soon);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.dly .d-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.dly .d-bullets {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* facts with long money figures: as many columns as fit */
+.dly .d-facts.wide {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+/* budget: how much of a line is used */
+.dly .d-meter {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--d-surface-2);
+  margin-top: 6px;
+  overflow: hidden;
+  max-width: 260px;
+}
+.dly .d-meter i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+.dly .d-row.d-total {
+  background: var(--d-surface-2);
+}
+/* a card of number fields, two across when there is room */
+.dly .d-formgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px 16px;
+}
+/* what-if: one species with its mix and price */
+.dly .d-wi-sp {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--d-line-soft);
+}
+.dly .d-wi-sp:first-child {
+  border-top: 0;
+}
+.dly .d-wi-sp .who {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding-top: 4px;
+}
+.dly .d-wi-sp .who > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dly .d-wi-sp small {
+  font-size: 13px;
+}
+.dly.phone .d-wi-sp {
+  grid-template-columns: 1fr 1fr;
+}
+.dly.phone .d-wi-sp .who {
+  grid-column: 1 / -1;
+}
+/* income goal: one tile per household scenario */
+.dly .d-goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.dly .d-goal {
+  border: 1px solid var(--d-line);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--d-surface);
+}
+.dly .d-goal .name {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--d-muted);
+}
+.dly .d-goal .big {
+  font-family: var(--d-num);
+  font-size: 26px;
+}
+
+/* labour timer */
+.dly .d-timer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dly .d-timer > .big {
+  font-family: var(--d-num);
+  font-size: 40px;
+  line-height: 1;
+  color: var(--d-sec);
+}
+.dly .d-timer > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 160px;
+}
+.dly .d-timer > .muted {
+  flex: 1;
+  min-width: 200px;
+}
+.dly .d-timer-btns {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+/* a quiet disclosure for notes nobody needs every day */
+.dly .d-more {
+  margin-top: 12px;
+}
+.dly .d-more summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--d-muted);
+}
+.dly .d-more[open] summary {
+  margin-bottom: 8px;
+}
+
+/* price book: a tappable price beside a species */
+.dly .d-pricecell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 96px;
+  padding: 6px 10px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: var(--d-surface);
+}
+.dly button.d-pricecell:hover {
+  border-color: var(--d-line-strong);
+}
+.dly span.d-pricecell {
+  border-color: transparent;
+}
+.dly .d-pricecell small {
+  font-size: 11px;
+  color: var(--d-muted);
+}
+.dly.phone .d-pricecell {
+  min-width: 78px;
+  padding: 4px 8px;
+}
+
+/* Steam cooks: the verdict line and the list of checks */
+.dly .d-verdict {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dly .d-judges {
+  display: flex;
+  flex-direction: column;
+}
+.dly .d-judge {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--d-line-soft);
+}
+.dly .d-judge:first-child {
+  border-top: 0;
+}
+.dly .d-judge .body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dly .d-judge .d-chip,
+.dly .d-judge .d-tag {
+  flex: none;
+}
+.dly .d-checkrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  padding: 2px 8px 2px 0;
+  border: 0;
+  border-top: 1px solid var(--d-line-soft);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.dly .d-checkrow:first-child {
+  border-top: 0;
+}
+.dly .d-checkrow:hover {
+  background: var(--d-surface-2);
+}
+.dly .d-checkrow .t {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dly .d-checkrow.on .d-check .box {
+  background: var(--d-ink);
+  border-color: var(--d-ink);
+  color: #fff;
+}
+
+/* Label and value rows (a run's every column) */
+.dly .d-kv {
+  display: flex;
+  flex-direction: column;
+}
+.dly .d-kv > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 7px 0;
+  border-top: 1px solid var(--d-line-soft);
+}
+.dly .d-kv > div:first-child {
+  border-top: 0;
+}
+.dly .d-kv > div > span {
+  color: var(--d-ink-2);
+  min-width: 0;
+}
+.dly .d-kv > div > b {
+  font-family: var(--d-num);
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* button rows */
+.dly .d-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* run planner: one species line with its stepper */
+.dly .d-planrow {
+  flex-wrap: wrap;
+  padding: 10px 14px;
+}
+.dly .d-planrow .ctl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.dly .d-planrow .share {
+  min-width: 36px;
+  text-align: right;
+}
+.dly.phone .d-planrow .ctl {
+  width: 100%;
+  justify-content: space-between;
+}
+
+/* steam cart: 6 levels of 25 */
+.dly .d-cart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: var(--d-surface-2);
+}
+.dly .d-cart .lv {
+  display: grid;
+  grid-template-columns: repeat(25, 1fr);
+  gap: 3px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--d-line-strong);
+}
+.dly .d-cart i {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--d-line);
+}
+.dly .d-cart i.on {
+  background: var(--d-sec);
+}
+
+/* room fit */
+.dly .d-roomfit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dly .d-roomfit .hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dly .d-roomfit .bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--d-sunken);
+  overflow: hidden;
+}
+.dly .d-roomfit .bar i {
+  display: block;
+  height: 100%;
+}
+
+/* pull: blocks in the split against what orders need */
+.dly .d-pull {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.dly .d-pull .nm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dly .d-pull .bars {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--d-sunken);
+}
+.dly .d-pull .bars i.have {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: var(--d-sec);
+}
+.dly .d-pull .bars em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--d-ink);
+}
+
+/* a link-looking button inside text */
+.dly .d-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--d-sec-deep, var(--d-ink));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* lab family tree */
+.dly .d-tree-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 6px;
+}
+.dly .d-tree .ln {
+  fill: none;
+  stroke: var(--d-line-strong);
+  stroke-width: 1.5;
+}
+.dly .d-tree .nd {
+  cursor: pointer;
+}
+.dly .d-tree .nd.root {
+  cursor: default;
+}
+.dly .d-tree .nd .box {
+  fill: var(--d-surface);
+  stroke: var(--d-line-strong);
+  stroke-width: 1;
+}
+.dly .d-tree .nd:hover .box,
+.dly .d-tree .nd:focus .box {
+  stroke: var(--d-sec);
+  stroke-width: 2;
+}
+.dly .d-tree .nd.root .box {
+  fill: var(--d-sec-tint);
+  stroke: var(--d-sec);
+}
+.dly .d-tree .nd.old .box {
+  fill: var(--d-soon-tint);
+  stroke: var(--d-soon);
+}
+.dly .d-tree .nd.over .box,
+.dly .d-tree .nd.contam .box {
+  fill: var(--d-alarm-tint);
+  stroke: var(--d-alarm);
+}
+.dly .d-tree .nd.spent .box {
+  stroke-dasharray: 4 3;
+  fill: var(--d-surface-2);
+}
+.dly .d-tree .nd.spent text {
+  fill: var(--d-muted);
+}
+.dly .d-tree .tag {
+  fill: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+  font-family: var(--d-num);
+}
+.dly .d-tree .t1 {
+  fill: var(--d-ink);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.dly .d-tree .t2 {
+  fill: var(--d-muted);
+  font-size: 11px;
+}
+.dly .d-tree .x {
+  stroke: var(--d-alarm);
+  stroke-width: 2;
+}
+
+/* lab: stage tiles and QR labels */
+.dly .d-stagetile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: var(--d-surface);
+}
+.dly .d-qrsheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.d-qrlabel {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 64mm;
+  max-width: 100%;
+  height: 32mm;
+  padding: 2mm 3mm;
+  box-sizing: border-box;
+  border: 1px dashed #c9cfcb;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  font: 9px/1.3 Inter, system-ui, sans-serif;
+  overflow: hidden;
+}
+.d-qrlabel svg {
+  width: 24mm;
+  height: 24mm;
+  flex: none;
+}
+.d-qrlabel > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.d-qrlabel b {
+  font-size: 10.5px;
+}
+.d-qrlabel em {
+  font-style: normal;
+  font-size: 7px;
+  color: #666;
+  margin-top: 2px;
+}
+/* Printing a sheet: the sheet is put at the root only while printing, and then it is the only thing printed.
+   Any other print (a page as it stands) is left alone. */
+.d-print-labels,
+.d-print-sheet {
+  display: none;
+}
+@media print {
+  body:has(> .d-print-labels) > *:not(.d-print-labels),
+  body:has(> .d-print-sheet) > *:not(.d-print-sheet) {
+    display: none !important;
+  }
+  /* The Terminal's own print rules hide everything at the root that is not .cook-print, so both sheets carry it too. */
+  .d-print-labels,
+  .d-print-labels.cook-print {
+    display: flex !important;
+    flex-wrap: wrap;
+  }
+  .d-print-sheet,
+  .d-print-sheet.cook-print {
+    display: block !important;
+    font: 11pt/1.45 'Inter', system-ui, sans-serif;
+    color: #000;
+  }
+  .d-print-sheet h1 {
+    font-size: 18pt;
+    margin: 0 0 4pt;
+  }
+  .d-print-sheet h2 {
+    font-size: 12.5pt;
+    margin: 12pt 0 4pt;
+    border-bottom: 1px solid #000;
+  }
+  .d-print-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .d-print-sheet td {
+    padding: 3pt 4pt;
+    border-bottom: 1px solid #ccc;
+    vertical-align: top;
+  }
+  .d-print-sheet td:last-child {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .d-print-sheet ol {
+    margin: 2pt 0 6pt 16pt;
+    padding: 0;
+  }
+  .d-print-sheet section {
+    break-inside: avoid;
+  }
+  .d-print-labels .d-qrlabel {
+    border: 1px dotted #bbb;
+    border-radius: 0;
+    break-inside: avoid;
+  }
+  @page {
+    margin: 8mm;
+  }
+}
+
+/* lab: intake steps and T/E test rows */
+.dly .d-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dly .d-steps li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--d-sunken);
+}
+.dly .d-steps li > span:nth-child(2) {
+  flex: 1 1 220px;
+}
+.dly .d-steps li.done {
+  background: transparent;
+  color: var(--d-ink-2);
+}
+.dly .d-steps .tick {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--d-sec);
+  color: var(--d-sec-deep);
+  font-weight: 600;
+  font-size: 13px;
+  flex: none;
+}
+.dly .d-steps li.done .tick {
+  background: var(--d-good);
+  border-color: var(--d-good);
+  color: #fff;
+}
+.dly .d-testrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--d-line);
+  border-left: 4px solid var(--d-line);
+  border-radius: 8px;
+}
+.dly .d-testrow.pending {
+  border-left-color: var(--d-soon);
+}
+.dly .d-testrow.pass {
+  border-left-color: var(--d-good);
+}
+.dly .d-testrow.fail {
+  border-left-color: var(--d-ink-2);
+}
+
+/* lab: spawn planner */
+.dly .d-planbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+}
+.dly .d-planbar > * {
+  flex: 0 1 300px;
+}
+.dly .d-planbar > p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+.dly .d-chain {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.dly .d-daylist {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dly .d-daylist h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.dly .d-daylist section.past h4 {
+  color: var(--d-soon);
+}
+.dly .d-daylist section.done h4 {
+  color: var(--d-ink-2);
+}
+.dly .d-steprow {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 8px 10px;
+  border-left: 4px solid var(--d-sec);
+  border-radius: 6px;
+  background: var(--d-sunken);
+  margin-bottom: 6px;
+}
+.dly .d-steprow > .small {
+  grid-column: 2;
+}
+.dly .d-steprow.covered {
+  border-left-color: var(--d-line);
+  background: transparent;
+  color: var(--d-ink-2);
+}
+.dly .d-steprow.late {
+  border-left-color: var(--d-soon);
+  background: var(--d-soon-tint);
+}
+.dly .d-steprow.knock {
+  border-left-color: var(--d-good);
+}
+
+/* a long chip inside a phone card wraps instead of running into the next field */
+.dly .d-rcards .d-chip {
+  height: auto;
+  min-height: 26px;
+  max-width: 100%;
+  white-space: normal;
+  padding: 4px 10px;
+  line-height: 1.3;
+}
+
+/* farm: a power cut in progress (a real alarm: red) */
+.dly .d-livecut {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1.5px solid var(--d-alarm);
+  border-radius: 12px;
+  background: var(--d-alarm-tint);
+}
+.dly .d-livecut-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.dly .d-livecut-head b {
+  font-size: 20px;
+  color: var(--d-alarm);
+}
+
+/* farm: cleaning strip (last 4 weeks per room) */
+.dly .d-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 12px 0 8px;
+  max-width: 260px;
+}
+.dly .d-strip i {
+  display: block;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--d-sunken);
+}
+.dly .d-strip i.on {
+  background: var(--d-sec-tint);
+  box-shadow: inset 0 0 0 1.5px var(--d-sec);
+}
+.dly .d-strip i.deep {
+  background: var(--d-sec);
+}
+.dly .d-strip i.today {
+  box-shadow: inset 0 0 0 1.5px var(--d-ink-2);
+}
+
+/* today: checklist run */
+.dly .d-clmeter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--d-sunken);
+  overflow: hidden;
+}
+.dly .d-clmeter i {
+  display: block;
+  height: 100%;
+  background: var(--d-good);
+  transition: width 0.25s var(--d-ease);
+}
+.dly .d-cl {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dly .d-cl li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+}
+.dly .d-cl li.ok {
+  background: var(--d-good-tint);
+  border-color: transparent;
+}
+.dly .d-cl li.skip {
+  background: var(--d-soon-tint);
+  border-color: transparent;
+}
+.dly .d-cl-tick {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.dly .d-cl.readonly .d-cl-tick {
+  cursor: default;
+}
+.dly .d-cl-tick .n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--d-line-strong);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d-ink-2);
+  background: var(--d-surface);
+}
+.dly .d-cl li.ok .n {
+  background: var(--d-good);
+  border-color: var(--d-good);
+  color: #fff;
+}
+.dly .d-cl li.skip .n {
+  border-color: var(--d-soon);
+  color: var(--d-soon);
+}
+.dly .d-cl-tick .t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.4;
+  padding-top: 3px;
+}
+.dly .d-cl-tick small {
+  color: var(--d-ink-2);
+  font-size: 12.5px;
+}
+.dly .d-cl li.ok .d-cl-tick .t {
+  color: var(--d-ink-2);
+}
+.dly .d-cl-skip {
+  flex: none;
+  align-self: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--d-line);
+  border-radius: 8px;
+  background: var(--d-surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--d-ink-2);
+  cursor: pointer;
+}
+.dly .d-cl-skip.on {
+  border-color: var(--d-soon);
+  color: var(--d-soon);
+  font-weight: 600;
+}
+.dly .d-cl-why {
+  flex: 1 1 100%;
+  margin: 0 8px 8px 48px;
+}
+.dly.phone .d-cl-why {
+  margin-left: 8px;
+}
+.dly .d-subhead {
+  margin: 8px 0 -4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* farm: safety calendar (a LEAN safety cross: one square a day, Monday first) */
+.dly .d-cross {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  max-width: 340px;
+  margin-bottom: 10px;
+}
+.dly .d-cross b {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--d-faint);
+  text-align: center;
+}
+.dly .d-cross i {
+  display: block;
+  height: 22px;
+  border-radius: 4px;
+}
+.dly .d-cross i.clear,
+.dly .d-legend i.clear {
+  background: var(--d-good-tint);
+  box-shadow: inset 0 0 0 1px #b9dcc7;
+}
+.dly .d-cross i.event,
+.dly .d-legend i.event {
+  background: var(--d-soon-tint);
+  box-shadow: inset 0 0 0 1.5px var(--d-soon);
+}
+.dly .d-cross i.hurt,
+.dly .d-legend i.hurt {
+  background: #b4530a;
+}
+.dly .d-cross i.later {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--d-line);
+}
+.dly .d-cross i.today {
+  outline: 2px solid var(--d-ink);
+  outline-offset: 1px;
+}
+.dly .d-olist {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.dly .d-tel {
+  flex: none;
+  font-family: var(--d-num);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--d-sec-deep);
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--d-sec-tint);
+}
+.dly .d-advice {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--d-sunken);
+  color: var(--d-ink-2);
+}
+.dly .d-advice b {
+  color: var(--d-ink);
+  font-weight: 600;
+}
+.dly .d-advice ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
+/* ---------- climate ---------- */
+
+.dly .d-roomnow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.dly .d-roomnow:focus-visible {
+  outline: 2px solid var(--d-sec);
+  outline-offset: 4px;
+}
+.dly .d-roomnow .vals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  min-width: 0;
+}
+.dly .d-roomnow .v {
+  display: flex;
+  flex-direction: column;
+}
+.dly .d-roomnow .v b {
+  font-size: 26px;
+  white-space: nowrap;
+  line-height: 1.1;
+  font-weight: 600;
+}
+.dly .d-roomnow .v small {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--d-muted);
+}
+.dly .d-roomnow .v.out b,
+.dly .d-roomnow .v.out .whyv {
+  color: #b4530a;
+}
+.dly .d-roomnow .v.alarm b,
+.dly .d-roomnow .v.alarm .whyv {
+  color: var(--d-alarm);
+}
+.dly .d-roomnow .whyv {
+  font-weight: 600;
+}
+.dly .d-roomnow svg {
+  flex: none;
+  width: 96px;
+}
+
+.dly .d-cchart {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.dly .d-cchart.empty {
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  background: var(--d-surface-2);
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+}
+.dly .d-cchart svg {
+  display: block;
+  touch-action: pan-y;
+  overflow: visible;
+}
+.dly .d-cchart text {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 11px;
+  fill: var(--d-muted);
+}
+.dly .d-cchart .unit {
+  font-weight: 600;
+  fill: var(--d-faint);
+}
+.dly .d-cchart .ok {
+  fill: var(--d-good-tint);
+  opacity: 0.7;
+}
+.dly .d-cchart .grid {
+  stroke: var(--d-line-soft);
+}
+.dly .d-cchart .range {
+  fill: var(--d-sec);
+  opacity: 0.16;
+}
+.dly .d-cchart .lim {
+  stroke: var(--d-alarm);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: 0.7;
+}
+.dly .d-cchart .avg {
+  fill: none;
+  stroke: var(--d-sec);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.dly .d-cchart .pt {
+  fill: var(--d-surface);
+  stroke: var(--d-sec);
+  stroke-width: 2;
+}
+.dly .d-cchart .cursor {
+  stroke: var(--d-ink-2);
+  stroke-width: 1;
+}
+.dly .d-cchart .d-readout {
+  margin-bottom: 6px;
+}
+
+.dly .d-kv.d-kv-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 4px 0 10px;
+}
+.dly .d-kv.d-kv-row > div {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border-top: 0;
+  padding: 8px 10px;
+  background: var(--d-surface-2);
+  border-radius: 8px;
+}
+.dly .d-kv.d-kv-row > div > b {
+  text-align: left;
+  white-space: normal;
+}
+@media (max-width: 720px) {
+  .dly .d-kv.d-kv-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- power (breakers) ---------- */
+
+.dly .d-legs {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 6px;
+}
+.dly .d-leg .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.dly .d-legbar {
+  position: relative;
+  height: 14px;
+  border-radius: 99px;
+  background: var(--d-sunken);
+}
+.dly .d-legbar > i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  transform-origin: left;
+  transition: width 0.35s var(--d-ease), background 0.2s;
+}
+.dly .d-legbar > s {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--d-ink-2);
+  border-radius: 1px;
+}
+
+.dly .d-brks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.dly .d-brks.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dly .d-brk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--d-surface);
+  border: 1px solid var(--d-line);
+  border-left: 4px solid var(--d-line-strong);
+  border-radius: 10px;
+  padding: 4px 10px 4px 4px;
+}
+.dly .d-brk.on {
+  border-left-color: var(--d-sec);
+}
+.dly .d-brk .main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.dly .d-brk .main:hover {
+  background: var(--d-surface-2);
+}
+.dly .d-brk .slot {
+  flex: none;
+  min-width: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d-muted);
+}
+.dly .d-brk .name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dly .d-brk .name b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dly .d-brk .name small {
+  font-size: 12px;
+  color: var(--d-muted);
+}
+.dly .d-brk:not(.on) .name b {
+  color: var(--d-ink-2);
+}
+
+.dly .d-switch {
+  flex: none;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border-radius: 99px;
+  border: 0;
+  background: var(--d-line-strong);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.dly .d-switch > i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s var(--d-ease);
+}
+.dly .d-switch[aria-checked='true'] {
+  background: var(--d-sec);
+}
+.dly .d-switch[aria-checked='true'] > i {
+  transform: translateX(20px);
+}
+.dly .d-switch:focus-visible {
+  outline: 2px solid var(--d-sec);
+  outline-offset: 2px;
+}
+
+.dly .d-brkitems .it {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--d-line-soft);
+}
+.dly .d-brkitems .it > span:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dly .d-brkitems small {
+  font-size: 12px;
+  color: var(--d-muted);
+}
+.dly .d-brkitems .wedit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.dly .d-brkitems .wedit input {
+  width: 96px;
+  text-align: right;
+}
+
+/* ---------- rooms plan ---------- */
+
+.dly .d-planwrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .dly .d-planwrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dly .d-roompanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dly .d-plan {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 8px;
+}
+.dly .d-plan text {
+  font-family: 'Inter', system-ui, sans-serif;
+  text-anchor: middle;
+}
+.dly .d-plan .tag {
+  font-size: 10px;
+  fill: var(--d-faint);
+}
+.dly .d-plan .tag.start {
+  text-anchor: start;
+}
+.dly .d-plan .tag.end {
+  text-anchor: end;
+}
+.dly .d-plan .rack {
+  fill: var(--d-surface-2);
+  stroke: var(--d-line);
+}
+.dly .d-plan .inner {
+  fill: none;
+  stroke: var(--d-line-strong);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.dly .d-plan .door {
+  stroke: var(--d-surface);
+  stroke-width: 4;
+}
+.dly .d-plan .room {
+  cursor: pointer;
+  outline: none;
+}
+.dly .d-plan .room .wall {
+  fill: transparent;
+  stroke: var(--d-ink-2);
+  stroke-width: 2;
+  transition: fill 0.2s;
+}
+.dly .d-plan .room.open .wall {
+  stroke-dasharray: 6 5;
+  stroke-width: 1.5;
+}
+.dly .d-plan .room:hover .wall,
+.dly .d-plan .room:focus-visible .wall {
+  fill: var(--d-surface-2);
+  fill-opacity: 0.6;
+}
+.dly .d-plan .room.sel .wall {
+  fill: var(--d-sec-tint);
+  fill-opacity: 0.55;
+  stroke: var(--d-sec);
+  stroke-width: 3;
+}
+.dly .d-plan .room.bad .wall {
+  stroke: var(--d-soon);
+  stroke-width: 3;
+}
+.dly .d-plan .room .name {
+  font-size: 14px;
+  font-weight: 650;
+  fill: var(--d-ink);
+  paint-order: stroke;
+  stroke: var(--d-surface);
+  stroke-width: 4px;
+}
+.dly .d-plan .room .kw {
+  font-family: var(--d-num);
+  font-size: 12px;
+  fill: var(--d-ink-2);
+  paint-order: stroke;
+  stroke: var(--d-surface);
+  stroke-width: 4px;
+}
+.dly .d-plan .glyphs {
+  pointer-events: none;
+}
+.dly .d-plan .g,
+.dly .d-plan .g > * {
+  fill: var(--d-surface);
+  stroke: var(--d-line-strong);
+  stroke-width: 1.2;
+}
+.dly .d-plan .g.lit,
+.dly .d-plan .g.lit > circle,
+.dly .d-plan .g.lit > rect {
+  fill: var(--d-sec);
+  stroke: var(--d-sec-deep);
+}
+.dly .d-plan .g.lit > path {
+  stroke: var(--d-surface);
+}
+.dly .d-plan .labels {
+  pointer-events: none;
+}
+.dly .d-kv.d-kv-stack > div {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.dly .d-kv.d-kv-stack > div > span {
+  font-size: 12px;
+  color: var(--d-muted);
+}
+.dly .d-kv.d-kv-stack > div > b {
+  font-family: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.dly .d-brkitems .it > b.num {
+  white-space: nowrap;
+}
+
+/* ---------- lots tools ---------- */
+
+.dly .d-twocol {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .dly .d-twocol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dly .d-ticklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 520px;
+  overflow: auto;
+  margin: 10px 0;
+  padding-right: 2px;
+}
+.dly .d-scanview {
+  position: relative;
+  margin: 10px 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+  max-width: 480px;
+}
+.dly .d-scanview video {
+  display: block;
+  width: 100%;
+}
+.dly .d-scanview i {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+}
+
+/* ---------- library ---------- */
+
+.dly .d-sfacts {
+  display: flex;
+  flex-direction: column;
+}
+.dly .d-sfact {
+  padding: 10px 0;
+  border-top: 1px solid var(--d-line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dly .d-sfact:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.dly .d-sfact .k {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--d-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dly .d-sfact .v {
+  line-height: 1.5;
+}
+.dly .d-sfact .src {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 2px;
+}
+.dly .d-rowbtn {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.dly .d-rowbtn:hover {
+  background: var(--d-surface-2);
+}
+.dly .d-srcchip {
+  font: 500 11px/1 var(--d-num);
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--d-line);
+  background: var(--d-surface-2);
+  color: var(--d-ink-2);
+  cursor: pointer;
+}
+.dly .d-srcchip.vid {
+  cursor: default;
+  font-family: inherit;
+}
+.dly .d-srcchip:hover:not(.vid) {
+  border-color: var(--d-sec);
+  color: var(--d-sec-deep);
+}
+.dly .d-spchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dly .d-spchip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.dly .d-sphead {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.dly .d-sphead .sw {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font: 700 18px var(--d-num);
+}
+.dly .d-sphead h2 {
+  margin: 0 0 2px;
+  font-size: 22px;
+}
+.dly .d-sphead p {
+  margin: 0;
+}
+
+.dly .d-tempbar .track {
+  position: relative;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--d-sunken);
+  margin-top: 26px;
+}
+.dly .d-tempbar .track > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+}
+.dly .d-tempbar .range {
+  background: var(--d-sec-tint);
+  border: 1px solid var(--d-sec);
+}
+.dly .d-tempbar .ideal {
+  background: var(--d-sec);
+  top: 5px !important;
+  bottom: 5px !important;
+}
+.dly .d-tempbar .best {
+  width: 3px;
+  background: var(--d-ink);
+}
+.dly .d-tempbar .room {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--d-ink);
+}
+.dly .d-tempbar .room span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 11px var(--d-num);
+  white-space: nowrap;
+  padding-bottom: 2px;
+}
+.dly .d-tempbar .ax {
+  position: relative;
+  height: 18px;
+  font-size: 11px;
+  color: var(--d-muted);
+}
+.dly .d-tempbar .ax span {
+  position: absolute;
+  transform: translateX(-50%);
+  top: 3px;
+}
+.dly .d-daybars .row {
+  display: grid;
+  grid-template-columns: minmax(110px, 200px) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.dly .d-daybars .track {
+  position: relative;
+  height: 12px;
+  border-radius: 99px;
+  background: var(--d-sunken);
+}
+.dly .d-daybars .track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 99px;
+  background: var(--d-sec);
+}
+.dly .d-daybars .track i.ext {
+  background: var(--d-sec-tint);
+  border: 1px solid var(--d-sec);
+}
+
+.dly .d-hzcard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--d-surface);
+  border: 1px solid var(--d-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.dly .d-hzcard:hover {
+  border-color: var(--d-sec);
+}
+.dly .d-hzcard .k {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--d-muted);
+}
+.dly .d-hzcard b {
+  font-size: 16px;
+}
+
+.dly .d-bookwrap {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .dly .d-bookwrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dly .d-booktoc {
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+  position: sticky;
+  top: 80px;
+  padding: 8px;
+}
+.dly .d-booktoc button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--d-ink-2);
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.dly .d-booktoc button:hover {
+  background: var(--d-surface-2);
+}
+.dly .d-booktoc .cur > button {
+  background: var(--d-sec-tint);
+  color: var(--d-ink);
+  font-weight: 600;
+}
+.dly .d-booktoc .n {
+  flex: none;
+  min-width: 20px;
+  font-family: var(--d-num);
+  color: var(--d-muted);
+}
+.dly .d-booktoc .secs {
+  padding-left: 22px;
+}
+.dly .d-booktoc .secs button {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.dly .d-book {
+  line-height: 1.6;
+  font-size: 15px;
+  max-width: 78ch;
+  overflow-wrap: anywhere;
+}
+.dly .d-book h1 {
+  font-size: 26px;
+  margin: 0 0 14px;
+}
+.dly .d-book h2 {
+  font-size: 20px;
+  margin: 28px 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--d-line);
+}
+.dly .d-book h3 {
+  font-size: 16px;
+  margin: 20px 0 6px;
+}
+.dly .d-book h4 {
+  font-size: 14px;
+  margin: 14px 0 4px;
+  color: var(--d-ink-2);
+}
+.dly .d-book p,
+.dly .d-book ul,
+.dly .d-book ol {
+  margin: 0 0 10px;
+}
+.dly .d-book ul,
+.dly .d-book ol {
+  padding-left: 22px;
+}
+.dly .d-book a {
+  color: var(--d-sec-deep);
+  text-decoration: underline;
+  text-decoration-color: var(--d-line-strong);
+  text-underline-offset: 3px;
+}
+.dly .d-book code {
+  background: var(--d-sunken);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.dly .d-book .tbl {
+  overflow-x: auto;
+  margin: 10px 0 14px;
+}
+.dly .d-book table {
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 100%;
+}
+.dly .d-book th,
+.dly .d-book td {
+  border-bottom: 1px solid var(--d-line);
+  padding: 6px 8px;
+  vertical-align: top;
+  text-align: left;
+}
+.dly .d-book th {
+  background: var(--d-surface-2);
+  font-weight: 600;
+}
+.dly .d-book blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--d-line-strong);
+  background: var(--d-surface-2);
+  border-radius: 0 8px 8px 0;
+}
+.dly .d-book blockquote p:last-child {
+  margin-bottom: 0;
+}
+.dly .d-book .colabel {
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--d-ink-2);
+}
+.dly .d-book blockquote.co-warning {
+  border-left-color: var(--d-soon);
+  background: var(--d-soon-tint);
+}
+.dly .d-book blockquote.co-warning .colabel {
+  color: var(--d-soon);
+}
+.dly .d-book blockquote.co-rule {
+  border-left-color: var(--d-ink);
+}
+.dly .d-book blockquote.co-tip,
+.dly .d-book blockquote.co-farm-note {
+  border-left-color: var(--d-good);
+  background: var(--d-good-tint);
+}
+.dly .d-book .fm {
+  display: none;
+}
+.dly .d-book .hit {
+  background: #fff1b8;
+  outline: 2px solid #e8c33a;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.dly .d-book .flash {
+  animation: d-flash 2s ease-out 1;
+}
+@keyframes d-flash {
+  from {
+    background: #fff1b8;
+  }
+}
+.dly .d-book .mfig {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: var(--d-surface);
+}
+.dly .d-book .mfig svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+}
+.dly .d-book .mfig figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--d-muted);
+}
+.dly .d-book .mfig svg text {
+  fill: var(--d-ink);
+  stroke: none;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+.dly .d-book .mfig svg :where(line, polyline) {
+  stroke: var(--d-ink-2);
+  fill: none;
+}
+.dly .d-book .mfig svg :where(rect, circle, ellipse, polygon, path) {
+  fill: none;
+  stroke: var(--d-line-strong);
+}
+.dly .d-book .mfig svg .stroke {
+  stroke: var(--d-ink-2);
+  stroke-width: 1.5;
+}
+.dly .d-book .mfig svg .fg,
+.dly .d-book .mfig svg .accent,
+.dly .d-book .mfig svg .ok {
+  fill: var(--d-sec);
+}
+.dly .d-book .mfig svg .muted {
+  fill: var(--d-muted);
+}
+.dly .d-book .mfig svg .accent-soft,
+.dly .d-book .mfig svg .c1 {
+  fill: var(--d-sec-tint);
+}
+.dly .d-book .mfig svg .c2 {
+  fill: #dbe4f0;
+}
+.dly .d-book .mfig svg .c3 {
+  fill: #e5dcf3;
+}
+.dly .d-book .mfig svg .c4 {
+  fill: #f6e3c6;
+}
+.dly .d-book .mfig svg .c5 {
+  fill: #d8eedf;
+}
+.dly .d-book .mfig svg .warn {
+  fill: var(--d-soon);
+}
+.dly .d-book .mfig svg .warn-soft {
+  fill: var(--d-soon-tint);
+}
+.dly .d-book .mfig svg .ok-soft {
+  fill: var(--d-good-tint);
+}
+.dly .d-book .mfig svg .nofill {
+  fill: none;
+}
+.dly .d-book .mfig svg text.muted,
+.dly .d-book .mfig svg text.accent,
+.dly .d-book .mfig svg text.fg {
+  stroke: none;
+}
+.dly .d-book .mfig svg text.accent {
+  fill: var(--d-sec-deep);
+}
+.dly .d-book .mfig svg text.muted {
+  fill: var(--d-muted);
+}
+.dly .d-guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+.dly .d-guidefind {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+}
+.dly .d-guidefind button {
+  padding: 8px;
+  border-left: 3px solid var(--d-sec);
+  border-radius: 4px;
+  margin-top: 4px;
+}
+.dly .d-guidesecs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+.dly .d-guidesecs .sec {
+  border-top: 3px solid var(--d-sec);
+  padding-top: 8px;
+}
+.dly .d-guidesecs .head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dly .d-guidesecs .head i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.dly .d-guidesecs p {
+  margin: 4px 0 6px;
+}
+.dly .d-guidesecs .pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.dly .d-book th,
+.dly .d-book td {
+  overflow-wrap: normal;
+  word-break: normal;
+  min-width: 6.5em;
+}
+
+/* code block (staff SQL) */
+.d-code { margin: 0; padding: 12px 14px; background: var(--d-sunken); border: 1px solid var(--d-line); border-radius: 10px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; overflow-x: auto; max-height: 360px; }
+
+/* Ask MY/CO/L */
+.d-soontext { color: var(--d-soon); }
+.d-askrow { display: flex; gap: 8px; align-items: center; }
+.d-askrow .d-input { flex: 1; min-width: 0; }
+.d-asklist { display: grid; gap: 12px; margin-top: 16px; }
+.d-askturn { background: var(--d-surface); border: 1px solid var(--d-line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 8px; }
+.d-askturn.off { background: var(--d-sunken); }
+.d-askturn .q { display: flex; align-items: center; gap: 8px; }
+.d-askturn .q b { flex: 1; min-width: 0; }
+.d-askturn .src { font-size: 12px; color: var(--d-muted); white-space: nowrap; }
+.d-askturn ul { margin: 0; }
+.d-askturn details summary { cursor: pointer; color: var(--d-muted); }
+@media (max-width: 640px) { .d-askrow { flex-wrap: wrap; } .d-askrow .d-input { flex-basis: 100%; } .d-askrow > button { flex: 1; } }
+
+/* ---------- LEAN: Flow (value stream) ---------- */
+.dly .d-vsm { display: flex; align-items: stretch; gap: 0; }
+.dly .d-vsm .stage {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: left;
+  background: var(--d-surface); border: 1px solid var(--d-line); border-top: 4px solid var(--d-sec);
+  border-radius: 12px; padding: 12px 12px 12px; color: var(--d-ink);
+}
+.dly .d-vsm .stage:hover { background: var(--d-surface-2); }
+.dly .d-vsm .stage .nm { font-size: 13px; font-weight: 650; color: var(--d-sec-deep); }
+.dly .d-vsm .stage .big b { font-family: var(--d-num); font-size: 28px; font-weight: 700; line-height: 1.1; }
+.dly .d-vsm .stage .big small { font-size: 13px; color: var(--d-muted); font-weight: 500; }
+.dly .d-vsm .stage .sub { min-height: 2.9em; }
+.dly .d-vsm .flag { display: inline-flex; gap: 5px; align-items: flex-start; font-size: 12.5px; font-weight: 600; line-height: 1.3; margin-top: auto; padding-top: 4px; }
+.dly .d-vsm .flag svg { flex: none; margin-top: 1px; }
+.dly .d-vsm .flag.ok { color: var(--d-good); }
+.dly .d-vsm .flag.wait { color: #b4530a; }
+.dly .d-vsm .flag.loss { color: var(--d-alarm); }
+.dly .d-vsm .arrow { flex: 0 0 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; color: var(--d-faint); text-align: center; }
+.dly .d-vsm .arrow .lt { font-family: var(--d-num); font-weight: 700; font-size: 14px; color: var(--d-ink); min-height: 1.2em; }
+.dly .d-vsm .arrow .cap { font-size: 11px; line-height: 1.2; color: var(--d-muted); }
+@media (max-width: 1180px) {
+  .dly .d-vsm { flex-direction: column; }
+  .dly .d-vsm .stage .sub { min-height: 0; }
+  .dly .d-vsm .arrow { flex: none; flex-direction: row; gap: 8px; padding: 6px 0 6px 18px; justify-content: flex-start; }
+  .dly .d-vsm .arrow svg { transform: rotate(90deg); order: -1; }
+  .dly .d-vsm .arrow .lt { min-height: 0; }
+}
+.dly .d-legend i.tick { width: 14px; height: 2px; border-radius: 0; background: var(--d-ink); align-self: center; }
+.dly .d-wastelist { display: flex; flex-direction: column; }
+.dly .d-wastelist .row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--d-line-soft); }
+.dly .d-wastelist .row:first-child { border-top: 0; }
+.dly .d-wastelist .row .ic { flex: none; margin-top: 2px; }
+.dly .d-wastelist .row .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dly .d-wastelist .row .nm { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.dly .d-wastelist .row .v { font-family: var(--d-num); font-weight: 700; }
+.dly .d-wastelist .row.zero .nm b, .dly .d-wastelist .row.zero .v { color: var(--d-muted); font-weight: 600; }
+.dly .d-wastelist .row .acts { display: flex; gap: 6px; flex: none; }
+@media (max-width: 640px) {
+  .dly .d-wastelist .row { flex-wrap: wrap; }
+  .dly .d-wastelist .row .acts { width: 100%; padding-left: 30px; }
+}
+
+/* ---------- LEAN: Improvements (kaizen board) ---------- */
+.dly .d-areachip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; padding: 3px 8px 3px 7px; border-radius: 999px; white-space: nowrap; }
+.dly .d-areachip i { width: 7px; height: 7px; border-radius: 50%; }
+.dly .d-kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.dly .d-kanban .col { display: flex; flex-direction: column; gap: 10px; background: var(--d-sunken); border-radius: 14px; padding: 12px; min-height: 120px; }
+.dly .d-kanban .col h2 { font-size: 15px; display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+.dly .d-kanban .col h2 .n { font-family: var(--d-num); font-size: 13px; color: var(--d-muted); background: var(--d-surface); border-radius: 999px; padding: 0 8px; }
+.dly .d-kanban .col .d-empty { background: transparent; }
+.dly .d-impcard { display: flex; flex-direction: column; gap: 6px; text-align: left; background: var(--d-surface); border: 1px solid var(--d-line); border-radius: 12px; padding: 12px 14px; color: var(--d-ink); }
+.dly .d-impcard:hover { border-color: var(--d-line-strong); }
+.dly .d-impcard .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dly .d-impcard .t { font-weight: 600; font-size: 15px; line-height: 1.35; }
+.dly .d-impcard .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dly .d-impcard .foot { color: var(--d-muted); }
+.dly .d-impcard.dropped .t { color: var(--d-muted); }
+@media (max-width: 640px) {
+  .dly .d-kanban { grid-template-columns: 1fr; }
+  .dly .d-kanban .col { background: transparent; padding: 0; min-height: 0; }
+}
+.dly .d-steps4 { margin: 0; padding-left: 20px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); column-gap: 28px; }
+.dly .d-steps4 li { font-size: 14px; line-height: 1.45; }
+.dly .d-pdca { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.dly .d-pdca li { display: flex; gap: 12px; position: relative; padding-bottom: 16px; }
+.dly .d-pdca li:not(:last-child)::before { content: ''; position: absolute; left: 13px; top: 30px; bottom: 2px; width: 2px; background: var(--d-line); }
+.dly .d-pdca li.done:not(:last-child)::before { background: var(--d-ink); }
+.dly .d-pdca .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-family: var(--d-num); font-weight: 700; font-size: 13px; border: 2px solid var(--d-line-strong); color: var(--d-muted); background: var(--d-surface); }
+.dly .d-pdca li.done .num { background: var(--d-ink); border-color: var(--d-ink); color: #fff; }
+.dly .d-pdca li.now .num { border-color: var(--d-ink); color: var(--d-ink); }
+.dly .d-pdca .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 3px; }
+.dly .d-pdca .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.dly .d-pdca li.next .head b { color: var(--d-muted); }
+.dly .d-pdca p { margin: 0; }
+
+/* Tablet: four key numbers fit on one row instead of three and an orphan. */
+@media (max-width: 1180px) {
+  .dly:not(.phone) .d-grid.kpi { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 }

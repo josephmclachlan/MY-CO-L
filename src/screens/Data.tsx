@@ -5,11 +5,13 @@ import { useStore } from '../store/StoreContext'
 import { Select } from '../components/Select'
 import { Confirm, Guess } from './CookParts'
 import { Box, Buttons, useRun, type Say } from './FacilityParts'
-import { EXPORT_TABLES, backupNag, buildExportZip, markBackup, readBackupFile, stamp, tableCsv, BACKUP_STALE_DAYS, type ExportSummary } from '../lib/dataExport'
+import { EXPORT_TABLES, buildExportZip, markBackup, readBackupFile, stamp, tableCsv, BACKUP_STALE_DAYS, type ExportSummary } from '../lib/dataExport'
 import { canShareFile, downloadFile, shareFile } from '../lib/download'
 import { tableName } from '../lib/history'
 import type { BackupPreview } from '../lib/store'
 import { SheetTab } from './DataSheet'
+import { bumpNag, useNag } from '../store/useBackupNag'
+export { useNag }
 
 // DATA (build G9): export everything, back up, restore.
 // Local mode keeps every record in this one browser, so a backup file is the only copy that survives a lost phone.
@@ -54,18 +56,6 @@ export function DataIndex({ x, set }: { x: DataState; set: SetData }) {
       <div className="lg-mini"><div className={nag.warn ? 'warn' : ''}>{tf(nag.key, nag.vars)}</div></div>
     </>
   )
-}
-
-/** The backup reminder text, refreshed when a backup is made. */
-let nagVer = 0
-const nagSubs = new Set<() => void>()
-const bumpNag = () => {
-  nagVer++
-  for (const f of nagSubs) f()
-}
-export function useNag() {
-  useSyncExternalStore((f) => (nagSubs.add(f), () => void nagSubs.delete(f)), () => nagVer)
-  return backupNag()
 }
 
 export function Data({ x, set, say }: { x: DataState; set: SetData; say: Say }) {

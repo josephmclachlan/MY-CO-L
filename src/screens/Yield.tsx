@@ -447,9 +447,9 @@ function WeekSheetTab({ r, kind }: { r: Recs; kind: 'harvest' | 'knock' }) {
                 <tr>
                   <td>ALL</td>
                   {s.totals.map((v, i) => <td key={i}>{fmt(v)}</td>)}
-                  <td>{fmt(s.totals.reduce((a, b) => a + b, 0))}</td>
-                  <td>{(s.totals.slice(-4).reduce((a, b) => a + b, 0) / Math.min(4, s.totals.length)).toFixed(kind === 'harvest' ? 1 : 0)}</td>
-                  {kind === 'knock' && <td>{s.rows.reduce((a, b) => a + (b.expectedKg ?? 0), 0).toFixed(0)}</td>}
+                  <td>{fmt(s.grand)}</td>
+                  <td>{s.avg4.toFixed(kind === 'harvest' ? 1 : 0)}</td>
+                  {kind === 'knock' && <td>{(s.expectedKg ?? 0).toFixed(0)}</td>}
                 </tr>
               </tbody>
             </table>

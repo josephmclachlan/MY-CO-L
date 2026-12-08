@@ -5,7 +5,7 @@ import { addDays, daysBetween, type BlockLot, type Strain } from './xeno'
 import { netOf } from './iva'
 import { PART_KEYS, weekOf, type Harvest, type PartKey, type WeekCost } from './ledger'
 import type { Sale } from './trade'
-import type { WasteEntry } from './money'
+import type { WasteEntry, WasteRoute } from './money'
 import type { Reminder } from './facility'
 import type { LotLoss } from './hazard'
 import { orderLines, type OrderWeek, type StandingOrder } from './orders'
@@ -45,6 +45,24 @@ export function weeklySales(sales: Sale[], today: string, count = 8): { week: st
 }
 
 export const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const
+
+/** This week so far (Monday to `today`) against the same days of last week, so a Monday never reads as "-100%". */
+export function weekToDate(harvests: Harvest[], sales: Sale[], today: string): { kg: number; kgBefore: number; crc: number; crcBefore: number; days: number } {
+  const mon = weekOf(today)
+  const lastMon = addDays(mon, -7)
+  const lastEnd = addDays(today, -7)
+  let kg = 0, kgBefore = 0, crc = 0, crcBefore = 0
+  for (const h of harvests) {
+    if (h.harvested_on >= mon && h.harvested_on <= today) kg += n(h.kg)
+    else if (h.harvested_on >= lastMon && h.harvested_on <= lastEnd) kgBefore += n(h.kg)
+  }
+  for (const s of sales) {
+    if (s.pay_status === 'written_off') continue
+    if (s.sold_on >= mon && s.sold_on <= today) crc += netOf(s)
+    else if (s.sold_on >= lastMon && s.sold_on <= lastEnd) crcBefore += netOf(s)
+  }
+  return { kg, kgBefore, crc, crcBefore, days: daysBetween(mon, today) + 1 }
+}
 
 /** Sales per day, this week (Monday to `today`) against the same days last week. */
 export function salesByDay(sales: Sale[], today: string): { day: string; name: string; now: number; last: number; future: boolean }[] {
@@ -111,58 +129,79 @@ export interface ColdStore {
 /** How far back STALE looks: picks that went past their shelf life longer ago than this are left out. */
 export const STALE_DAYS = 30
 
-/**
- * Fresh mushrooms on hand, first in first out. A fresh sale takes kilos off the oldest picks of its species
- * that were still inside the shelf life on the day of the sale (a sale can never be of mushrooms that had
- * already gone off, so a gap in old records cannot eat this week's picks). A surplus or waste entry takes the
- * oldest picks too, and may also clear picks past the shelf life (composting what went off).
- * Picks older than the shelf life drop out of ON HAND; what went off in the last STALE_DAYS days without being
- * sold or written off shows as STALE so it can be logged.
- */
-export function coldStore(harvests: Harvest[], lots: BlockLot[], sales: Sale[], waste: WasteEntry[], today: string, shelfDays = 7): ColdStore {
+/** One species' kilos into and out of the cold store. A fresh sale is `fresh`; a waste-log entry carries its route. */
+export interface FreshOut {
+  day: string
+  kg: number
+  fresh: boolean
+  route: WasteRoute | null
+}
+export interface FreshPick {
+  day: string
+  /** Kilos still in the store: drawFifo takes them down. */
+  kg: number
+}
+
+/** Picks and outs per species, oldest first, up to today. Picks of a lot with no species go under 'unknown'. */
+export function freshBook(harvests: Harvest[], lots: BlockLot[], sales: Sale[], waste: WasteEntry[], today: string): Map<string, { picks: FreshPick[]; outs: FreshOut[] }> {
   const speciesOf = new Map(lots.map((l) => [l.id, l.species_key]))
-  const picks = new Map<string, { day: string; kg: number }[]>()
+  const book = new Map<string, { picks: FreshPick[]; outs: FreshOut[] }>()
+  const at = (sp: string) => book.get(sp) ?? book.set(sp, { picks: [], outs: [] }).get(sp)!
   for (const h of harvests) {
     if (h.harvested_on > today) continue
-    const sp = speciesOf.get(h.block_lot_id) ?? 'unknown'
-    const list = picks.get(sp) ?? []
-    list.push({ day: h.harvested_on, kg: n(h.kg) })
-    picks.set(sp, list)
+    at(speciesOf.get(h.block_lot_id) ?? 'unknown').picks.push({ day: h.harvested_on, kg: n(h.kg) })
   }
-  const outs = new Map<string, { day: string; kg: number; fresh: boolean }[]>()
-  const add = (sp: string, day: string, kg: number, fresh: boolean) => {
-    if (day > today || kg <= 0) return
-    const list = outs.get(sp) ?? []
-    list.push({ day, kg, fresh })
-    outs.set(sp, list)
+  const add = (sp: string, o: FreshOut) => {
+    if (o.day > today || o.kg <= 0) return
+    at(sp).outs.push(o)
   }
+  for (const s of sales) if (s.form === 'fresh' && s.species_key) add(s.species_key, { day: s.sold_on, kg: n(s.kg), fresh: true, route: null })
+  for (const w of waste) add(w.species_key, { day: w.logged_on, kg: n(w.kg), fresh: false, route: w.route })
+  for (const b of book.values()) {
+    b.picks.sort((a, c) => a.day.localeCompare(c.day))
+    b.outs.sort((a, c) => a.day.localeCompare(c.day))
+  }
+  return book
+}
+
+/**
+ * First in, first out. Each out takes from the oldest picks made on or before its own day: a fresh sale only from
+ * picks still inside the shelf life that day (a sale can never be of mushrooms that had already gone off, so a gap
+ * in old records cannot eat this week's picks), a waste entry also from picks that went off within STALE_DAYS
+ * (composting what went off). `take` hears every piece moved. Picks are changed in place.
+ */
+export function drawFifo(picks: FreshPick[], outs: FreshOut[], shelfDays: number, take?: (p: FreshPick, o: FreshOut, kg: number, pickDay: string) => void): void {
   const keep = shelfDays + STALE_DAYS
-  for (const s of sales) if (s.form === 'fresh' && s.species_key) add(s.species_key, s.sold_on, n(s.kg), true)
-  for (const w of waste) add(w.species_key, w.logged_on, n(w.kg), false)
-  const from7 = addDays(today, -6)
-  const keys = new Set([...picks.keys(), ...outs.keys()])
-  const out: ColdSpecies[] = []
-  for (const sp of keys) {
-    const ps = (picks.get(sp) ?? []).sort((a, b) => a.day.localeCompare(b.day)).map((p) => ({ ...p }))
-    const os = (outs.get(sp) ?? []).sort((a, b) => a.day.localeCompare(b.day))
-    // Each out takes from the oldest picks made on or before its own day: a fresh sale only from picks still
-    // inside the shelf life that day, a waste entry also from picks that went off (within the STALE window).
-    for (const o of os) {
-      let left = o.kg
-      for (const p of ps) {
-        if (left <= 1e-9) break
-        if (p.day > o.day || p.kg <= 1e-9) continue
-        const age = daysBetween(p.day, o.day)
-        if (age >= (o.fresh ? shelfDays : keep)) continue
-        const take = Math.min(p.kg, left)
-        p.kg -= take
-        left -= take
-      }
+  for (const o of outs) {
+    let left = o.kg
+    for (const p of picks) {
+      if (left <= 1e-9) break
+      if (p.day > o.day || p.kg <= 1e-9) continue
+      const age = daysBetween(p.day, o.day)
+      if (age >= (o.fresh ? shelfDays : keep)) continue
+      const kg = Math.min(p.kg, left)
+      p.kg -= kg
+      left -= kg
+      take?.(p, o, kg, p.day)
     }
+  }
+}
+
+/**
+ * Fresh mushrooms on hand, first in first out (drawFifo). Picks older than the shelf life drop out of ON HAND;
+ * what went off in the last STALE_DAYS days without being sold or written off shows as STALE so it can be logged.
+ */
+export function coldStore(harvests: Harvest[], lots: BlockLot[], sales: Sale[], waste: WasteEntry[], today: string, shelfDays = 7): ColdStore {
+  const keep = shelfDays + STALE_DAYS
+  const from7 = addDays(today, -6)
+  const out: ColdSpecies[] = []
+  for (const [sp, b] of freshBook(harvests, lots, sales, waste, today)) {
+    const picked7 = b.picks.filter((x) => x.day >= from7).reduce((t, x) => t + x.kg, 0)
+    drawFifo(b.picks, b.outs, shelfDays)
     let onHand = 0
     let stale = 0
     const batches: ColdBatch[] = []
-    for (const p of ps) {
+    for (const p of b.picks) {
       if (p.kg <= 1e-9) continue
       const age = daysBetween(p.day, today)
       if (age >= keep) continue
@@ -172,10 +211,8 @@ export function coldStore(harvests: Harvest[], lots: BlockLot[], sales: Sale[], 
         batches.push({ day: p.day, kg: p.kg, age })
       }
     }
-    const sum = (list: { day: string; kg: number }[]) => list.filter((x) => x.day >= from7 && x.day <= today).reduce((t, x) => t + x.kg, 0)
     const sold7 = sales.filter((s) => s.form === 'fresh' && s.species_key === sp && s.sold_on >= from7 && s.sold_on <= today).reduce((t, s) => t + n(s.kg), 0)
     const wasted7 = waste.filter((w) => w.species_key === sp && w.logged_on >= from7 && w.logged_on <= today).reduce((t, w) => t + n(w.kg), 0)
-    const picked7 = sum(picks.get(sp) ?? [])
     if (onHand <= 1e-9 && stale <= 1e-9 && picked7 <= 1e-9 && sold7 <= 1e-9 && wasted7 <= 1e-9) continue
     out.push({ species: sp, onHand, batches, oldest: batches.length ? batches[0].age : null, picked7, sold7, wasted7, stale })
   }

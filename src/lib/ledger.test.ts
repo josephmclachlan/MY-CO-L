@@ -197,3 +197,26 @@ describe('prices and costs', () => {
     expect(l.weeks[0].all.parts.wear.crc).toBe(5000)
   })
 })
+
+describe('totalOf', () => {
+  it('adds costs up and keeps the weakest basis of each part', async () => {
+    const { totalOf, PART_KEYS } = await import('./ledger')
+    const part = (crc: number, basis: 'ACTUAL' | 'ESTIMATE') => ({ crc, basis, notes: [] })
+    const mk = (blocks: number, kg: number, total: number, basis: 'ACTUAL' | 'ESTIMATE') => ({ key: 'x', label: 'x', blocks, alive: blocks, kg, kgBasis: basis, total, perBlock: total / blocks, perKg: total / kg, hours: 0, usd: 0, fx: 500, parts: Object.fromEntries(PART_KEYS.map((k) => [k, part(total / 5, basis)])) as never })
+    const t = totalOf([mk(10, 8, 30000, 'ACTUAL'), mk(20, 12, 50000, 'ESTIMATE')])
+    expect(t).toMatchObject({ blocks: 30, kg: 20, total: 80000, perKg: 4000 })
+    expect(t.perBlock).toBeCloseTo(2666.67, 1)
+    expect(t.parts.consumables).toMatchObject({ crc: 16000, basis: 'ESTIMATE' })
+    expect(totalOf([]).perKg).toBeNull()
+  })
+})
+
+describe('withSalePrice', () => {
+  it('sets a price, clears it back to the built-in figure, and refuses zero', async () => {
+    const { withSalePrice } = await import('./rates')
+    const a = withSalePrice({}, 'lions-mane', 'fresh', 14000)
+    expect(a).toEqual({ 'lions-mane': { fresh: 14000 } })
+    expect(withSalePrice(a, 'lions-mane', 'fresh', null)).toEqual({})
+    expect(() => withSalePrice(a, 'lions-mane', 'dried', 0)).toThrow(/ABOVE ZERO/)
+  })
+})

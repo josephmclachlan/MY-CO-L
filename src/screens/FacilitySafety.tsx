@@ -1,27 +1,24 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../settings/AppContext'
 import { useStore, useTable } from '../store/StoreContext'
-import type { SettingsRow } from '../store/useRates'
+import { useEmergency } from '../store/useSafety'
 import { Select } from '../components/Select'
 import { PickInput } from '../components/PickInput'
 import { HistoryButton } from './History'
 import { Confirm, Field, Guess } from './CookParts'
 import { Buttons, copyText, useRun, type Say } from './FacilityParts'
 import { ROOMS } from '../data/rooms'
-import { uuid } from '../lib/store'
+import { deleteIncident, saveEmergency, saveIncident, setIncidentFixed } from '../lib/safetyActions'
 import { todayIso } from '../lib/xeno'
 import {
   BLANKS,
-  EMERGENCY_ID,
   EMERGENCY_STEPS,
   INCIDENT_KINDS,
   OPEN_NAG_DAYS,
-  checkIncident,
   emergencyGaps,
   emergencyText,
   incidentLabel,
   incidentStats,
-  mergeEmergency,
   type EmergencySheet,
   type Incident,
   type IncidentKind,
@@ -29,8 +26,6 @@ import {
 
 // INCIDENT LOG and EMERGENCY SHEET (ENGINEERING 7.9). Logic in src/lib/incidents.ts.
 
-const clean = (s: string, max = 300) => s.trim().replace(/\s+/g, ' ').slice(0, max) || null
-const nowIso = () => new Date().toISOString()
 const roomName = (id: string | null) => ROOMS.find((r) => r.id === id)?.name ?? (id ? id.toUpperCase() : '--')
 
 export function IncidentsTab({ say }: { say: Say }) {
@@ -48,18 +43,15 @@ export function IncidentsTab({ say }: { say: Say }) {
   const st = useMemo(() => incidentStats(rows, today), [rows, today])
   const save = () =>
     void run(`${incidentLabel(kind)} LOGGED`, async () => {
-      const bad = checkIncident({ day, kind, what, fixed: null }, today)
-      if (bad) throw new Error(bad)
-      const now = nowIso()
-      const row: Incident = { id: uuid(), day, kind, room: room || null, what: clean(what) as string, action: clean(action), fixed_on: null, who: clean(who, 40), created_at: now, updated_at: now }
-      await store.put('incidents', row)
+      await saveIncident(store, null, { day, kind, room: room || null, what, action, fixed: null, who }, today)
     }).then((ok) => {
       if (ok) {
         setWhat('')
         setAction('')
       }
     })
-  const patch = (i: Incident, p: Partial<Incident>, label: string) => void run(label, () => store.put('incidents', { ...i, ...p, updated_at: nowIso() }))
+  const saveAction = (i: Incident, v: string) => void run('SAVED', () => saveIncident(store, i.id, { day: i.day, kind: i.kind, room: i.room, what: i.what, action: v, fixed: i.fixed_on, who: i.who }, today))
+  const fix = (i: Incident, d: string | null, label: string) => void run(label, () => setIncidentFixed(store, i.id, d, today))
   return (
     <div className="lg-stack">
       <div className="ck-box">
@@ -107,13 +99,13 @@ export function IncidentsTab({ say }: { say: Say }) {
                     <td className="hide-sm">{roomName(i.room)}</td>
                     <td>
                       {i.what}
-                      <Field label="WHAT WAS DONE" value={i.action ?? ''} wide placeholder="NOT WRITTEN YET" onSave={(v) => patch(i, { action: clean(v) }, 'SAVED')} />
+                      <Field label="WHAT WAS DONE" value={i.action ?? ''} wide placeholder="NOT WRITTEN YET" onSave={(v) => saveAction(i, v)} />
                     </td>
-                    <td>{i.fixed_on ?? <button type="button" className="btn" onClick={() => patch(i, { fixed_on: today }, 'MARKED FIXED')}>MARK FIXED TODAY</button>}</td>
+                    <td>{i.fixed_on ?? <button type="button" className="btn" onClick={() => fix(i, today, 'MARKED FIXED')}>MARK FIXED TODAY</button>}</td>
                     <td className="mn-act">
-                      {i.fixed_on && <button type="button" className="btn" onClick={() => patch(i, { fixed_on: null }, 'REOPENED')}>REOPEN</button>}
+                      {i.fixed_on && <button type="button" className="btn" onClick={() => fix(i, null, 'REOPENED')}>REOPEN</button>}
                       <HistoryButton table="incidents" id={i.id} />
-                      <Confirm label="DELETE" onYes={() => void run('INCIDENT DELETED', () => store.del('incidents', i.id))} />
+                      <Confirm label="DELETE" onYes={() => void run('INCIDENT DELETED', () => deleteIncident(store, i.id))} />
                     </td>
                   </tr>
                 ))}
@@ -126,11 +118,6 @@ export function IncidentsTab({ say }: { say: Say }) {
   )
 }
 
-export function useEmergency(): EmergencySheet {
-  const rows = useTable<SettingsRow>('app_settings')
-  return useMemo(() => mergeEmergency(rows.find((r) => r.id === EMERGENCY_ID)?.value), [rows])
-}
-
 export function EmergencyTab({ say, onOpenChecklist }: { say: Say; onOpenChecklist: () => void }) {
   const { sound } = useApp()
   const store = useStore()
@@ -139,7 +126,7 @@ export function EmergencyTab({ say, onOpenChecklist }: { say: Say; onOpenCheckli
   const gaps = emergencyGaps(sheet)
   const save = (next: EmergencySheet, text: string) =>
     void store
-      .action(text, () => store.put('app_settings', { id: EMERGENCY_ID, value: mergeEmergency(next), updated_at: nowIso() }))
+      .action(text, () => saveEmergency(store, next))
       .then(() => (sound.confirm(), say(text)))
       .catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true))
   const setContact = (id: string, p: { name?: string; phone?: string }) => save({ ...sheet, contacts: sheet.contacts.map((c) => (c.id === id ? { ...c, ...p } : c)) }, 'CONTACT SAVED')

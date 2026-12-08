@@ -355,7 +355,7 @@ export function PrintSheet({ title, rows, blank, onDone }: { title: string; rows
           </g>
         </svg>
         <div className="ck-ph-t">
-          <b>BLACK FLAG FUNGI CORP // NEGRA BAY BIOLOGICS, TALAMANCA STATION</b>
+          <b>BLACK FLAG FUNGI // TALAMANCA STATION</b>
           <span>THE LATTICE HOLDS</span>
           <span>{title}</span>
           <span>MY/CO/L PROPULSION LOG SHEET. LAYOUT AFTER THE SUBSTRATE TEMPERATURE METRICS SHEET. TIMES ARE H:MM. TEMPERATURES IN F.</span>

@@ -9,6 +9,15 @@ import { Icon } from './icons'
 import { csvDownload } from './csv'
 
 const GRID = '#EEF0EC'
+/** Axis ticks that always reach past the tallest value, so no bar or line runs off the top of the plot. */
+function ticksOver(lo: number, hi: number, n = 3): number[] {
+  const t = niceTicks(lo, hi, n)
+  if (t.length < 2) return t
+  const step = t[1] - t[0]
+  while (t[t.length - 1] < hi - step * 1e-6) t.push(Math.round((t[t.length - 1] + step) / step) * step)
+  while (t[0] > lo + step * 1e-6) t.unshift(Math.round((t[0] - step) / step) * step)
+  return t
+}
 const AXIS_W = 44
 
 export interface Bar {
@@ -22,17 +31,24 @@ export interface Bar {
   color?: string
 }
 
+/** Label every bar when they fit (about 52 px a label), else every nth. */
+const labelEvery = (n: number, plotW: number) => Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 52))))
+/** Always the last label; the others every nth, but not so close to the last that they touch. */
+const showLabel = (i: number, n: number, every: number) => i === n - 1 || (i % every === 0 && n - 1 - i >= every)
+
 /** Columns by week or month, one series. The last bar is labelled. */
 export function BarChart({ bars, color, height = 200, fmt = shortNum, label, onPick }: { bars: Bar[]; color: string; height?: number; fmt?: (v: number) => string; label: string; onPick?: (b: Bar) => void }) {
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const max = Math.max(1, ...bars.map((b) => Math.max(b.value, b.mark ?? 0)))
-  const ticks = niceTicks(0, max, 3)
+  const ticks = ticksOver(0, max, 3)
   const top = ticks[ticks.length - 1] || max
   const plotW = w - AXIS_W
   const plotH = height - 24
   const step = plotW / Math.max(1, bars.length)
   const bw = Math.min(24, step * 0.62)
+  // Label every bar when they fit (about 52 px a label), else every nth, always the last.
+  const every = Math.max(1, Math.ceil(bars.length / Math.max(2, Math.floor(plotW / 52))))
   const y = (v: number) => plotH - (v / top) * (plotH - 14)
   const cur = hi !== null ? bars[hi] : bars[bars.length - 1]
   return (
@@ -58,7 +74,7 @@ export function BarChart({ bars, color, height = 200, fmt = shortNum, label, onP
               <rect x={AXIS_W + i * step} y={0} width={step} height={plotH} fill="transparent" />
               {h > 0 && <path className="bar" style={{ animationDelay: `${i * 30}ms` }} d={roundTop(x, y(b.value), bw, h, 4)} fill={b.color ?? (hi === i || (hi === null && last) ? color : mix(color))} />}
               {b.mark != null && b.mark > 0 && <line x1={x - 3} x2={x + bw + 3} y1={y(b.mark)} y2={y(b.mark)} stroke="#151A18" strokeWidth={2} />}
-              {(bars.length <= 14 || i % Math.ceil(bars.length / 12) === 0 || last) && (
+              {(last || (i % every === 0 && bars.length - 1 - i >= every)) && (
                 <text x={x + bw / 2} y={height - 6} textAnchor="middle">
                   {b.label}
                 </text>
@@ -87,7 +103,7 @@ export function StackChart({ stacks, height = 200, fmt = shortNum, label }: { st
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const max = Math.max(1, ...stacks.map((s) => s.parts.reduce((n, p) => n + p.value, 0)))
-  const ticks = niceTicks(0, max, 3)
+  const ticks = ticksOver(0, max, 3)
   const top = ticks[ticks.length - 1] || max
   const plotW = w - AXIS_W
   const plotH = height - 24
@@ -95,8 +111,19 @@ export function StackChart({ stacks, height = 200, fmt = shortNum, label }: { st
   const bw = Math.min(24, step * 0.62)
   const y = (v: number) => plotH - (v / top) * (plotH - 14)
   const cur = hi !== null ? stacks[hi] : stacks[stacks.length - 1]
+  const every = labelEvery(stacks.length, plotW)
+  const names = new Map<string, { name: string; color: string }>()
+  for (const s of stacks) for (const p of s.parts) if (!names.has(p.key)) names.set(p.key, p)
   return (
     <div ref={ref} style={{ width: '100%' }}>
+      <div className="d-legend" style={{ marginBottom: 6 }}>
+        {[...names.entries()].map(([k, p]) => (
+          <span key={k}>
+            <i style={{ background: p.color }} />
+            {p.name}
+          </span>
+        ))}
+      </div>
       <div className="d-readout" aria-live="polite">
         {cur ? cur.read : ' '}
       </div>
@@ -122,9 +149,11 @@ export function StackChart({ stacks, height = 200, fmt = shortNum, label }: { st
                 const y1 = y(acc)
                 return <rect key={p.key} x={x} y={y1 + 1} width={bw} height={Math.max(0, y0 - y1 - 1)} fill={p.color} opacity={hi === null || hi === i ? 1 : 0.45} />
               })}
-              <text x={x + bw / 2} y={height - 6} textAnchor="middle">
-                {s.label}
-              </text>
+              {showLabel(i, stacks.length, every) && (
+                <text x={x + bw / 2} y={height - 6} textAnchor="middle">
+                  {s.label}
+                </text>
+              )}
             </g>
           )
         })}
@@ -142,14 +171,14 @@ export interface Series {
   area?: boolean
 }
 /** Lines over the same periods, one axis. */
-export function LineChart({ labels, series, height = 220, fmt = shortNum, label, refLine, zero = true }: { labels: string[]; series: Series[]; height?: number; fmt?: (v: number) => string; label: string; refLine?: { value: number; text: string }; zero?: boolean }) {
+export function LineChart({ labels, series, height = 220, fmt = shortNum, label, refLine, zero = true, mark, legend }: { labels: string[]; series: Series[]; /** Draw the series key above the chart. */ legend?: boolean; height?: number; fmt?: (v: number) => string; label: string; refLine?: { value: number; text: string }; zero?: boolean; /** The point shown when nothing is hovered (default: the last). */ mark?: number }) {
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null))
   if (refLine) all.push(refLine.value)
   const lo0 = Math.min(...all, zero ? 0 : Infinity)
   const hi0 = Math.max(...all, 1)
-  const ticks = niceTicks(lo0 === Infinity ? 0 : lo0, hi0, 3)
+  const ticks = ticksOver(lo0 === Infinity ? 0 : lo0, hi0, 3)
   const lo = ticks[0]
   const top = ticks[ticks.length - 1]
   const plotW = w - AXIS_W - 12
@@ -166,9 +195,21 @@ export function LineChart({ labels, series, height = 220, fmt = shortNum, label,
     })
     return d
   }
-  const at = hi ?? labels.length - 1
+  const at = hi ?? (mark !== undefined && mark >= 0 && mark < labels.length ? mark : labels.length - 1)
+  // Label every point when they fit (about 48 px a label), else every nth, always the last.
+  const every = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(plotW / 48))))
   return (
     <div ref={ref} style={{ width: '100%' }}>
+      {legend && (
+        <div className="d-legend" style={{ marginBottom: 6 }}>
+          {series.map((s) => (
+            <span key={s.key}>
+              <i style={{ background: s.color, opacity: s.dashed ? 0.55 : 1 }} />
+              {s.name}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="d-readout" aria-live="polite">
         {labels[at] !== undefined ? `${labels[at]}: ${series.map((s) => `${s.name} ${s.values[at] === null ? '-' : fmt(s.values[at] as number)}`).join(' · ')}` : ' '}
       </div>
@@ -213,7 +254,7 @@ export function LineChart({ labels, series, height = 220, fmt = shortNum, label,
           return v === null || v === undefined ? null : <circle key={`${s.key}-d`} cx={x(at)} cy={y(v)} r={4.5} fill={s.color} stroke="#fff" strokeWidth={2} />
         })}
         {labels.map((l, i) =>
-          labels.length <= 13 || i % Math.ceil(labels.length / 12) === 0 || i === labels.length - 1 ? (
+          i === labels.length - 1 || (i % every === 0 && labels.length - 1 - i >= every) ? (
             <text key={i} x={x(i)} y={height - 6} textAnchor="middle">
               {l}
             </text>
@@ -225,18 +266,19 @@ export function LineChart({ labels, series, height = 220, fmt = shortNum, label,
 }
 
 /** Paired columns: money in (colour) beside money out (grey), with an optional line (break-even). */
-export function PairChart({ labels, a, b, aName, bName, color, height = 220, fmt = shortNum, label, line, lineName, onPick }: { labels: string[]; a: number[]; b: number[]; aName: string; bName: string; color: string; height?: number; fmt?: (v: number) => string; label: string; line?: (number | null)[]; lineName?: string; onPick?: (i: number) => void }) {
+export function PairChart({ labels, a, b, aName, bName, color, height = 220, fmt = shortNum, label, line, lineName, onPick, mark }: { labels: string[]; a: number[]; b: number[]; aName: string; bName: string; color: string; height?: number; fmt?: (v: number) => string; label: string; line?: (number | null)[]; lineName?: string; onPick?: (i: number) => void; /** The bar read out when nothing is hovered (default: the last). */ mark?: number }) {
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const max = Math.max(1, ...a, ...b, ...(line ?? []).map((v) => v ?? 0))
-  const ticks = niceTicks(0, max, 3)
+  const ticks = ticksOver(0, max, 3)
   const top = ticks[ticks.length - 1] || max
   const plotW = w - AXIS_W
   const plotH = height - 24
   const step = plotW / Math.max(1, labels.length)
   const bw = Math.min(20, (step * 0.7) / 2)
+  const every = labelEvery(labels.length, plotW)
   const y = (v: number) => plotH - (Math.max(0, v) / top) * (plotH - 14)
-  const at = hi ?? labels.length - 1
+  const at = hi ?? (mark !== undefined && mark >= 0 && mark < labels.length ? mark : labels.length - 1)
   return (
     <div ref={ref} style={{ width: '100%' }}>
       <div className="d-readout" aria-live="polite">
@@ -260,9 +302,11 @@ export function PairChart({ labels, a, b, aName, bName, color, height = 220, fmt
               <rect x={AXIS_W + i * step} y={0} width={step} height={plotH} fill="transparent" />
               {ha > 0 && <path className="bar" d={roundTop(cx - bw - 1, y(a[i]), bw, ha, 3)} fill={color} opacity={hi === null || hi === i ? 1 : 0.5} />}
               {hb > 0 && <path className="bar" d={roundTop(cx + 1, y(b[i]), bw, hb, 3)} fill="#7D8782" opacity={hi === null || hi === i ? 1 : 0.5} />}
-              <text x={cx} y={height - 6} textAnchor="middle">
-                {l}
-              </text>
+              {showLabel(i, labels.length, every) && (
+                <text x={cx} y={height - 6} textAnchor="middle">
+                  {l}
+                </text>
+              )}
             </g>
           )
         })}
@@ -306,14 +350,14 @@ export interface Point {
   read: string
 }
 /** Dots, with an optional best-fit line and a reference line (Catawba). */
-export function ScatterChart({ points, xName, yName, height = 260, fit, refY, refText, onPick, picked = [], fmtX = shortNum, fmtY = shortNum }: { points: Point[]; xName: string; yName: string; height?: number; fit?: { a: number; b: number } | null; refY?: number | null; refText?: string; onPick?: (p: Point) => void; picked?: string[]; fmtX?: (v: number) => string; fmtY?: (v: number) => string }) {
+export function ScatterChart({ points, xName, yName, height = 260, fit, refY, refText, onPick, picked = [], fmtX = shortNum, fmtY = shortNum, hint = 'Point at a dot to read the run. Click it to compare.' }: { hint?: string; points: Point[]; xName: string; yName: string; height?: number; fit?: { a: number; b: number } | null; refY?: number | null; refText?: string; onPick?: (p: Point) => void; picked?: string[]; fmtX?: (v: number) => string; fmtY?: (v: number) => string }) {
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<Point | null>(null)
   if (!points.length) return <div ref={ref} className="d-empty">No finished runs with this figure yet.</div>
   const xs = points.map((p) => p.x)
   const ys = points.map((p) => p.y).concat(refY ?? [])
-  const tx = niceTicks(Math.min(...xs), Math.max(...xs), 4)
-  const ty = niceTicks(Math.min(0, ...ys), Math.max(...ys), 3)
+  const tx = ticksOver(Math.min(...xs), Math.max(...xs), 4)
+  const ty = ticksOver(Math.min(0, ...ys), Math.max(...ys), 3)
   const plotW = w - AXIS_W - 12
   const plotH = height - 40
   const X = (v: number) => AXIS_W + ((v - tx[0]) / (tx[tx.length - 1] - tx[0] || 1)) * plotW
@@ -321,7 +365,7 @@ export function ScatterChart({ points, xName, yName, height = 260, fit, refY, re
   return (
     <div ref={ref} style={{ width: '100%' }}>
       <div className="d-readout" aria-live="polite">
-        {hi ? hi.read : 'Point at a dot to read the run. Click it to compare.'}
+        {hi ? hi.read : hint}
       </div>
       <svg className="d-chart" width={w} height={height} role="img" aria-label={`${yName} against ${xName}`}>
         {ty.map((t) => (
@@ -436,15 +480,15 @@ export function MiniTable({ head, rows }: { head: string[]; rows: (string | numb
   return (
     <div className="d-table-wrap">
       <table className="d-table">
-        <thead>
+        {head.some((h) => h) && <thead>
           <tr>
             {head.map((h, i) => (
-              <th key={h} className={i ? 'r' : ''}>
+              <th key={`${i}${h}`} className={i ? 'r' : ''}>
                 {h}
               </th>
             ))}
           </tr>
-        </thead>
+        </thead>}
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>

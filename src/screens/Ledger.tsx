@@ -11,9 +11,8 @@ import { Prices } from './Prices'
 import { useFx } from '../store/useFx'
 import { monthEnd } from '../lib/fx'
 import { ICE } from '../data/ledger'
-import { PART_KEYS, PART_LABEL, addDays, type Basis, type Cost, type EnergyBill, type LabourEntry, type WeekCost } from '../lib/ledger'
+import { PART_KEYS, PART_LABEL, addDays, type Basis, type Cost, type LabourEntry, type WeekCost } from '../lib/ledger'
 import { fmtCrc, fmtUsd, today } from '../lib/cargo'
-import { uuid } from '../lib/store'
 import { Confirm, Field, Guess } from './CookParts'
 import { usePlan, weekLines, weekSplit } from '../data/cropplan'
 import { NOT_IN_SHEET, afterLosses, blockSheet, type SheetLine } from '../lib/blockcost'
@@ -26,6 +25,7 @@ import { nextKnockDay, todayIso } from '../lib/xeno'
 import { useTable } from '../store/StoreContext'
 import type { Sale } from '../lib/trade'
 import { OUTPUT_UNIT, TASKS, TASK_LABEL, taskOf, taskReport, timerHours, type TaskId, type TaskTimer } from '../lib/tasks'
+import { deleteBill, deleteHours, loadTimer, logHours, saveBill, saveTimer } from '../lib/ledgerActions'
 
 // LEDGER: cost of goods. ₡ first, US$ second. Every figure says if it is ACTUAL or an ESTIMATE.
 
@@ -333,17 +333,12 @@ function Bills({ d, fx, say }: { d: LedgerData; fx: number; say: Say }) {
   const check = k !== null ? iceBill(k, w) : null
   const list = [...d.bills].sort((a, b) => b.month.localeCompare(a.month))
   const save = async () => {
-    if (!/^\d{4}-\d{2}$/.test(month)) return say('PICK THE BILLED MONTH.', true)
-    if (k === null || k < 0) return say('TYPE THE KWH ON THE BILL.', true)
-    if (c === null || c <= 0) return say('TYPE THE ₡ TOTAL ON THE BILL.', true)
-    const have = d.bills.find((b) => b.month.slice(0, 7) === month)
-    const row: EnergyBill = { id: have?.id ?? uuid(), month: `${month}-01`, kwh: k, billed_kw: w, total_crc: c, notes: have?.notes ?? null, created_at: (have?.created_at as string | undefined) ?? new Date().toISOString() }
     try {
-      await store.put('energy_bills', row)
+      await store.action(`ICE BILL ${month}`, () => saveBill(store, { month, kwh: k, kw: w, crc: c }))
       setKwh('')
       setKw('')
       setCrc('')
-      say(`ICE BILL ${month} SAVED // ${fmtCrc(c)}`)
+      say(`ICE BILL ${month} SAVED // ${fmtCrc(c ?? 0)}`)
     } catch (e) {
       say(e instanceof Error ? e.message.toUpperCase() : 'SAVE FAILED', true)
     }
@@ -389,7 +384,7 @@ function Bills({ d, fx, say }: { d: LedgerData; fx: number; say: Say }) {
                       <td>{fmtCrc(Number(b.total_crc))}</td>
                       <td title={`AT ₡${fxd.rate(monthEnd(b.month))} PER US$ (${monthEnd(b.month)})`}>{fmtUsd(Number(b.total_crc), fxd.rate(monthEnd(b.month)))}</td>
                       <td>{fmtCrc(t)} ({((Number(b.total_crc) / t - 1) * 100).toFixed(0)}%)</td>
-                      <td><Confirm label="DELETE" onYes={() => void store.del('energy_bills', b.id).then(() => say('BILL DELETED'), (e: Error) => say(e.message.toUpperCase(), true))} /></td>
+                      <td><Confirm label="DELETE" onYes={() => void store.action('ICE BILL DELETED', () => deleteBill(store, b.id)).then(() => say('BILL DELETED'), (e: Error) => say(e.message.toUpperCase(), true))} /></td>
                     </tr>
                   )
                 })}
@@ -404,23 +399,6 @@ function Bills({ d, fx, say }: { d: LedgerData; fx: number; say: Say }) {
 
 // ---------- labour ----------
 
-const TIMER_KEY = 'mycol.tasktimer.v1'
-function loadTimer(): TaskTimer | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(TIMER_KEY) ?? 'null') as TaskTimer | null
-    return v && typeof v.since === 'number' && TASKS.some((t) => t.id === v.task) ? v : null
-  } catch {
-    return null
-  }
-}
-function saveTimer(t: TaskTimer | null) {
-  try {
-    if (t) localStorage.setItem(TIMER_KEY, JSON.stringify(t))
-    else localStorage.removeItem(TIMER_KEY)
-  } catch {
-    // A blocked store only loses the running timer, never a saved line.
-  }
-}
 const clock = (ms: number) => {
   const m = Math.max(0, Math.floor(ms / 60000))
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
@@ -450,11 +428,10 @@ function Labour({ d, say }: { d: LedgerData; fx: number; say: Say }) {
   const lots = [...d.lots].sort((a, b) => b.knock_date.localeCompare(a.knock_date)).slice(0, 30)
   const list = [...d.labour].sort((a, b) => b.worked_on.localeCompare(a.worked_on)).slice(0, 60)
   const report = useMemo(() => taskReport(d.labour, { lots: d.lots, harvests: d.harvests, sales }, todayIso(), weeks), [d.labour, d.lots, d.harvests, sales, weeks])
-  const taskText = (t: TaskId | '', extra: string) => (t ? `${TASK_LABEL[t]}${extra.trim() ? ` // ${extra.trim().toUpperCase()}` : ''}` : extra.trim().toUpperCase() || null)
-  const write = async (row: LabourEntry, ok: string) => {
+  const write = async (fn: () => Promise<LabourEntry>) => {
     try {
-      await store.put('labour_entries', row)
-      say(ok)
+      const row = await store.action('HOURS LOGGED', fn)
+      say(`${row.hours} H OF ${TASK_LABEL[taskOf(row.task)]} LOGGED FOR ${row.person.toUpperCase()}`)
       return true
     } catch (e) {
       say(e instanceof Error ? e.message.toUpperCase() : 'SAVE FAILED', true)
@@ -462,12 +439,7 @@ function Labour({ d, say }: { d: LedgerData; fx: number; say: Say }) {
     }
   }
   const save = async () => {
-    const h = num(hours)
-    if (!person.trim()) return say('WHO WORKED?', true)
-    if (h === null || h <= 0) return say('TYPE THE HOURS.', true)
-    if (!task && !detail.trim()) return say('PICK A TASK.', true)
-    const row: LabourEntry = { id: uuid(), worked_on: day, person: person.trim(), hours: h, task: taskText(task, detail), block_lot_id: lot || null, notes: null, created_at: new Date().toISOString() }
-    if (await write(row, `${h} H OF ${TASK_LABEL[taskOf(row.task)]} LOGGED FOR ${row.person.toUpperCase()}`)) {
+    if (await write(() => logHours(store, { day, person, hours: num(hours), task, detail, lot: lot || null }))) {
       setHours('')
       setDetail('')
     }
@@ -484,8 +456,7 @@ function Labour({ d, say }: { d: LedgerData; fx: number; say: Say }) {
   const stop = async () => {
     if (!timer) return
     const h = timerHours(timer.since, Date.now())
-    const row: LabourEntry = { id: uuid(), worked_on: todayIso(), person: timer.person, hours: h, task: TASK_LABEL[timer.task], block_lot_id: timer.lot, notes: 'TIMED', created_at: new Date().toISOString() }
-    if (await write(row, `${h} H OF ${TASK_LABEL[timer.task]} LOGGED FOR ${timer.person.toUpperCase()}`)) {
+    if (await write(() => logHours(store, { day: todayIso(), person: timer.person, hours: h, task: timer.task, lot: timer.lot, notes: 'TIMED' }))) {
       saveTimer(null)
       setTimer(null)
     }
@@ -532,7 +503,7 @@ function Labour({ d, say }: { d: LedgerData; fx: number; say: Say }) {
           <label className="ck-field"><span>HOURS</span><input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} /></label>
         </div>
         <div className="ck-btns"><button type="button" className="btn on" onClick={() => void save()}>SAVE HOURS</button></div>
-        <div className="dim tiny">THE TIMER KEEPS RUNNING IF YOU LEAVE THE SCREEN OR CLOSE THE APP ON THIS DEVICE. IT ROUNDS TO 3 MINUTES.</div>
+        <div className="dim tiny">THE TIMER KEEPS RUNNING IF YOU LEAVE THE SCREEN OR CLOSE THE APP ON THIS DEVICE. IT ROUNDS TO THE NEAREST QUARTER HOUR.</div>
       </div>
       <div className="ck-box">
         <div className="section-title">HOURS PER TASK // {report.total.toFixed(1)} H IN {weeks} WEEKS</div>
@@ -589,7 +560,7 @@ function Labour({ d, say }: { d: LedgerData; fx: number; say: Say }) {
                     <td>{(e.task ?? '').toUpperCase()}</td>
                     <td>{d.lots.find((l) => l.id === e.block_lot_id)?.lot_code ?? '--'}</td>
                     <td>{p.rate ? <>{fmtCrc(e.hours * p.rate)} <small>{fmtUsd(e.hours * p.rate, fxd.rate(e.worked_on))}</small></> : '--'}</td>
-                    <td><Confirm label="DELETE" onYes={() => void store.del('labour_entries', e.id).then(() => say('HOURS DELETED'), (er: Error) => say(er.message.toUpperCase(), true))} /></td>
+                    <td><Confirm label="DELETE" onYes={() => void store.action('HOURS DELETED', () => deleteHours(store, e.id)).then(() => say('HOURS DELETED'), (er: Error) => say(er.message.toUpperCase(), true))} /></td>
                   </tr>
                 ))}
               </tbody>

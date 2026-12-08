@@ -457,6 +457,59 @@ export function blocksNeeded(kgPerWeek: number, kgPerBlock: number | null, conta
   return { base, withLoss, spare, total: withLoss + spare }
 }
 
+/** For the fresh orders of a week: kilos ordered per species and the blocks to knock each week to cover them, against the crop plan. */
+export interface BlocksForOrders {
+  species: string
+  kg: number
+  fig: Figures
+  need: ReturnType<typeof blocksNeeded>
+  plan: number | null
+  /** The crop plan knocks fewer blocks than these orders need. */
+  short: boolean
+}
+export function blocksForOrders(lines: OrderLine[], recs: LotRecord[], contamPct: number, sparePct: number, planOf: (species: string) => number | null): BlocksForOrders[] {
+  const by = new Map<string, number>()
+  for (const l of lines) if (l.order.form === 'fresh' && l.kg > 0) by.set(l.order.species_key, (by.get(l.order.species_key) ?? 0) + l.kg)
+  const fin = recs.filter((r) => r.complete)
+  return [...by.entries()].map(([species, kg]) => {
+    const fig = figuresFor(species, fin)
+    const need = blocksNeeded(kg, fig.kgPerBlock, contamPct, sparePct)
+    const plan = planOf(species)
+    return { species, kg, fig, need, plan, short: !!need && plan !== null && need.total > plan }
+  })
+}
+
+/** One cell of the forecast grid: kilos expected (picked so far + still to come) against kilos ordered (fresh standing orders). */
+export interface ForecastCell {
+  week: string
+  supplyKg: number
+  orderedKg: number
+  short: boolean
+}
+/** The forecast grid: each species by week. The first week adds what was already picked this week. */
+export function forecastGrid(weeks: WeekForecast[], orderWeeks: OrderLine[][], pickedThisWeek: Map<string, number>): { rows: { species: string; cells: ForecastCell[] }[]; totals: number[] } {
+  const species = new Set<string>()
+  for (const w of weeks) for (const k of w.byKg.keys()) species.add(k)
+  for (const ls of orderWeeks) for (const l of ls) if (l.kg > 0 && l.order.form === 'fresh') species.add(l.order.species_key)
+  const pickedAll = [...pickedThisWeek.values()].reduce((a, b) => a + b, 0)
+  const rows = [...species].map((s) => ({
+    species: s,
+    cells: weeks.map((w, i) => {
+      const supplyKg = (w.byKg.get(s) ?? 0) + (i === 0 ? pickedThisWeek.get(s) ?? 0 : 0)
+      const orderedKg = (orderWeeks[i] ?? []).filter((l) => l.order.form === 'fresh' && l.order.species_key === s).reduce((a, l) => a + l.kg, 0)
+      return { week: w.week, supplyKg, orderedKg, short: orderedKg > supplyKg + EPS }
+    }),
+  }))
+  return { rows, totals: weeks.map((w, i) => w.totalKg + (i === 0 ? pickedAll : 0)) }
+}
+
+/** Order lines grouped by delivery day, soonest first. */
+export function linesByDay(lines: OrderLine[]): [string, OrderLine[]][] {
+  const m = new Map<string, OrderLine[]>()
+  for (const l of lines) (m.get(l.deliveryOn) ?? m.set(l.deliveryOn, []).get(l.deliveryOn)!).push(l)
+  return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+}
+
 // ---------- deliveries (sales made from the pick list) ----------
 
 export interface OrderSale {

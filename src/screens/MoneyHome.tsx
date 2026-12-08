@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useApp } from '../settings/AppContext'
 import { useStore, useTable } from '../store/StoreContext'
-import type { SettingsRow } from '../store/useRates'
 import { useGoalBase } from '../store/useGoalBase'
+import { useHousehold } from '../store/useHousehold'
+import { saveHousehold } from '../lib/moneyActions'
+import { incomeGoals } from '../lib/goals'
 import { fmtCrc as crcBase } from '../lib/cargo'
-import { bandsFor, goalTax, incomeTax } from '../lib/crtax'
-import { HOUSEHOLD_ID, HOUSE_CHECKS, SCENARIOS, drawPerMonth, houseTotals, mergeHousehold, newLine, perMonth, takeHomeFrom, type Household, type HouseLine } from '../lib/household'
-import { bagsForProfit, whatIf } from '../lib/money'
+import { bandsFor, incomeTax } from '../lib/crtax'
+import { HOUSE_CHECKS, drawPerMonth, newLine, perMonth, takeHomeFrom, type Household, type HouseLine } from '../lib/household'
+import { whatIf } from '../lib/money'
 import { CART_BLOCKS } from '../lib/spawncalc'
 import { todayIso } from '../lib/xeno'
 import { Confirm, Guess } from './CookParts'
@@ -21,10 +23,7 @@ const num = (s: string): number | null => {
   return s.trim() && Number.isFinite(v) ? v : null
 }
 
-export function useHousehold(): Household {
-  const rows = useTable<SettingsRow>('app_settings')
-  return mergeHousehold(rows.find((r) => r.id === HOUSEHOLD_ID)?.value)
-}
+export { useHousehold }
 
 /** A table cell that saves when you leave it. */
 function Cell({ value, label, wide, text, onSave }: { value: string; label: string; wide?: boolean; text?: boolean; onSave: (v: string) => void }) {
@@ -61,7 +60,7 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
 
   const save = (next: Household, label: string) =>
     void store
-      .action(label, () => store.put('app_settings', { id: HOUSEHOLD_ID, value: mergeHousehold(next), updated_at: new Date().toISOString() }))
+      .action(label, () => saveHousehold(store, next))
       .then(() => sound.confirm())
       .catch((e: unknown) => say(e instanceof Error ? e.message : String(e), true))
   const setLine = (id: string, patch: Partial<HouseLine>, label: string) => save({ ...h, lines: h.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }, label)
@@ -70,11 +69,7 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
   const planOut = whatIf(input)
   const ccss = h.ccssPct ?? 0
   const planInHand = takeHomeFrom(planOut.profitMonth, ccss, (p) => incomeTax(p, year))
-  const cols = Array.from({ length: SCENARIOS }, (_, k) => {
-    const t = houseTotals(h, k)
-    const tax = t.home > 0 ? goalTax(t.home, ccss, year) : null
-    return { k, t, tax, need: tax ? bagsForProfit(input, tax.beforeAllYear / 12) : null }
-  })
+  const cols = incomeGoals(h, input, year).map((g) => ({ k: g.k, t: { home: g.home, farm: g.farm }, tax: g.tax, need: g.need }))
   const anyFarm = cols.some((c) => c.t.farm > 0)
   const cashMoves = useTable<{ id: string; day: string; line: string; amount_crc: number }>('cash_moves')
   const draw = drawPerMonth(cashMoves, todayIso())
@@ -157,7 +152,7 @@ export function HouseholdTab({ say, onOpenWhatIf }: { say: Say; onOpenWhatIf: ()
               <tr><td>THE FARM MUST CLEAR A MONTH</td>{cols.map((c) => <td key={c.k}>{c.tax ? `${fmtCrc(c.tax.beforeAllYear / 12)} (${c.tax.effectivePct.toFixed(0)}% TO TAX${h.ccssPct ? ' + CCSS' : ''})` : '--'}</td>)}</tr>
               <tr className="pl-total"><td>BAGS A WEEK</td>{cols.map((c) => <td key={c.k} className={c.tax && !c.need ? 'lg-warn-text' : ''}>{!c.tax ? 'TYPE THE LINES ABOVE' : c.need ? c.need.bags : 'NEVER AT THESE NUMBERS'}</td>)}</tr>
               <tr><td>KILOS TO SELL A WEEK</td>{cols.map((c) => <td key={c.k}>{c.need ? (Math.round(c.need.out.soldKgWeek * 10) / 10).toFixed(1) : '--'}</td>)}</tr>
-              <tr><td>STEAM CARTS A WEEK ({CART_BLOCKS} BAGS EACH)</td>{cols.map((c) => <td key={c.k}>{c.need ? Math.ceil(c.need.bags / CART_BLOCKS) : '--'}</td>)}</tr>
+              <tr><td>STEAM CARTS A WEEK ({CART_BLOCKS} BAGS EACH)</td>{cols.map((c) => <td key={c.k}>{c.need ? c.need.carts : '--'}</td>)}</tr>
             </tbody>
           </table>
         </div>

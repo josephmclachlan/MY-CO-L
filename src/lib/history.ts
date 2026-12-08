@@ -106,6 +106,7 @@ export const TABLE_NAMES: Record<string, [string, string]> = {
   market_days: ['MARKET DAY', 'MARKET DAYS'],
   incidents: ['INCIDENT', 'INCIDENTS'],
   pest_log: ['PEST ENTRY', 'PEST ENTRIES'],
+  improvements: ['IMPROVEMENT', 'IMPROVEMENTS'],
   power_cuts: ['POWER CUT', 'POWER CUTS'],
   water_tests: ['WATER TEST', 'WATER TESTS'],
   maint_items: ['MAINTENANCE ITEM', 'MAINTENANCE ITEMS'],
@@ -145,6 +146,7 @@ export const TABLE_SCREEN: Record<string, string> = {
   market_days: 'TRADE',
   incidents: 'FACILITY LOGS',
   pest_log: 'FACILITY LOGS',
+  improvements: 'DAILY (TODAY > IMPROVEMENTS)',
   power_cuts: 'FACILITY LOGS',
   sensors: 'ATMOSPHERICS',
   sensor_readings: 'ATMOSPHERICS',
@@ -235,6 +237,7 @@ export function rowName(table: string, r: Row | null | undefined): string {
   if (table === 'clean_log') return `CLEAN ${String(r.room_id ?? '').toUpperCase()} ${String(r.cleaned_on ?? '')}`
   if (table === 'checklist_runs') return `${String(r.template ?? '').toUpperCase()} ${String(r.done_on ?? '')}`
   if (table === 'reminders') return String(r.text ?? '').slice(0, 40)
+  if (table === 'improvements') return String(r.title ?? '').slice(0, 60)
   if (table === 'sensor_readings') return `${String(r.place ?? '').toUpperCase()} ${Number.isFinite(Date.parse(String(r.taken_at))) ? new Date(Date.parse(String(r.taken_at)) - 6 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : ''}`
   if (table === 'ac_log') return `${String(r.unit ?? '').toUpperCase()} ${Number.isFinite(Date.parse(String(r.logged_at))) ? new Date(Date.parse(String(r.logged_at)) - 6 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : ''}`
   if (table === 'sales' && typeof r.receipt_no === 'string' && r.receipt_no) return `${r.receipt_no} ${String(r.buyer ?? '').toUpperCase()}`.trim()

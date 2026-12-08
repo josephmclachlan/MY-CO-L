@@ -16,26 +16,22 @@ import { useMoney, useMoneyEditor, type MoneyData } from '../store/useMoney'
 import { useFxSync } from '../store/useFx'
 import { useRates } from '../store/useRates'
 import { useRecords } from '../store/useRecords'
+import { useBatchDb, useTraceDb } from '../store/useTrace'
 import { CHANNELS, FRESH_SPECIES } from '../data/ledger'
 import { STATION } from '../data/farm'
 import { averageSplit, usePlan } from '../data/cropplan'
-import { fmtCrc as crcBase, fmtUsd, type Item, type Move } from '../lib/cargo'
+import { fmtCrc as crcBase, fmtUsd } from '../lib/cargo'
 import { batchKey, knownBatches, lotBatches, lotsOfBatch } from '../lib/batchtrace'
-import type { SubstrateMix } from '../lib/runs'
 import { estimateMid, salePrice } from '../lib/rates'
-import { addDays, type BlockLot, type Culture, type GrainRun, type Strain } from '../lib/xeno'
+import { addDays } from '../lib/xeno'
 import { isBoughtSource, sourceLabel } from '../lib/spawnbuy'
-import { goalTax } from '../lib/crtax'
-import { houseTotals } from '../lib/household'
+import { budgetSeed, incomeGoals } from '../lib/goals'
 import { DEFAULT_IVA_PCT, ivaOf, withIva } from '../lib/iva'
 import { HouseholdTab, useHousehold } from './MoneyHome'
 import { ReserveTab, TaxTab, TripsTab } from './MoneyTax'
-import { CART_BLOCKS } from '../lib/spawncalc'
 import { weekOf } from '../lib/ledger'
 import { parseLots, type Sale } from '../lib/trade'
 import { figuresFor } from '../lib/orders'
-import type { CookRun } from '../lib/cook'
-import type { LotLoss } from '../lib/hazard'
 import {
   AGE_BUCKETS,
   LINES,
@@ -47,7 +43,6 @@ import {
   addMonths,
   bookGet,
   bookMonth,
-  bagsForProfit,
   breakEven,
   buyerGaps,
   buyerShare,
@@ -68,13 +63,13 @@ import {
   traceLot,
   trends,
   wasteWeeks,
+  wasteSummary,
   whatIf,
   type Book,
   type CashMove,
   type RecallBy,
   type Trend,
   type TrendBy,
-  type TraceDb,
   type WasteEntry,
   type WasteRoute,
 } from '../lib/money'
@@ -872,7 +867,7 @@ function BudgetTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMo
   const finished = useMemo(() => r.recs.filter((x) => x.complete), [r.recs])
   const sell = 100 - ms.wasteLinePct
   const pw = planWeekSales(averageSplit(plan), (k) => figuresFor(k, finished).kgPerBlock, (k) => salePrice(k, 'fresh', rt).price, sell)
-  const seed = { sales_fresh: pw.crc * WEEKS_PER_MONTH, electricity: estimateMid(rt) }
+  const seed = budgetSeed(pw.crc, estimateMid(rt))
   return (
     <div className="lg-stack">
       <MonthBar month={month} today={d.today} set={set} label="BUDGET" />
@@ -1028,12 +1023,8 @@ function WasteTab({ d, say }: { d: MoneyData; say: Say }) {
   const line = d.settings.wasteLinePct
   const weeks = useMemo(() => wasteWeeks(d.sales, d.waste, d.today, 8, line), [d.sales, d.waste, d.today, line])
   const list = useMemo(() => [...d.waste].sort((a, b) => b.logged_on.localeCompare(a.logged_on) || (b.created_at ?? '').localeCompare(a.created_at ?? '')), [d.waste])
-  const recent = weeks.slice(-4)
-  const sold = recent.reduce((t, w) => t + w.soldKg, 0)
-  const surplus = recent.reduce((t, w) => t + w.surplusKg, 0)
-  const share = sold + surplus > 0 ? (surplus / (sold + surplus)) * 100 : null
-  const lostValue = d.waste.filter((w) => w.logged_on >= recent[0].week && (w.route === 'unsold' || w.route === 'compost')).reduce((t, w) => t + Number(w.kg) * (salePrice(w.species_key, 'fresh', rt).price ?? 0), 0)
-  const sampleValue = d.waste.filter((w) => w.logged_on >= recent[0].week && w.route === 'sample').reduce((t, w) => t + Number(w.kg) * (salePrice(w.species_key, 'fresh', rt).price ?? 0), 0)
+  const sum = wasteSummary(weeks.slice(-4), d.waste, (k) => salePrice(k, 'fresh', rt).price)
+  const { soldKg: sold, surplusKg: surplus, sharePct: share, lostCrc: lostValue, sampleCrc: sampleValue } = sum
   const save = () =>
     void run(`WASTE LOGGED ${num(kg) ?? 0} KG ${sp(species)} // ${WASTE_ROUTES.find((r) => r.id === route)?.label}`, async () => {
       await addWaste(store, { day, species, kg: num(kg), route, lots: parseLots(lots), notes })
@@ -1125,25 +1116,6 @@ function WasteRow({ w, say }: { w: WasteEntry; say: Say }) {
 }
 
 // ---------- trace and recall ----------
-
-function useTraceDb(): TraceDb {
-  const r = useRecords()
-  const grains = useTable<GrainRun>('grain_runs')
-  const cultures = useTable<Culture>('cultures')
-  const losses = useTable<LotLoss>('lot_losses')
-  return useMemo(
-    () => ({ lots: r.lots as BlockLot[], cooks: r.cooks as CookRun[], grains, cultures, strains: r.strains as Strain[], harvests: r.harvests, losses }),
-    [r.lots, r.cooks, grains, cultures, r.strains, r.harvests, losses],
-  )
-}
-
-/** The tables that carry supplier batch numbers: substrate mixes, deliveries and the stock list. */
-function useBatchDb() {
-  const mixes = useTable<SubstrateMix>('substrate_mixes')
-  const moves = useTable<Move>('stock_moves')
-  const items = useTable<Item>('items')
-  return { mixes, moves, items }
-}
 
 function Step({ k, children }: { k: string; children: ReactNode }) {
   return (
@@ -1331,12 +1303,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
   const year = Number(d.today.slice(0, 4))
   // The income goal: each household scenario's monthly need, taxed back to what the farm must clear.
   const ccss = house.ccssPct ?? 0
-  const goals = house.names.map((name, k) => {
-    const want = houseTotals(house, k).home
-    if (!(want > 0)) return { name, want: null, tax: null, need: null }
-    const tax = goalTax(want, ccss, year)
-    return { name, want, tax, need: bagsForProfit(input, tax.beforeAllYear / 12) }
-  })
+  const goals = incomeGoals(house, input, year).map((g) => ({ name: g.name, want: g.tax ? g.home : null, tax: g.tax, need: g.need }))
   return (
     <div className="lg-stack">
       <div className="ck-box">
@@ -1410,7 +1377,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
                       <td>{fmtCrc(g.tax.beforeAllYear / 12)} <small>({g.tax.effectivePct.toFixed(0)}% GOES TO TAX{ccss ? ' + CCSS' : ''})</small></td>
                       <td className={g.need === null ? 'lg-warn-text' : ''}>{g.need === null ? 'NEVER AT THESE NUMBERS' : g.need.bags}</td>
                       <td>{g.need === null ? '--' : kgF(g.need.out.soldKgWeek)}</td>
-                      <td>{g.need === null ? '--' : Math.ceil(g.need.bags / CART_BLOCKS)}</td>
+                      <td>{g.need === null ? '--' : g.need.carts}</td>
                     </>
                   )}
                 </tr>

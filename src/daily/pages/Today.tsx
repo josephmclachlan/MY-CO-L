@@ -1,3 +1,4 @@
+import { weekToDate } from '../../lib/overview'
 import { useMemo, useState } from 'react'
 import { addDays, weekOf } from '../../lib/ledger'
 import type { Farm } from '../data'
@@ -39,9 +40,14 @@ function weekItems(f: Farm): WeekItem[] {
   return out
 }
 
+/** Late and alarm items, worst first. Shown once: the work list below leaves out the ones shown here. */
+function needsYou(f: Farm) {
+  return [...f.due.overdue.filter((r) => r.warn), ...f.due.overdue.filter((r) => !r.warn)]
+}
+
 function NeedsYou({ f, max }: { f: Farm; max: number }) {
   const nav = useNav()
-  const urgent = [...f.due.overdue.filter((r) => r.warn), ...f.due.overdue.filter((r) => !r.warn)]
+  const urgent = needsYou(f)
   if (!urgent.length) return null
   const show = urgent.slice(0, max)
   return (
@@ -66,15 +72,12 @@ function NeedsYou({ f, max }: { f: Farm; max: number }) {
 
 function useNumbers(f: Farm) {
   return useMemo(() => {
-    const kg = f.kgWeeks
-    const thisKg = kg[kg.length - 1]?.kg ?? 0
-    const lastKg = kg[kg.length - 2]?.kg ?? 0
-    const sw = f.salesWeeks
-    const thisCrc = sw[sw.length - 1]?.crc ?? 0
-    const lastCrc = sw[sw.length - 2]?.crc ?? 0
+    const w = weekToDate(f.rec.harvests, f.money.sales, f.today)
     const pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null)
-    return { thisKg, lastKg, thisCrc, lastCrc, kgChg: pct(thisKg, lastKg), crcChg: pct(thisCrc, lastCrc) }
-  }, [f.kgWeeks, f.salesWeeks])
+    // Same days of last week, so the change is fair on any day. Sparks show finished weeks only.
+    const upTo = w.days === 7 ? 'last week' : w.days === 1 ? 'last Monday' : `the same ${w.days} days last week`
+    return { thisKg: w.kg, thisCrc: w.crc, kgChg: pct(w.kg, w.kgBefore), crcChg: pct(w.crc, w.crcBefore), upTo }
+  }, [f.rec.harvests, f.money.sales, f.today])
 }
 
 function Kpis({ f }: { f: Farm }) {
@@ -84,12 +87,12 @@ function Kpis({ f }: { f: Farm }) {
   const sell = sectionById('sell').color
   const stock = sectionById('stock').color
   const money = sectionById('money').color
-  const chg = (p: number | null, what: string) => (p === null ? undefined : `${p >= 0 ? '+' : ''}${p}% on last week${what}`)
+  const chg = (p: number | null, what: string) => (p === null ? undefined : `${p >= 0 ? '+' : ''}${p}% on ${n.upTo}${what}`)
   return (
     <div className="d-grid kpi">
-      <Kpi label="Picked this week" value={kgf(n.thisKg)} color={grow} sentence={f.plan ? `Plan about ${kgf(f.plan, 0)} a week.` : 'No crop plan set.'} change={chg(n.kgChg, '')} up={n.kgChg === null ? null : n.kgChg >= 0} spark={<Spark values={f.kgWeeks.slice(-8).map((w) => w.kg)} color={grow} label="Kilos picked, last 8 weeks" />} onClick={() => nav.go('harvest')} delay={0} />
-      <Kpi label="In the cold store" value={kgf(f.cold.onHand)} color={stock} sentence={f.cold.oldest === null ? 'Nothing on hand.' : `Oldest picked ${f.cold.oldest} day${f.cold.oldest === 1 ? '' : 's'} ago.`} change={f.cold.stale > 0 ? `${kgf(f.cold.stale)} went past its shelf life` : undefined} up={f.cold.stale > 0 ? false : null} onClick={() => nav.go('cold')} delay={60} />
-      <Kpi label="Sold this week" value={crcShort(n.thisCrc)} color={sell} sentence="Before IVA." change={chg(n.crcChg, '')} up={n.crcChg === null ? null : n.crcChg >= 0} spark={<Spark values={f.salesWeeks.slice(-8).map((w) => w.crc)} color={sell} label="Sales, last 8 weeks" />} onClick={() => nav.go('saleslog')} delay={120} />
+      <Kpi label="Picked this week so far" value={kgf(n.thisKg)} color={grow} sentence={f.plan ? `Plan about ${kgf(f.plan, 0)} a week.` : 'No crop plan set.'} change={chg(n.kgChg, '')} up={n.kgChg === null ? null : n.kgChg >= 0} spark={<Spark values={f.kgWeeks.slice(-9, -1).map((w) => w.kg)} color={grow} label="Kilos picked, last 8 full weeks" />} onClick={() => nav.go('harvest')} delay={0} />
+      <Kpi label="In the cold store" value={kgf(f.cold.onHand)} color={stock} sentence={f.cold.oldest === null ? 'Nothing on hand.' : `Oldest picked ${f.cold.oldest} day${f.cold.oldest === 1 ? '' : 's'} ago.`} change={f.cold.stale > 0 ? `${kgf(f.cold.stale)} went off in 30 days, not logged` : undefined} up={f.cold.stale > 0 ? false : null} onClick={() => nav.go('cold')} delay={60} />
+      <Kpi label="Sold this week so far" value={crcShort(n.thisCrc)} color={sell} sentence="Before IVA." change={chg(n.crcChg, '')} up={n.crcChg === null ? null : n.crcChg >= 0} spark={<Spark values={f.salesWeeks.slice(-9, -1).map((w) => w.crc)} color={sell} label="Sales, last 8 full weeks" />} onClick={() => nav.go('saleslog')} delay={120} />
       <Kpi label="Owed to you" value={crcShort(f.money.owed.total)} color={money} sentence={f.money.owed.buyers.length ? `${f.money.owed.buyers.length} buyer${f.money.owed.buyers.length === 1 ? '' : 's'}, oldest ${Math.max(...f.money.owed.buyers.map((b) => b.days))} days.` : 'Nobody owes anything.'} onClick={() => nav.go('owed')} delay={180} />
     </div>
   )
@@ -178,6 +181,8 @@ function Jobs({ f, list }: { f: Farm; list: Reminder[] }) {
 function DesktopToday({ f }: { f: Farm }) {
   const nav = useNav()
   const jobs = [...f.due.overdue, ...f.due.today]
+  const shown = new Set(needsYou(f).slice(0, 3).map((r) => r.key))
+  const rest = jobs.filter((r) => !shown.has(r.key))
   return (
     <Page title="Today" eyebrow={dayLong(f.today)} sub={`${jobs.length} job${jobs.length === 1 ? '' : 's'} today, ${f.due.week.length} more this week.`}>
       <NeedsYou f={f} max={3} />
@@ -185,7 +190,7 @@ function DesktopToday({ f }: { f: Farm }) {
       <div className="d-grid two">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
           <Card title="Today's work" right={<Btn sm kind="quiet" onClick={() => nav.go('reminders')}>All reminders</Btn>}>
-            <Jobs f={f} list={jobs} />
+            <Jobs f={f} list={rest} />
           </Card>
           <Card title="This week">
             <WeekStrip f={f} />
@@ -225,9 +230,6 @@ function PhoneToday({ f }: { f: Farm }) {
           <span className="eyebrow">{dayLong(f.today)}</span>
           <h1 style={{ fontSize: 30 }}>Today</h1>
         </div>
-        <Btn kind="outline" sm onClick={() => nav.toTerminal('today')}>
-          <Icon name="terminal" size={16} /> Terminal
-        </Btn>
       </div>
       <div className="d-tiles">
         {tiles.map((t, i) => (

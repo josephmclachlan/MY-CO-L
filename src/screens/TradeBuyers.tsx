@@ -9,8 +9,7 @@ import { CHANNELS, FRESH_SPECIES, type Channel } from '../data/ledger'
 import { speciesName } from '../store/useLedger'
 import { fmtCrc } from '../lib/cargo'
 import { DAY_NAMES } from '../lib/orders'
-import { addWaste } from '../lib/moneyActions'
-import { uuid } from '../lib/store'
+import { addBuyer, followDone, logContact, patchBuyer, removeBuyer, renameBuyer, saveMarket } from '../lib/buyersActions'
 import type { Sale } from '../lib/trade'
 import { todayIso } from '../lib/xeno'
 import {
@@ -20,9 +19,6 @@ import {
   RECENT_DAYS,
   STAGES,
   buyerBook,
-  checkBuyer,
-  checkContact,
-  checkMarket,
   contactLabel,
   followUps,
   marketLines,
@@ -40,7 +36,6 @@ import {
 // BUYER LIST and MARKET DAYS (TRADE DOCK 5.3 and 5.9). Logic in src/lib/buyers.ts.
 
 const clean = (s: string, max = 200) => s.trim().replace(/\s+/g, ' ').slice(0, max) || null
-const nowIso = () => new Date().toISOString()
 const num = (s: string): number | null => {
   const v = Number(s.replace(/[₡,\s]/g, '').replace(',', '.'))
   return s.trim() && Number.isFinite(v) ? v : null
@@ -67,14 +62,10 @@ export function BuyersTab({ sales, say, onOpenOrders }: { sales: Sale[]; say: Sa
 
   const add = (n: string, st: BuyerStage, ch: Channel | null) =>
     run(`BUYER ADDED: ${n.trim().toUpperCase()}`, async () => {
-      const bad = checkBuyer(n, buyers)
-      if (bad) throw new Error(bad)
-      const now = nowIso()
-      const row: Buyer = { id: uuid(), name: clean(n, 60) as string, channel: ch, contact: null, phone: null, place: null, delivery_day: null, stage: st, wants: null, notes: null, created_at: now, updated_at: now }
-      await store.put('buyers', row)
+      const row = await addBuyer(store, n, st, ch, buyers)
       setOpen(row.id)
     })
-  const done = (e: BuyerLog) => void run('FOLLOW-UP DONE', () => store.put('buyer_log', { ...e, done: true, updated_at: nowIso() }))
+  const done = (e: BuyerLog) => void run('FOLLOW-UP DONE', () => followDone(store, e))
 
   return (
     <div className="lg-stack">
@@ -178,25 +169,13 @@ function BuyerCard({ line, buyers, log, say, onClose }: { line: BuyerLine; buyer
   const [text, setText] = useState('')
   const [follow, setFollow] = useState('')
   const list = [...log].sort((a, c) => c.day.localeCompare(a.day) || (c.created_at ?? '').localeCompare(a.created_at ?? ''))
-  const patch = (p: Partial<Buyer>, label: string) => void run(label, () => store.put('buyers', { ...b, ...p, updated_at: nowIso() }))
+  const patch = (p: Partial<Buyer>, label: string) => void run(label, () => patchBuyer(store, b, p))
   const rename = (v: string) =>
-    void run(`BUYER RENAMED: ${v.toUpperCase()}`, async () => {
-      const bad = checkBuyer(v, buyers, b.id)
-      if (bad) throw new Error(bad)
-      await store.put('buyers', { ...b, name: clean(v, 60) as string, updated_at: nowIso() })
-    })
+    void run(`BUYER RENAMED: ${v.toUpperCase()}`, () => renameBuyer(store, b, v, buyers))
   const withKg = kind === 'sample' || kind === 'return'
   const save = () =>
     void run(`${contactLabel(kind)} LOGGED // ${b.name.toUpperCase()}`, async () => {
-      const k = withKg ? num(kg) : null
-      const bad = checkContact({ day, kind, kg: k, species: withKg ? species : null, text, follow: follow || null }, today)
-      if (bad) throw new Error(bad)
-      const now = nowIso()
-      const codes = lots.toUpperCase().split(/[\s,;]+/).filter(Boolean)
-      const row: BuyerLog = { id: uuid(), buyer_id: b.id, day, kind, species_key: withKg && k !== null ? species : null, kg: k === null ? null : Math.round(k * 1000) / 1000, lot_codes: codes.length ? codes : null, text: clean(text, 300), follow_up_on: follow || null, done: false, created_at: now, updated_at: now }
-      await store.put('buyer_log', row)
-      // A sample leaves the cold store: log the kilos as SAMPLES so the on-hand count stays right.
-      if (kind === 'sample' && k !== null) await addWaste(store, { day, species, kg: k, route: 'sample', lots: codes, notes: `SAMPLE FOR ${b.name.toUpperCase()}` })
+      await logContact(store, b, { day, kind, species, kg: withKg ? num(kg) : null, lots, text, follow: follow || null }, today)
     }).then((ok) => {
       if (ok) {
         setKg('')
@@ -262,7 +241,7 @@ function BuyerCard({ line, buyers, log, say, onClose }: { line: BuyerLine; buyer
                   <td>{contactLabel(e.kind)}</td>
                   <td>{e.kg ? `${Number(e.kg).toFixed(2)} ${speciesName(e.species_key ?? '')}` : '--'}</td>
                   <td>{[e.text, e.lot_codes?.length ? `LOT ${e.lot_codes.join(' ')}` : ''].filter(Boolean).join(' // ') || '--'}</td>
-                  <td>{e.follow_up_on ? (e.done ? `DONE (${e.follow_up_on})` : <button type="button" className="btn" onClick={() => void run('FOLLOW-UP DONE', () => store.put('buyer_log', { ...e, done: true, updated_at: nowIso() }))}>{e.follow_up_on} // MARK DONE</button>) : '--'}</td>
+                  <td>{e.follow_up_on ? (e.done ? `DONE (${e.follow_up_on})` : <button type="button" className="btn" onClick={() => void run('FOLLOW-UP DONE', () => followDone(store, e))}>{e.follow_up_on} // MARK DONE</button>) : '--'}</td>
                   <td><Confirm label="DELETE" onYes={() => void run('CONTACT DELETED', () => store.del('buyer_log', e.id))} /></td>
                 </tr>
               ))}
@@ -277,8 +256,7 @@ function BuyerCard({ line, buyers, log, say, onClose }: { line: BuyerLine; buyer
           label="REMOVE FROM THE LIST"
           onYes={() =>
             void run(`BUYER REMOVED: ${b.name.toUpperCase()}`, async () => {
-              if (log.length) await store.del('buyer_log', log.map((e) => e.id))
-              await store.del('buyers', b.id)
+              await removeBuyer(store, b, log)
               onClose()
             })
           }
@@ -307,13 +285,7 @@ export function MarketTab({ sales, say }: { sales: Sale[]; say: Say }) {
   const sum = marketSummary(lines)
   const save = () =>
     void run(`MARKET DAY SAVED ${day}`, async () => {
-      const i = { day, hours: num(hours), taken: num(taken), back: num(back), fee: num(fee) }
-      const bad = checkMarket(i, today)
-      if (bad) throw new Error(bad)
-      if (days.some((m) => m.day === day && (m.place ?? '') === (clean(place, 60) ?? ''))) throw new Error('THAT MARKET DAY IS ALREADY LOGGED. DELETE IT FIRST TO TYPE IT AGAIN.')
-      const now = nowIso()
-      const row: MarketDay = { id: uuid(), day, place: clean(place, 60), hours: i.hours, kg_taken: i.taken, kg_back: i.back, fee_crc: i.fee, notes: clean(notes), created_at: now, updated_at: now }
-      await store.put('market_days', row)
+      await saveMarket(store, { day, place, hours: num(hours), taken: num(taken), back: num(back), fee: num(fee), notes }, days, today)
     }).then((ok) => {
       if (ok) {
         setHours('')
