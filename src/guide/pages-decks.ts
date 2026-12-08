@@ -246,6 +246,7 @@ export const DECK_PAGES: GSection[] = [
           ['6.11 REPLACEMENT FUND', 'What to save each month to replace equipment as it wears out.'],
           ['6.12 TRIP LOG', 'Kilometres driven for the farm, and delivery cost for each kilo sold.'],
           ['6.13 PAYMENT SOURCES', 'Money in by cash, SINPE, card and transfer, and how each one moves.'],
+          ['6.14 MARGINS', 'Every cost of a bag, the margin by species and channel, and what moves profit most.'],
         ],
       },
     ],
