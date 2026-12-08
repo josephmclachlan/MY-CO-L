@@ -1099,7 +1099,7 @@ function Label({ l }: { l: LabelData }) {
         <div className="xl-code">{l.code}</div>
         <div>{l.line1}</div>
         <div>{l.line2}</div>
-        <div className="xl-brand">MY/CO/L // NEGRA BAY</div>
+        <div className="xl-brand">MY/CO/L // BLACK FLAG FUNGI</div>
       </div>
     </div>
   )
