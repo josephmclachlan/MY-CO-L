@@ -3,13 +3,14 @@ import { useTable } from '../../store/StoreContext'
 import { useFx } from '../../store/useFx'
 import { STATION } from '../../data/farm'
 import { CHANNELS } from '../../data/ledger'
-import { issueReceipts, markOwed, markPaid, writeOff } from '../../lib/moneyActions'
+import { issueReceipts, markOwed, markPaid, setPayMethod, writeOff } from '../../lib/moneyActions'
+import { PAY_LABEL, PAY_SOURCES, sourceOf } from '../../lib/paymethod'
 import { paidDay, payStatus, receiptText } from '../../lib/money'
 import { netOf } from '../../lib/iva'
 import type { Sale } from '../../lib/trade'
 import { useNav } from '../nav/route'
 import { useSave } from '../forms/frame'
-import { Btn, Overlay, crc, dayShort, kgf } from '../ui/kit'
+import { Btn, Overlay, Segmented, crc, dayShort, kgf } from '../ui/kit'
 import { TwoTap } from '../ui/twotap'
 import { copyText } from '../ui/copy'
 import { speciesLook } from '../species'
@@ -57,6 +58,17 @@ export function SaleSheet({ id, today, onClose }: { id: string; today: string; o
         {s.lot_codes?.length ? ` · lots ${s.lot_codes.join(' ')}` : ''}
         {s.notes ? ` · ${s.notes}` : ''}
       </p>
+      {st === 'paid' && (
+        <div style={{ margin: '12px 0 0' }}>
+          <Segmented
+            label="Paid by"
+            block
+            value={sourceOf(s)}
+            options={PAY_SOURCES.filter((p) => p !== 'unset' || sourceOf(s) === 'unset').map((p) => ({ id: p, label: PAY_LABEL[p] }))}
+            onPick={(p) => p !== 'unset' && void sv.run(`PAID BY ${PAY_LABEL[p].toUpperCase()}`, () => setPayMethod(sv.store, [s.id], p), () => `Marked as paid by ${PAY_LABEL[p]}.`)}
+          />
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0' }}>
         {st !== 'paid' && (
           <Btn kind="primary" disabled={sv.busy} onClick={() => void sv.run(`SALE MARKED PAID ${today}`, () => markPaid(sv.store, [s.id], today), () => `${who} paid ${crc(Number(s.amount_crc))} today.`)}>

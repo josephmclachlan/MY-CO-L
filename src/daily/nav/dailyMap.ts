@@ -89,6 +89,7 @@ export const PAGES: DailyPage[] = [
   { station: 'market', section: 'sell', title: 'Market days', about: 'Kilos taken and brought back, and what a market pays.', tier: 'N', tabs: [{ label: 'Market', terminal: ['MARKET'] }] },
   // Money
   { station: 'pnl', section: 'money', group: 'Results', title: 'Profit and loss', about: 'Each month: sales, costs, profit, break-even.', tier: 'N', tabs: [{ label: 'Statement', terminal: ['PNL'] }, { label: 'Assumptions', terminal: ['GUESSES'] }] },
+  { station: 'sources', section: 'money', group: 'Results', title: 'Payment sources', about: 'Money in by cash, SINPE, card and transfer, and how each moves.', tier: 'N', tabs: [{ label: 'Sources', terminal: ['SOURCES'] }] },
   { station: 'cash', section: 'money', group: 'Results', title: 'Cash flow', about: '12 months of cash, spending and money in.', tier: 'N', tabs: [{ label: 'Cash', terminal: ['CASH'] }, { label: 'Spending', terminal: ['SPEND'] }] },
   { station: 'budget', section: 'money', group: 'Results', title: 'Budget', about: 'The plan for each month.', tier: 'B', tabs: [{ label: 'Budget', terminal: ['BUDGET'] }] },
   { station: 'whatif', section: 'money', group: 'Results', title: 'What-if', about: 'Try prices and bag counts before changing them.', tier: 'B', tabs: [{ label: 'What-if', terminal: ['WHATIF'] }] },

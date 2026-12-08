@@ -1,3 +1,4 @@
+import { PAY_LABEL, type PayMethod } from '../../lib/paymethod'
 import { useMemo, useState } from 'react'
 import { salePrice } from '../../lib/rates'
 import { saleRow } from '../../lib/saleRow'
@@ -19,7 +20,7 @@ import { FormFrame, Saved, useSave } from './frame'
 // as the Terminal's NEW SALE builds it.
 
 type Kind = 'business' | 'feria'
-type Pay = 'sinpe' | 'cash' | 'owed'
+type Pay = PayMethod | 'owed'
 
 interface Line {
   species: string
@@ -72,12 +73,11 @@ export function SaleForm({ f, onClose }: { f: Farm; onClose: () => void }) {
 
   const submit = async () => {
     if (missing) return
-    const payWord = pay === 'sinpe' ? 'PAID BY SINPE' : pay === 'cash' ? 'PAID IN CASH' : null
     const res = await save.run(
       `SALE ${used.map((l) => speciesLook(l.species).code).join(' ')} ${crc(split.total)}`,
       async () => {
         const made: Sale[] = []
-        for (const l of used) made.push(saleRow({ day, buyer, channel, species: l.species, form: 'fresh', grade: 'A', kg: l.kg, pricePerKg: l.price, ivaMode, ivaPct: ms.ivaPct, notes: payWord, owed, existing: [...f.money.sales, ...made] }))
+        for (const l of used) made.push(saleRow({ day, buyer, channel, species: l.species, form: 'fresh', grade: 'A', kg: l.kg, pricePerKg: l.price, ivaMode, ivaPct: ms.ivaPct, notes: null, owed, payMethod: pay === 'owed' ? null : pay, existing: [...f.money.sales, ...made] }))
         await save.store.put('sales', made)
         return made
       },
@@ -177,7 +177,7 @@ export function SaleForm({ f, onClose }: { f: Farm; onClose: () => void }) {
           label="Payment"
           block
           value={pay}
-          options={kind === 'business' ? [{ id: 'sinpe', label: 'Paid by SINPE' }, { id: 'cash', label: 'Paid in cash' }, { id: 'owed', label: 'On account' }] : [{ id: 'cash', label: 'Cash' }, { id: 'sinpe', label: 'SINPE' }, { id: 'owed', label: 'Not yet paid' }]}
+          options={[...(kind === 'business' ? (['sinpe', 'transfer', 'cash', 'card'] as const) : (['cash', 'sinpe', 'card', 'transfer'] as const)).map((p) => ({ id: p, label: PAY_LABEL[p] })), { id: 'owed' as const, label: kind === 'business' ? 'On account' : 'Not yet paid' }]}
           onPick={setPay}
         />
         <DayField label="Day of the sale" value={day} onChange={setDay} today={f.today} max={f.today} />

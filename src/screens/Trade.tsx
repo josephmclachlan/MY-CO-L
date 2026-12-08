@@ -1,3 +1,4 @@
+import { PAY_LABEL, PAY_METHODS, type PayMethod } from '../lib/paymethod'
 import { Select } from '../components/Select'
 import { useStationTabs } from '../nav/StationContext'
 import { PickInput } from '../components/PickInput'
@@ -145,6 +146,7 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
   const [lots, setLots] = useState('')
   const [notes, setNotes] = useState('')
   const [unpaid, setUnpaid] = useState(false)
+  const [method, setMethod] = useState<PayMethod>('cash')
   const [invoice, setInvoice] = useState('')
   // IVA: businesses are quoted plus IVA, the feria and private buyers pay a final price. null = follow the channel.
   const [ivaPick, setIvaPick] = useState<IvaMode | null>(null)
@@ -195,7 +197,7 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
       setOverOk(overKey)
       return say(over.text, true)
     }
-    const row = saleRow({ day, buyer, channel, species: sp, form, grade, kg: k, pricePerKg: pr, amount: num(amount), ivaMode, ivaPct, lotCodes: codes, notes, invoiceNo: invoice, owed: unpaid, existing: sales })
+    const row = saleRow({ day, buyer, channel, species: sp, form, grade, kg: k, pricePerKg: pr, amount: num(amount), ivaMode, ivaPct, lotCodes: codes, notes, invoiceNo: invoice, owed: unpaid, payMethod: method, existing: sales })
     try {
       const msg = `SALE SAVED ${row.receipt_no} // ${k} KG ${speciesName(sp)} // ${fmtCrc(amt)}${row.buyer ? ` // ${row.buyer.toUpperCase()}` : ''}${unpaid ? ' // OWED' : ''}`
       await store.action(msg, () => store.put('sales', row))
@@ -283,7 +285,9 @@ function SaleForm({ sales, rate, say, cost, lotCodes, onOpenPrices }: { sales: S
         <div className="ck-field">
           <span>PAYMENT</span>
           <div className="lg-btns">
-            <button type="button" className={`btn ${!unpaid ? 'on' : ''}`} aria-pressed={!unpaid} onClick={() => setUnpaid(false)}>PAID ON DELIVERY</button>
+            {PAY_METHODS.map((p) => (
+              <button key={p} type="button" className={`btn ${!unpaid && method === p ? 'on' : ''}`} aria-pressed={!unpaid && method === p} onClick={() => (setUnpaid(false), setMethod(p))}>{PAY_LABEL[p].toUpperCase()}</button>
+            ))}
             <button type="button" className={`btn ${unpaid ? 'on' : ''}`} aria-pressed={unpaid} onClick={() => setUnpaid(true)}>NOT PAID YET</button>
           </div>
           {unpaid && <em className="lg-warn-text">BREAKS THE CASH ON DELIVERY RULE. THE SALE SHOWS IN MONEY OWED AND THE BUYER GOES ON HOLD UNTIL PAID.</em>}

@@ -1,6 +1,7 @@
 // Writes for MONEY (build G6). Each function is ONE user action: screens call them inside
 // store.action(label, ...) so marking three sales paid is one UNDO step and one history line.
 
+import { isPayMethod, type PayMethod } from './paymethod'
 import { dropPhotos } from './photos'
 import { uuid, type Store } from './store'
 import type { Sale } from './trade'
@@ -45,7 +46,7 @@ export async function issueReceipts(store: Store, ids: string[]): Promise<Sale[]
 }
 
 /** Mark sales paid on a day (cash came in). A day before the sale is refused. */
-export async function markPaid(store: Store, ids: string[], day: string): Promise<number> {
+export async function markPaid(store: Store, ids: string[], day: string, method?: PayMethod | null): Promise<number> {
   if (!isDay(day)) throw new Error('PICK THE DAY THE CASH CAME IN.')
   await store.ensure('sales')
   const want = new Set(ids)
@@ -53,7 +54,17 @@ export async function markPaid(store: Store, ids: string[], day: string): Promis
   if (!rows.length) throw new Error('NO SALE PICKED.')
   const early = rows.find((s) => day < s.sold_on)
   if (early) throw new Error(`PAID DAY ${day} IS BEFORE THE SALE ON ${early.sold_on}.`)
-  await store.put('sales', rows.map((s) => ({ ...s, pay_status: 'paid' as const, paid_on: day })))
+  await store.put('sales', rows.map((s) => ({ ...s, pay_status: 'paid' as const, paid_on: day, ...(method ? { pay_method: method } : {}) })))
+  return rows.length
+}
+
+/** Set how the buyer paid on sales already saved (only rows that change are written). */
+export async function setPayMethod(store: Store, ids: string[], method: PayMethod | null): Promise<number> {
+  if (method !== null && !isPayMethod(method)) throw new Error('PICK CASH, SINPE, CARD OR TRANSFER.')
+  await store.ensure('sales')
+  const want = new Set(ids)
+  const rows = store.rows<Sale>('sales').filter((s) => want.has(s.id) && (s.pay_method ?? null) !== method)
+  if (rows.length) await store.put('sales', rows.map((s) => ({ ...s, pay_method: method })))
   return rows.length
 }
 

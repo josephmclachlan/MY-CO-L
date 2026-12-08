@@ -5,6 +5,7 @@ import type { Channel, Form } from '../data/ledger'
 import { withIva, type IvaMode } from './iva'
 import { nextReceiptNo } from './money'
 import { newSale, type Sale } from './trade'
+import { isPayMethod, type PayMethod } from './paymethod'
 
 export interface SaleIn {
   day: string
@@ -24,6 +25,8 @@ export interface SaleIn {
   notes?: string | null
   invoiceNo?: string | null
   owed?: boolean
+  /** How the buyer paid. Left out on an owed sale until it is paid. */
+  payMethod?: PayMethod | null
   /** Sales already saved (and any made in the same go), for the next receipt number. */
   existing: Pick<Sale, 'sold_on' | 'receipt_no'>[]
 }
@@ -57,5 +60,6 @@ export function saleRow(i: SaleIn): Sale {
     pay_status: i.owed ? 'owed' : 'paid',
     paid_on: i.owed ? null : i.day,
     receipt_no: nextReceiptNo(i.existing, i.day),
+    pay_method: !i.owed && i.payMethod && isPayMethod(i.payMethod) ? i.payMethod : null,
   })
 }

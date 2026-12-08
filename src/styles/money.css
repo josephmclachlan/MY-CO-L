@@ -54,3 +54,17 @@
 /* What-if TAXES box: small note under each big figure, and the accountant list. */
 .mn-taxes .lg-big > div > em { font-style: normal; }
 .mn-assume { margin: 2px 0 6px; padding-left: 1.4em; display: grid; gap: 2px; }
+
+/* Payment sources: the filter bar and the month-by-month mix (MoneySources.tsx). */
+.mn-source { padding-top: 6px; padding-bottom: 6px; }
+.mn-source-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.mn-src-months { display: grid; gap: 4px; }
+.mn-src-month { display: grid; grid-template-columns: 6em 8.5em 1fr; gap: 8px; align-items: center; }
+.mn-src-m, .mn-src-t { font-size: 0.85em; white-space: nowrap; }
+.mn-src-t { text-align: right; }
+.mn-src-bar { display: flex; gap: 2px; height: 16px; padding: 1px; border: 1px solid var(--fg-faint); min-width: 4px; }
+.mn-src-bar .cx-seg { flex-basis: 0; min-width: 2px; }
+.mn-src-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.mn-src-key span { display: inline-flex; align-items: center; gap: 6px; }
+.mn-src-key .cx-seg { width: 14px; height: 10px; animation: none; }
+@media (max-width: 560px) { .mn-src-month { grid-template-columns: 4.5em 7em 1fr; } }

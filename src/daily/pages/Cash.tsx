@@ -1,3 +1,4 @@
+import { SourceFilter } from './Sources'
 import { useMemo, useState } from 'react'
 import { useMoneyEditor } from '../../store/useMoney'
 import { useTable } from '../../store/StoreContext'
@@ -51,6 +52,7 @@ export function Cash({ f }: { f: Farm }) {
           { id: 'settings', label: 'Settings' },
         ]}
       />
+      {tab === 'cash' && <SourceFilter f={f} />}
       {tab === 'cash' && <ByMonth f={f} />}
       {tab === 'entries' && <Entries f={f} />}
       {tab === 'settings' && <CashSettings f={f} />}
@@ -59,7 +61,7 @@ export function Cash({ f }: { f: Farm }) {
 }
 
 function ByMonth({ f }: { f: Farm }) {
-  const m = f.money
+  const m = f.money.view
   const now = monthOf(f.today)
   const [table, setTable] = useState(false)
   const cf = useMemo(() => cashFlow(m.cash, m.bud, m.settings.startMonth ?? now, f.today, m.settings.openingCash, m.settings.floorMonths), [m.cash, m.bud, m.settings, now, f.today])

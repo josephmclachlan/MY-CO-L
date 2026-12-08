@@ -29,6 +29,8 @@ export interface Sale extends Row {
   paid_on?: string | null
   /** Receipt number, given once: R2611-001. */
   receipt_no?: string | null
+  /** How the buyer paid (src/lib/paymethod.ts). Missing = not set (older sales). */
+  pay_method?: 'cash' | 'sinpe' | 'card' | 'transfer' | null
   created_at?: string
   updated_at?: string
 }

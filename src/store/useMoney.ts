@@ -8,6 +8,8 @@ import { todayIso } from '../lib/xeno'
 import { MONEY_ID, books, budgetBook, mergeMoney, owed, type BudgetLine, type CashMove, type MoneySettings, type WasteEntry } from '../lib/money'
 import { saveMoney } from '../lib/moneyActions'
 import type { Sale } from '../lib/trade'
+import { filterBySource } from '../lib/paymethod'
+import { useSaleSource } from './useSaleSource'
 import type { EnergyBill, LabourEntry } from '../lib/ledger'
 import type { Item, Move, Price } from '../lib/cargo'
 
@@ -46,6 +48,19 @@ export function useMoney() {
   )
   const bud = useMemo(() => budgetBook(budget), [budget])
   const ow = useMemo(() => owed(sales, today), [sales, today])
-  return { sales, moves, budget, waste, bills, labour, settings, practice, today, pnl: bk.pnl, cash: bk.cash, pnlUsd: bk.pnlUsd, cashUsd: bk.cashUsd, fx, unpriced: bk.unpricedDeliveries, bud, owed: ow }
+  // The payment-method filter: only the sales side changes; costs are always all costs. Taxes read the full books.
+  const source = useSaleSource()
+  const fSales = useMemo(() => filterBySource(sales, source), [sales, source])
+  const fbk = useMemo(
+    () => (fSales === sales ? bk : books({ sales: fSales, moves, bills, labour, stock, prices, items, budget, labourRate: rt.labourRate, labourOn: rt.labourOn, settings }, fx.rate)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fSales, bk],
+  )
+  const filtered = fbk !== bk
+  const full = { sales, moves, budget, waste, bills, labour, settings, practice, today, pnl: bk.pnl, cash: bk.cash, pnlUsd: bk.pnlUsd, cashUsd: bk.cashUsd, fx, unpriced: bk.unpricedDeliveries, bud, owed: ow, source, filtered }
+  /** The same books with only the sales paid the chosen ways (equal to the full books when no filter is on). */
+  const view = filtered ? { ...full, sales: fSales, pnl: fbk.pnl, cash: fbk.cash, pnlUsd: fbk.pnlUsd, cashUsd: fbk.cashUsd, unpriced: fbk.unpricedDeliveries } : full
+  return { ...full, view }
 }
-export type MoneyData = ReturnType<typeof useMoney>
+/** One set of MONEY books. `useMoney()` gives the full books plus `view`, the same filtered by payment method. */
+export type MoneyData = Omit<ReturnType<typeof useMoney>, 'view'>
