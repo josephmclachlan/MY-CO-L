@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bySpecies,
   DEFAULT_LINES,
   averageSplit,
   frequencyText,
@@ -36,7 +37,7 @@ describe('crop plan (decided split, 3 Dec 2026)', () => {
       { key: 'golden-oyster', bags: 16 },
       { key: 'pink-oyster', bags: 16 },
     ])
-    expect(weekSplit('2026-12-08', std).reduce((n, x) => n + x.bags, 0)).toBe(130)
+    expect(bySpecies(std.lines).reduce((n, x) => n + x.bags, 0)).toBe(130)
   })
   it('coral tooth and phoenix are out of the default but can be added', () => {
     expect(planBagsFor('comb-tooth', std)).toBeNull()
