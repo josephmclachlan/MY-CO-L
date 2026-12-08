@@ -8,7 +8,8 @@
 // kilos). Daily's Ramp plan page only lays them out.
 
 import type { Harvest } from './ledger'
-import { addDays, type BlockLot } from './xeno'
+import { addDays } from './days'
+import type { BlockLot } from './xeno'
 import type { PlanLine } from '../data/spawnsources'
 import { liveSchedule, type StepDef } from './schedule'
 

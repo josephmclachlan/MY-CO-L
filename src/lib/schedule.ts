@@ -16,7 +16,7 @@
 // for every other screen from the same rules.
 
 import type { PlanLine } from '../data/spawnsources'
-import { addDays } from './xeno'
+import { addDays } from './days'
 
 export const SCHEDULE_ID = 'schedule'
 
@@ -111,7 +111,7 @@ export function cleanSteps(v: unknown): StepDef[] {
 export function mergeSchedule(v: unknown): FarmSchedule {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
   const d = DEFAULT_SCHEDULE
-  const days = Array.isArray(o.knockDays) ? [...new Set(o.knockDays.map((n) => int(n, 0, 0, 7)).filter((n) => n >= 1))].sort() : d.knockDays
+  const days = Array.isArray(o.knockDays) ? [...new Set(o.knockDays.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))].sort() : d.knockDays
   const weekBags: Record<string, number> = {}
   if (o.weekBags && typeof o.weekBags === 'object') for (const [k, n] of Object.entries(o.weekBags as Record<string, unknown>)) if (isDay(k)) weekBags[k] = int(n, 0, 0, 5000)
   const weekLines: Record<string, PlanLine[]> = {}
