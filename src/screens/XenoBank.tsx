@@ -60,6 +60,7 @@ const FIELD_TEXT: Record<keyof Practice, { label: string; unit?: string; months?
   roomIncBlocks: { label: 'BLOCK SPACES IN INCUBATION', unit: 'BLOCKS' },
   roomFruitBlocks: { label: 'BLOCK SPACES IN FRUITING', unit: 'BLOCKS' },
   flushPlan: { label: 'FLUSHES PER SPECIES (SET IN PRODUCTION RECORDS > FLUSH TEST)' },
+  rampStart: { label: 'FIRST KNOCK OF THE PRODUCTION RAMP (SET IN DAILY > GROW > RAMP PLAN)' },
 }
 
 const ROUTES = [

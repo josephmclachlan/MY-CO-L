@@ -55,16 +55,25 @@ export interface Settings {
   fullBoot: boolean // always play the whole boot sequence
   /** Which face this device opens: the CRT Terminal or the plain Daily app. Same data either way. */
   face: Face
+  /**
+   * Which set of defaults this device has taken (DEFAULTS_ROUND). Joseph, 8 Dec 2026: the app opens in Daily,
+   * and the Terminal starts CLEAN on the blue CRYO screen. A device saved before that takes the new defaults
+   * once; after that, whatever is chosen on the device stays.
+   */
+  defaultsRound: number
 }
+
+/** Bumped when the defaults change in a way every device should take once (see Settings.defaultsRound). */
+export const DEFAULTS_ROUND = 2
 
 /** The two faces of the app (src/daily is DAILY). A device setting: no record, no migration. */
 export type Face = 'TERMINAL' | 'DAILY'
 
 export const DEFAULTS: Settings = {
   look: {
-    theme: 'PHOSPHOR',
+    theme: 'CRYO',
     dataFont: 'SHARE TECH MONO',
-    clean: false,
+    clean: true,
     strength: 0.7,
     glow: 0.6,
     scanlines: 0.5,
@@ -97,7 +106,8 @@ export const DEFAULTS: Settings = {
   glove: false,
   bootSeen: false,
   fullBoot: false,
-  face: 'TERMINAL',
+  face: 'DAILY',
+  defaultsRound: DEFAULTS_ROUND,
 }
 
 const KEY = 'mycol.settings.v1'
@@ -107,14 +117,22 @@ export function loadSettings(): Settings {
     const raw = localStorage.getItem(KEY)
     if (!raw) return structuredClone(DEFAULTS)
     const saved = JSON.parse(raw) as Partial<Settings>
+    // Saved before the 8 Dec 2026 defaults: take them once (Daily first, Terminal CLEAN and blue).
+    const fresh = saved.defaultsRound !== DEFAULTS_ROUND
+    const look = { ...DEFAULTS.look, ...(saved.look ?? {}) }
+    if (fresh) {
+      look.theme = DEFAULTS.look.theme
+      look.clean = DEFAULTS.look.clean
+    }
     return {
       ...DEFAULTS,
       ...saved,
       lang: normLang(saved.lang),
       glove: saved.glove === true,
-      face: saved.face === 'DAILY' ? 'DAILY' : 'TERMINAL',
-      look: { ...DEFAULTS.look, ...(saved.look ?? {}) },
+      face: fresh ? DEFAULTS.face : saved.face === 'TERMINAL' ? 'TERMINAL' : 'DAILY',
+      look,
       sound: { ...DEFAULTS.sound, ...(saved.sound ?? {}) },
+      defaultsRound: DEFAULTS_ROUND,
     }
   } catch {
     return structuredClone(DEFAULTS)

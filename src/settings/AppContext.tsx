@@ -55,7 +55,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback((fn: (s: Settings) => Settings) => setSettings((s) => fn(s)), [])
   const reset = useCallback(
-    () => setSettings((s) => ({ ...structuredClone(DEFAULTS), bootSeen: s.bootSeen })),
+    // The face stays: resetting the Terminal's look should not throw you into Daily.
+    () => setSettings((s) => ({ ...structuredClone(DEFAULTS), bootSeen: s.bootSeen, face: s.face })),
     [],
   )
 
