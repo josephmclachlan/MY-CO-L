@@ -11,7 +11,7 @@ import { DEFAULT_SENSOR_SETTINGS, indexReadings } from './sensors'
 import { OWN_MIN_LOTS, forecastAll, forecastWeeks } from './orders'
 import { MIN_RUNS } from './runstats'
 import { buildRuns, type Run } from './runs'
-import { PLAN_KNOCK_DOW, PROJECT_WEEKS, SAME_RULE, knockDayOf, project, speciesBasis, spreadBetween, type ProjectInput } from './runproject'
+import { PROJECT_WEEKS, SAME_RULE, knockDayOf, project, speciesBasis, spreadBetween, type ProjectInput } from './runproject'
 
 const TODAY = '2026-11-09' // a Monday
 const BLUE = 2.03 * 0.45359237 // Catawba's blue oyster: 2.03 lb = 0.92079 kg a block, first pick day 23, picked over 3 days (its real window)
@@ -49,8 +49,7 @@ describe('one rule for both screens', () => {
     expect(SAME_RULE).toBe(true)
     expect(PROJECT_WEEKS).toBe(12)
   })
-  it('the plan is knocked on Tuesday', () => {
-    expect(PLAN_KNOCK_DOW).toBe(2)
+  it('the plan is knocked on the farm schedule\'s knock day (Tuesday by default)', () => {
     expect(knockDayOf('2026-11-09')).toBe('2026-11-10')
   })
   it('an even spread, cut by days', () => {

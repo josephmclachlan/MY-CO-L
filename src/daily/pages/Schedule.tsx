@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { useFarmScheduleEditor } from '../../store/useFarmSchedule'
 import { usePracticeEditor } from '../../store/usePractice'
 import { lineSpecies, usePlan, weekBagsSet, weekIsCustom, weekLines, weekSource } from '../../data/cropplan'
-import { SOURCES, type PlanLine } from '../../data/spawnsources'
-import { DEFAULT_STEPS, DOW_LONG, checkExtra, knocksBetween, mondayOfDay, rampWeekOfDay, scaleLines, withExtra, withSkip, withWeekBags, withoutExtra, type ExtraRun, type FarmSchedule, type StepDef } from '../../lib/schedule'
+import { SOURCES, sourceById, type PlanLine } from '../../data/spawnsources'
+import { DEFAULT_STEPS, DOW_LONG, checkExtra, knocksBetween, mondayOfDay, weekPlanned, rampWeekOfDay, scaleLines, withExtra, withSkip, withWeekBags, withoutExtra, type ExtraRun, type FarmSchedule, type StepDef } from '../../lib/schedule'
 import { rampSteps } from '../../lib/ramp'
 import { addDays } from '../../lib/xeno'
 import { NumField } from '../ui/form'
@@ -23,7 +23,11 @@ const total = (ls: { blocks: number }[]) => ls.reduce((t, l) => t + l.blocks, 0)
 const mix = (ls: PlanLine[]) =>
   ls
     .filter((l) => l.blocks > 0)
-    .map((l) => `${speciesLook(lineSpecies(l)).name}${l.source === 'bm-grey' ? ' (grey)' : ''} ${l.blocks}`)
+    .map((l) => {
+      const src = sourceById(l.source)
+      const name = src && src.species === 'blue-oyster' ? plain(src.label) : speciesLook(lineSpecies(l)).name
+      return `${name}${src?.supplier === 'own' ? ' (own spawn)' : ''} ${l.blocks}`
+    })
     .join(', ')
 
 // ---------- one number for one week ----------
@@ -34,9 +38,11 @@ export function WeekBagsSheet({ week, onClose }: { week: string; onClose: () => 
   const [s, save] = useFarmScheduleEditor()
   const toast = useToast()
   const plan = usePlan()
+  const [practice] = usePracticeEditor()
   const now = weekBagsSet(mon, s)
-  const base = total(weekLines(mon, plan, { ...s, weekBags: {} }))
-  const [v, setV] = useState(String(now ?? total(weekLines(mon, plan, s))))
+  const unset = { ...s, weekBags: Object.fromEntries(Object.entries(s.weekBags).filter(([k]) => k !== mon)) }
+  const base = weekPlanned(mon, (d) => weekLines(d, plan, unset, practice.rampStart), unset, practice.rampStart)
+  const [v, setV] = useState(String(now ?? weekPlanned(mon, (d) => weekLines(d, plan, s, practice.rampStart), s, practice.rampStart)))
   const n = Math.max(0, Math.round(Number(v) || 0))
   const steps = [...new Set(rampSteps().map((x) => x.bags))]
   const set = (bags: number | null) =>
@@ -75,7 +81,8 @@ export function WeekBagsButton({ week, label = 'Bags this week' }: { week: strin
   const [open, setOpen] = useState(false)
   const plan = usePlan()
   const [s] = useFarmScheduleEditor()
-  const n = total(weekLines(week, plan, s))
+  const [practice] = usePracticeEditor()
+  const n = weekPlanned(week, (d) => weekLines(d, plan, s, practice.rampStart), s, practice.rampStart)
   const set = weekBagsSet(week, s) !== null
   return (
     <>
@@ -121,9 +128,9 @@ export function ScheduleTab({ today, focus }: { today: string; focus?: string | 
           {weeks.map((mon) => {
             const mine = knocks.filter((k) => mondayOfDay(k.day) === mon)
             const set = weekBagsSet(mon, s)
-            const n = total(weekLines(mon, plan, s, practice.rampStart))
+            const n = mine.reduce((t, k) => t + total(k.lines), 0)
             const rw = rampWeekOfDay(practice.rampStart, mon)
-            const pattern = s.knockDays.map((k) => addDays(mon, k - 1)).filter((d) => d >= practice.rampStart)
+            const pattern = s.knockDays.map((k) => addDays(mon, k - 1)).filter((d) => d >= practice.rampStart || set !== null)
             return (
               <div key={mon} className={`d-row${focus && mondayOfDay(focus) === mon ? ' on' : ''}`} style={{ alignItems: 'flex-start', flexWrap: 'wrap', ['--d-sec' as string]: PLAN.color, ['--d-sec-tint' as string]: PLAN.tint }}>
                 <span className="main" style={{ minWidth: 200 }}>

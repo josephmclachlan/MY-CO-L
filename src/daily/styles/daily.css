@@ -1315,6 +1315,10 @@ button.d-kpi:hover {
   opacity: 0.72;
 }
 .dly .d-day .dn {
+  border: 0;
+  background: none;
+  width: 100%;
+  cursor: pointer;
   font-size: 12px;
   font-weight: 700;
   text-align: center;

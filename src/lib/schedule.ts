@@ -194,9 +194,10 @@ export function rampWeekOfDay(start: string, day: string): number {
   return d < 0 ? 0 : Math.floor(d / 7) + 1
 }
 
-/** Pattern knock days in the week that starts on `monday` (on or after the ramp's first knock, less skipped days). */
-export function patternKnocks(monday: string, s: FarmSchedule = live, rampStart: string = liveStart): string[] {
-  return s.knockDays.map((k) => addDays(monday, k - 1)).filter((d) => d >= rampStart && !s.skip.includes(d))
+/** Blocks the schedule knocks in the week holding `day` (pattern and one-off runs). */
+export function weekPlanned(day: string, weekLines: (day: string) => PlanLine[], s: FarmSchedule = live, rampStart: string = liveStart): number {
+  const mon = mondayOfDay(day)
+  return knocksBetween(mon, addDays(mon, 6), weekLines, s, rampStart).reduce((t, k) => t + k.lines.reduce((a, l) => a + l.blocks, 0), 0)
 }
 
 /** The steam day for a knock. */
@@ -219,7 +220,9 @@ export interface PlannedKnock {
 export function knocksBetween(from: string, to: string, weekLines: (day: string) => PlanLine[], s: FarmSchedule = live, rampStart: string = liveStart): PlannedKnock[] {
   const out: PlannedKnock[] = []
   for (let mon = mondayOfDay(from); mon <= to; mon = addDays(mon, 7)) {
-    const days = s.knockDays.map((k) => addDays(mon, k - 1)).filter((d) => d >= rampStart)
+    // Before the ramp's first knock nothing is planned, unless a number was typed for that week (a test run).
+    const typed = s.weekBags[mon] !== undefined || !!s.weekLines[mon]
+    const days = s.knockDays.map((k) => addDays(mon, k - 1)).filter((d) => d >= rampStart || typed)
     const live = days.filter((d) => !s.skip.includes(d))
     if (!live.length) continue
     const lines = weekLines(mon)
@@ -278,3 +281,26 @@ export function checkExtra(r: Pick<ExtraRun, 'knock' | 'steam' | 'lines'>): stri
   if (r.steam && r.steam > r.knock) return 'The steam cook comes before the knock.'
   return null
 }
+
+// ---------- "the next knock", for every screen ----------
+
+let plannedResolver: ((from: string) => string | null) | null = null
+/** The crop plan registers how to find the next knock that really has blocks (src/data/cropplan.ts). */
+export function setPlannedKnockResolver(f: typeof plannedResolver) {
+  plannedResolver = f
+}
+/**
+ * The next knock day on or after `from`: the first planned knock with blocks (pattern or one-off), else the next
+ * pattern weekday. Replaces the old fixed "next Tuesday" (xeno.nextKnockDay calls this).
+ */
+export function nextKnockOn(from: string): string {
+  const p = plannedResolver?.(from)
+  if (p) return p
+  for (let k = 0; k < 7; k++) {
+    const d = addDays(from, k)
+    if (live.knockDays.includes(dowOf(d))) return d
+  }
+  return from
+}
+/** The first pattern knock day in the week that starts on `monday`. */
+export const firstKnockDayOf = (monday: string, s: FarmSchedule = live) => addDays(monday, Math.min(...s.knockDays) - 1)

@@ -70,7 +70,10 @@ function Kpis({ f }: { f: Farm }) {
   const chg = (p: number | null, what: string) => (p === null ? undefined : `${p >= 0 ? '+' : ''}${p}% on ${n.upTo}${what}`)
   return (
     <div className="d-grid kpi">
-      <Kpi label="Picked this week so far" value={kgf(n.thisKg)} color={grow} sentence={f.plan ? `Plan about ${kgf(f.plan, 0)} a week.` : 'No crop plan set.'} change={chg(n.kgChg, '')} up={n.kgChg === null ? null : n.kgChg >= 0} spark={<Spark values={f.kgWeeks.slice(-9, -1).map((w) => w.kg)} color={grow} label="Kilos picked, last 8 full weeks" />} onClick={() => nav.go('harvest')} delay={0} />
+      <Kpi label="Picked this week so far" value={kgf(n.thisKg)} color={grow} sentence={(() => {
+        const p = f.planKg(weekOf(f.today))
+        return p ? `The ramp plans about ${kgf(p, 0)} this week.` : 'No picks planned yet this week (the ramp has not reached its first harvest).'
+      })()} change={chg(n.kgChg, '')} up={n.kgChg === null ? null : n.kgChg >= 0} spark={<Spark values={f.kgWeeks.slice(-9, -1).map((w) => w.kg)} color={grow} label="Kilos picked, last 8 full weeks" />} onClick={() => nav.go('harvest')} delay={0} />
       <Kpi label="In the cold store" value={kgf(f.cold.onHand)} color={stock} sentence={f.cold.oldest === null ? 'Nothing on hand.' : `Oldest picked ${f.cold.oldest} day${f.cold.oldest === 1 ? '' : 's'} ago.`} change={f.cold.stale > 0 ? `${kgf(f.cold.stale)} went off in 30 days, not logged` : undefined} up={f.cold.stale > 0 ? false : null} onClick={() => nav.go('cold')} delay={60} />
       <Kpi label="Sold this week so far" value={crcShort(n.thisCrc)} color={sell} sentence="Before IVA." change={chg(n.crcChg, '')} up={n.crcChg === null ? null : n.crcChg >= 0} spark={<Spark values={f.salesWeeks.slice(-9, -1).map((w) => w.crc)} color={sell} label="Sales, last 8 full weeks" />} onClick={() => nav.go('saleslog')} delay={120} />
       <Kpi label="Owed to you" value={crcShort(f.money.owed.total)} color={money} sentence={f.money.owed.buyers.length ? `${f.money.owed.buyers.length} buyer${f.money.owed.buyers.length === 1 ? '' : 's'}, oldest ${Math.max(...f.money.owed.buyers.map((b) => b.days))} days.` : 'Nobody owes anything.'} onClick={() => nav.go('owed')} delay={180} />
@@ -111,7 +114,10 @@ function PickedSold({ f }: { f: Farm }) {
         bySp ? (
           <StackChart stacks={stacks} label="Kilos picked by week and species" fmt={(v) => `${v}`} />
         ) : (
-          <BarChart color={sectionById('grow').color} label="Kilos picked by week, with the plan as a tick" bars={kg.map((w) => ({ key: w.week, label: lab(w.week), value: Math.round(w.kg * 10) / 10, mark: f.plan, read: `Week of ${dayShort(w.week)}: ${kgf(w.kg)} picked${f.plan ? `, plan ${kgf(f.plan, 0)}` : ''}` }))} />
+          <BarChart color={sectionById('grow').color} label="Kilos picked by week, with the plan as a tick" bars={kg.map((w) => {
+              const p = f.planKg(w.week) || null
+              return { key: w.week, label: lab(w.week), value: Math.round(w.kg * 10) / 10, mark: p ?? undefined, read: `Week of ${dayShort(w.week)}: ${kgf(w.kg)} picked${p ? `, plan ${kgf(p, 0)}` : ''}` }
+            })} />
         )
       ) : (
         <BarChart color={sectionById('sell').color} label="Sales by week, before IVA" fmt={crcShort} bars={sales.map((w) => ({ key: w.week, label: lab(w.week), value: Math.round(w.crc), read: `Week of ${dayShort(w.week)}: ${crc(w.crc)} before IVA` }))} />
@@ -138,7 +144,8 @@ function WeekStrip({ f }: { f: Farm }) {
       <div className="d-week" role="list" aria-label="This week">
         {DOW.map((d, i) => {
           const day = addDays(start, i)
-          const mine = events.filter((x) => x.day === day)
+          // Routine cleaning repeats every day; the strip shows it only when it is late (the calendar has it all).
+          const mine = events.filter((x) => x.day === day && !(x.kind === 'clean' && x.state === 'planned'))
           return (
             <div key={day} role="listitem" className={`d-day${day === f.today ? ' now' : ''}${day < f.today ? ' past' : ''}`}>
               <button type="button" className="dn" onClick={() => nav.go('calendar', `day:${day}`)} aria-label={`${dayLong(day)} on the calendar`}>

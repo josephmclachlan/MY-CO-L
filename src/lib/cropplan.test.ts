@@ -51,8 +51,8 @@ describe('crop plan (decided split, 3 Dec 2026)', () => {
     setWeekLines('2027-01-12', own)
     expect(weekIsCustom('2027-01-14')).toBe(true) // same week
     expect(weekSplit('2027-01-12')).toEqual([{ key: 'lions-mane', bags: 60 }])
-    // Other weeks: the usual split before the ramp starts (5 Jan 2027), the ramp step once it runs (Joseph 8 Dec 2026).
-    expect(weekLines('2026-12-15')).toEqual(getPlan().lines)
+    // Other weeks: nothing before the ramp starts (5 Jan 2027), the ramp step once it runs (Joseph 8 Dec 2026).
+    expect(weekLines('2026-12-15')).toEqual([])
     expect(weekLines('2027-01-19').reduce((t, l) => t + l.blocks, 0)).toBe(30)
     setWeekLines('2027-01-12', null)
     expect(weekIsCustom('2027-01-12')).toBe(false)
