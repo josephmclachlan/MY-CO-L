@@ -15,6 +15,7 @@ import { reminderHome } from '../data'
 import { useSchedule } from '../../store/useSchedule'
 import type { CalEvent } from '../../lib/calendar'
 import { Chip, DayList, EventSheet } from '../ui/schedule'
+import { WeekBagsButton } from './Schedule'
 import { plain } from '../plain'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -205,7 +206,15 @@ function DesktopToday({ f }: { f: Farm }) {
           <Card title="Today's work" right={<Btn sm kind="quiet" onClick={() => nav.go('reminders')}>All reminders</Btn>}>
             <Jobs f={f} list={rest} />
           </Card>
-          <Card title="This week" right={<Btn sm kind="quiet" onClick={() => nav.go('calendar')}>Open calendar</Btn>}>
+          <Card
+            title="This week"
+            right={
+              <div className="d-actions">
+                <WeekBagsButton week={f.today} label="Bags" />
+                <Btn sm kind="quiet" onClick={() => nav.go('calendar')}>Open calendar</Btn>
+              </div>
+            }
+          >
             <WeekStrip f={f} />
           </Card>
         </div>
@@ -261,9 +270,10 @@ function PhoneToday({ f }: { f: Farm }) {
         <div style={{ padding: '4px 10px' }}>{when === 'today' ? <Jobs f={f} list={jobs} /> : <WeekList f={f} />}</div>
       </Card>
       {when === 'week' && (
-        <Btn block onClick={() => nav.go('calendar')}>
-          Open the calendar
-        </Btn>
+        <div className="d-actions">
+          <WeekBagsButton week={f.today} label="Bags this week" />
+          <Btn onClick={() => nav.go('calendar')}>Open the calendar</Btn>
+        </div>
       )}
       <h2 style={{ fontSize: 18 }}>At a glance</h2>
       <div className="d-grid kpi">

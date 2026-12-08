@@ -4319,3 +4319,7 @@ html.glove .dly .d-row {
 .dly .d-cal-plus { background: transparent; border-radius: 6px; }
 .dly .d-cal-plus:hover { background: var(--d-sunken); }
 .dly .d-cal-dn { background: transparent; }
+
+/* farm schedule (run planner > Schedule) */
+.dly .d-link { border: 0; background: none; padding: 0; color: var(--d-sec-deep, #2B4263); font-weight: 650; text-decoration: underline; cursor: pointer; font-size: inherit; }
+.dly .d-card-head-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

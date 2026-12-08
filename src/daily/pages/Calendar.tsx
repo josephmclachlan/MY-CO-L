@@ -3,7 +3,8 @@ import { useSchedule } from '../../store/useSchedule'
 import { CAL_KINDS, CAL_TOPICS, calendarIcs, daysIn, rackLoad, mondayOf, monthGrid, type CalEvent, type CalKind, type CalSpan, type CalTopic } from '../../lib/calendar'
 import { addDays } from '../../lib/xeno'
 import type { Farm } from '../data'
-import { useIntent } from '../nav/route'
+import { useIntent, useNav } from '../nav/route'
+import { WeekBagsButton } from './Schedule'
 import { downloadFile } from '../../lib/download'
 import { useToast } from '../ui/toast'
 import { Chip, DayList, EventSheet } from '../ui/schedule'
@@ -62,6 +63,7 @@ export function Calendar({ f }: { f: Farm }) {
     savePrefs(next)
     return next
   })
+  const nav = useNav()
   const view: View = prefs.view ?? (phone ? 'list' : 'ribbon')
   const ribbonDays = phone ? 7 : 21
   // 'day:YYYY-MM-DD' (a "See on calendar" link from another page) opens the calendar on that day.
@@ -141,6 +143,11 @@ export function Calendar({ f }: { f: Farm }) {
             <IconBtn name="next" label="Later" onClick={() => step(1)} />
             <b className="d-cal-range">{label}</b>
             {lateN > 0 && <span className="d-cal-late">{lateN} late</span>}
+            <span style={{ flex: 1 }} />
+            <WeekBagsButton week={view === 'month' ? (month === f.today.slice(0, 7) ? f.today : `${month}-01`) : view === 'ribbon' ? (anchor < f.today && addDays(anchor, ribbonDays - 1) >= f.today ? f.today : anchor) : listFrom} label="Bags that week" />
+            <Btn sm kind="quiet" onClick={() => nav.go('runplan', 'tab:schedule')}>
+              Plan knocks
+            </Btn>
           </div>
           <div className="d-cal-filters" role="group" aria-label="Topics">
             {CAL_TOPICS.map((t) => {
