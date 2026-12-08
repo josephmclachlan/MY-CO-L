@@ -20,15 +20,15 @@ function stageOf(r: BoardRow): number {
   if (r.flushesDone === 0) return 3
   return r.flushesDone >= 2 ? 5 : 4
 }
-function flagOf(r: BoardRow): { text: string; tone: 'alarm' | 'soon' | 'good' | null } {
-  if (r.move === 'LATE') return { text: 'Move: late', tone: 'alarm' }
+function flagOf(r: BoardRow): { text: string; tone: 'late' | 'soon' | 'good' | null } {
+  if (r.move === 'LATE') return { text: 'Move: late', tone: 'late' }
   if (r.move === 'DUE') return { text: 'Move now', tone: 'soon' }
-  if (r.harvestFlag === 'LATE') return { text: 'Pick: late', tone: 'alarm' }
+  if (r.harvestFlag === 'LATE') return { text: 'Pick: late', tone: 'late' }
   if (r.harvestFlag === 'DUE') return { text: 'Pick today', tone: 'good' }
   if (r.harvestFlag === 'PICKING') return { text: `Picking, flush ${r.flushesDone}`, tone: 'good' }
   return { text: r.lot.status === 'incubating' ? `Move from ${dayShort(r.moveOn)}` : r.harvestOn ? `First pick ${dayShort(r.harvestOn)}` : 'Fruiting', tone: null }
 }
-const TONE = { alarm: ['var(--d-alarm-tint)', 'var(--d-alarm)'], soon: ['var(--d-soon-tint)', 'var(--d-soon)'], good: ['var(--d-good-tint)', 'var(--d-good)'] }
+const TONE = { late: ['var(--d-soon-tint)', '#B4530A'], soon: ['var(--d-soon-tint)', 'var(--d-soon)'], good: ['var(--d-good-tint)', 'var(--d-good)'] }
 
 function LotCard({ r }: { r: BoardRow }) {
   const nav = useNav()

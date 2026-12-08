@@ -83,7 +83,7 @@ export function CultureStock({ f }: { f: Farm }) {
     >
       {over.length > 0 && <Attn alarm kind="Past the limit" what={`${over.length} on the shelf ${over.length === 1 ? 'is' : 'are'} past the source limit: ${over.slice(0, 3).map((w) => typed(w.what)).join(', ')}${over.length > 3 ? '…' : ''}.`} detail="Use them now or discard them. Plates over 3 months are discarded (F03-0268)." action="Show them" onAction={() => (setTab('shelf'), setFilter('due'))} />}
       {warns.length > over.length && <Attn kind="Getting old" what={`${warns.length - over.length} more near the limit.`} action="Show them" onAction={() => (setTab('shelf'), setFilter('due'))} />}
-      {bank.length > 0 && <Attn kind="Bank to-do" what={`${bank.length} bank ${bank.length === 1 ? 'job' : 'jobs'}: ${bank.slice(0, 2).map((b) => `${b.strain.code} ${plain(b.what).toLowerCase()}`).join('; ')}${bank.length > 2 ? '…' : ''}`} action="Culture bank" onAction={() => nav.go('bank')} />}
+      {bank.length > 0 && <Attn kind="Bank to-do" what={`${bank.length} bank ${bank.length === 1 ? 'job' : 'jobs'}: ${bank.slice(0, 2).map((b) => `${b.strain.code}: ${plain(b.what)}`).join('; ')}${bank.length > 2 ? '…' : ''}`} action="Culture bank" onAction={() => nav.go('bank')} />}
       <div className="d-grid kpi">
         <Kpi label="Working plates" value={String(sum('plates'))} color={LAB.color} sentence="P1 to P4, inside their age limit." />
         <Kpi label="G1 masters" value={`${sum('g1')} bags`} color={LAB.color} sentence="On the shelf, not past the limit." />

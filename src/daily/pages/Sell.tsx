@@ -32,7 +32,7 @@ export function Cold({ f }: { f: Farm }) {
       <div className="d-grid kpi">
         <Kpi label="On hand" value={kgf(c.onHand)} color={sectionById('stock').color} sentence="Picked inside the shelf life, not yet sold." />
         <Kpi label="Oldest" value={c.oldest === null ? '-' : `${c.oldest} days`} color={sectionById('stock').color} sentence={late.length ? `${kgf(late.reduce((n, b) => n + b.kg, 0))} should go today.` : 'Nothing near the end of its shelf life.'} up={late.length ? false : null} />
-        <Kpi label="Went past its shelf life" value={kgf(c.stale)} color="#B42318" sentence="Last 30 days, never logged as sold or written off." />
+        <Kpi label="Went past its shelf life" value={kgf(c.stale)} color="#B42318" sentence="Went off in the last 30 days and was never logged as sold or written off. Log it under Surplus and waste." />
       </div>
       {c.onHand > 0 && (
         <Card title="By age">
@@ -220,7 +220,8 @@ export function SalesTrends({ f }: { f: Farm }) {
   const phone = usePhone()
   const [by, setBy] = useState<TrendBy>('species')
   const [table, setTable] = useState(false)
-  const end = weekOf(f.today)
+  // Full weeks only: a week still running would always look like a drop (fair comparison, docs/DAILY-DESIGN.md).
+  const end = addDays(weekOf(f.today), -7)
   const all = useMemo(() => totalTrend(f.money.sales, end, 12), [f.money.sales, end])
   const ts = useMemo(() => trends(f.money.sales, by, end, 12).slice(0, 6), [f.money.sales, by, end])
   const labels = all.weeks.map((w) => dayShort(w))
@@ -229,10 +230,10 @@ export function SalesTrends({ f }: { f: Farm }) {
   const series: Series[] = ts.map((t, i) => ({ key: t.key, name: name(t.key), color: color(t.key, i), values: t.crc }))
   const pct = (v: number | null) => (v === null ? '-' : `${v >= 0 ? '+' : ''}${Math.round(v)}%`)
   return (
-    <Page title="Sales trends" sub="Sales by week over the last 12 weeks, before IVA.">
+    <Page title="Sales trends" sub="Sales by week over the last 12 full weeks, before IVA. This week joins once it ends.">
       <div className="d-grid kpi">
         <Kpi label="12 weeks" value={crcShort(all.total)} color={sectionById('sell').color} sentence="All sales, before IVA." />
-        <Kpi label="This week vs last" value={pct(all.wow)} color={sectionById('sell').color} up={all.wow === null ? null : all.wow >= 0} />
+        <Kpi label="Last week vs the one before" value={pct(all.wow)} color={sectionById('sell').color} up={all.wow === null ? null : all.wow >= 0} />
         <Kpi label="Last 4 weeks vs the 4 before" value={pct(all.fourOnFour)} color={sectionById('sell').color} up={all.fourOnFour === null ? null : all.fourOnFour >= 0} />
         <Kpi label="Trend" value={all.slopePct === null ? '-' : `${pct(all.slopePct)} a week`} color={sectionById('sell').color} sentence="Straight line through the 12 weeks." up={all.slopePct === null ? null : all.slopePct >= 0} />
       </div>

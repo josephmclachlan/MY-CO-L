@@ -31,6 +31,11 @@ export interface Bar {
   color?: string
 }
 
+/** Label every bar when they fit (about 52 px a label), else every nth. */
+const labelEvery = (n: number, plotW: number) => Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 52))))
+/** Always the last label; the others every nth, but not so close to the last that they touch. */
+const showLabel = (i: number, n: number, every: number) => i === n - 1 || (i % every === 0 && n - 1 - i >= every)
+
 /** Columns by week or month, one series. The last bar is labelled. */
 export function BarChart({ bars, color, height = 200, fmt = shortNum, label, onPick }: { bars: Bar[]; color: string; height?: number; fmt?: (v: number) => string; label: string; onPick?: (b: Bar) => void }) {
   const [ref, w] = useWidth(240)
@@ -106,6 +111,7 @@ export function StackChart({ stacks, height = 200, fmt = shortNum, label }: { st
   const bw = Math.min(24, step * 0.62)
   const y = (v: number) => plotH - (v / top) * (plotH - 14)
   const cur = hi !== null ? stacks[hi] : stacks[stacks.length - 1]
+  const every = labelEvery(stacks.length, plotW)
   const names = new Map<string, { name: string; color: string }>()
   for (const s of stacks) for (const p of s.parts) if (!names.has(p.key)) names.set(p.key, p)
   return (
@@ -143,9 +149,11 @@ export function StackChart({ stacks, height = 200, fmt = shortNum, label }: { st
                 const y1 = y(acc)
                 return <rect key={p.key} x={x} y={y1 + 1} width={bw} height={Math.max(0, y0 - y1 - 1)} fill={p.color} opacity={hi === null || hi === i ? 1 : 0.45} />
               })}
-              <text x={x + bw / 2} y={height - 6} textAnchor="middle">
-                {s.label}
-              </text>
+              {showLabel(i, stacks.length, every) && (
+                <text x={x + bw / 2} y={height - 6} textAnchor="middle">
+                  {s.label}
+                </text>
+              )}
             </g>
           )
         })}
@@ -258,7 +266,7 @@ export function LineChart({ labels, series, height = 220, fmt = shortNum, label,
 }
 
 /** Paired columns: money in (colour) beside money out (grey), with an optional line (break-even). */
-export function PairChart({ labels, a, b, aName, bName, color, height = 220, fmt = shortNum, label, line, lineName, onPick }: { labels: string[]; a: number[]; b: number[]; aName: string; bName: string; color: string; height?: number; fmt?: (v: number) => string; label: string; line?: (number | null)[]; lineName?: string; onPick?: (i: number) => void }) {
+export function PairChart({ labels, a, b, aName, bName, color, height = 220, fmt = shortNum, label, line, lineName, onPick, mark }: { labels: string[]; a: number[]; b: number[]; aName: string; bName: string; color: string; height?: number; fmt?: (v: number) => string; label: string; line?: (number | null)[]; lineName?: string; onPick?: (i: number) => void; /** The bar read out when nothing is hovered (default: the last). */ mark?: number }) {
   const [ref, w] = useWidth(240)
   const [hi, setHi] = useState<number | null>(null)
   const max = Math.max(1, ...a, ...b, ...(line ?? []).map((v) => v ?? 0))
@@ -268,8 +276,9 @@ export function PairChart({ labels, a, b, aName, bName, color, height = 220, fmt
   const plotH = height - 24
   const step = plotW / Math.max(1, labels.length)
   const bw = Math.min(20, (step * 0.7) / 2)
+  const every = labelEvery(labels.length, plotW)
   const y = (v: number) => plotH - (Math.max(0, v) / top) * (plotH - 14)
-  const at = hi ?? labels.length - 1
+  const at = hi ?? (mark !== undefined && mark >= 0 && mark < labels.length ? mark : labels.length - 1)
   return (
     <div ref={ref} style={{ width: '100%' }}>
       <div className="d-readout" aria-live="polite">
@@ -293,9 +302,11 @@ export function PairChart({ labels, a, b, aName, bName, color, height = 220, fmt
               <rect x={AXIS_W + i * step} y={0} width={step} height={plotH} fill="transparent" />
               {ha > 0 && <path className="bar" d={roundTop(cx - bw - 1, y(a[i]), bw, ha, 3)} fill={color} opacity={hi === null || hi === i ? 1 : 0.5} />}
               {hb > 0 && <path className="bar" d={roundTop(cx + 1, y(b[i]), bw, hb, 3)} fill="#7D8782" opacity={hi === null || hi === i ? 1 : 0.5} />}
-              <text x={cx} y={height - 6} textAnchor="middle">
-                {l}
-              </text>
+              {showLabel(i, labels.length, every) && (
+                <text x={cx} y={height - 6} textAnchor="middle">
+                  {l}
+                </text>
+              )}
             </g>
           )
         })}

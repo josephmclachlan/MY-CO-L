@@ -18,6 +18,8 @@ import { Shell } from './shell/Shell'
 import { Landing } from './pages/Other'
 import { NATIVE } from './pages/registry'
 import { useRole } from '../settings/RoleContext'
+import { useSync } from '../store/StoreContext'
+import { SignIn } from './pages/SignIn'
 import { ownerOnly } from './nav/dailyMap'
 import { Page } from './ui/page'
 import { Card } from './ui/kit'
@@ -30,7 +32,7 @@ import { PaymentForm } from './forms/Payment'
 
 // MY/CO/L Daily: the plain, modern face of the app (plan: /mnt/project-files/app-plans/daily/daily-design-spec.md).
 // It sits under the same providers as the Terminal (main.tsx > FaceGate), so both read and write the same
-// records with the same lib actions. Pages Daily does not draw yet open the Terminal at that station.
+// records with the same lib actions. Every station has a native page (src/daily/pages/registry.tsx).
 
 /** Stations that are a form: the page opens the form over the section. */
 const FORM_PAGES: Record<string, 'harvest' | 'sale' | 'newlot'> = { newlot: 'newlot', sale: 'sale' }
@@ -46,6 +48,7 @@ function titleOf(page: string): string {
 function Body() {
   const nav = useNav()
   const staff = useRole().role === 'staff'
+  const locked = useSync().lamp === 'LOCKED'
   const f = useFarm()
   const page = nav.page
   // New sale and New block lot are forms: opening the page opens the form on top of its section.
@@ -74,7 +77,8 @@ function Body() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   let content: ReactNode
-  if (page.startsWith('sec:')) content = <Landing id={page.slice(4) as SectionId} f={f} />
+  if (locked) content = <SignIn />
+  else if (page.startsWith('sec:')) content = <Landing id={page.slice(4) as SectionId} f={f} />
   else if (staff && ownerOnly(page))
     content = (
       <Page title={titleOf(page)}>

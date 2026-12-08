@@ -12,11 +12,13 @@ import { Btn, Card, Kpi, crcShort, kgf, dayShort, Empty, secStyle } from '../ui/
 import { Page } from '../ui/page'
 import { Icon } from '../ui/icons'
 import { useToast } from '../ui/toast'
-import { plain } from '../plain'
+import { plain, typed } from '../plain'
 import { FaceSwitch, GloveSwitch, Lamp } from '../shell/Shell'
 import { JobRow, roomRows } from './parts'
 import { reminderHome } from '../data'
-import { FORM_STATIONS, NATIVE } from './registry'
+
+/** Who made a change: initials stay as they are, a Terminal name in capitals reads plain ("OWNER" -> "Owner"). */
+const whoWord = (w: string) => (/^[A-Z]{1,3}$/.test(w) || w.includes('@') ? w : typed(w))
 
 // ---------- Today: all reminders ----------
 
@@ -136,7 +138,7 @@ export function History() {
                   <span className="main">
                     <b>{plain(e.label) || plain(tables.join(', '))}</b>
                     <small>
-                      {new Date(e.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {e.who} · {plain(tables.join(', '))}
+                      {new Date(e.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {whoWord(e.who)} · {plain(tables.join(', '))}
                       {e.via !== 'edit' ? ` · ${e.via}` : ''}
                     </small>
                   </span>
@@ -234,7 +236,6 @@ export function Landing({ id, f }: { id: SectionId; f: Farm }) {
                 <button type="button" className="d-pagecard" onClick={() => nav.go(p.station)}>
                   <span className="t">
                     <b>{p.title}</b>
-                    {!NATIVE[p.station] && !FORM_STATIONS.has(p.station) && <Icon name="terminal" size={16} label="Opens in the Terminal" />}
                   </span>
                   <small>{p.about}</small>
                 </button>

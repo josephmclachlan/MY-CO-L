@@ -86,7 +86,7 @@ function ByMonth({ f }: { f: Farm }) {
         {table ? (
           <MiniTable head={['Month', 'In', 'Out', 'Cash at end']} rows={cf.months.map((x) => [`${monthLong(x.month)}${x.basis === 'PLAN' ? ' (plan)' : x.basis === 'NOW' ? ' (so far)' : ''}`, crc(x.cashIn), crc(x.cashOut), crc(x.end)])} />
         ) : (
-          <PairChart labels={cf.months.map((x) => `${monthShort(x.month)}${x.basis === 'PLAN' ? '*' : ''}`)} a={cf.months.map((x) => x.cashIn)} b={cf.months.map((x) => x.cashOut)} aName="Money in" bName="Money out" color={MONEY.color} fmt={crcShort} label="Money in and out by month, with cash at the end of each month" line={cf.months.map((x) => x.end)} lineName="Cash at month end" onPick={(i) => setPick(cf.months[i].month)} />
+          <PairChart labels={cf.months.map((x) => `${monthShort(x.month)}${x.basis === 'PLAN' ? '*' : ''}`)} a={cf.months.map((x) => x.cashIn)} b={cf.months.map((x) => x.cashOut)} aName="Money in" bName="Money out" color={MONEY.color} fmt={crcShort} label="Money in and out by month, with cash at the end of each month" line={cf.months.map((x) => x.end)} lineName="Cash at month end" mark={Math.max(0, cf.months.findIndex((x) => x.month === f.today.slice(0, 7)))} onPick={(i) => setPick(cf.months[i].month)} />
         )}
         <p className="small muted" style={{ marginTop: 8 }}>
           * from the budget. Tap a month to see its lines.

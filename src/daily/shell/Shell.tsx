@@ -11,7 +11,6 @@ import { plain } from '../plain'
 import { SearchBox, useFind } from './Search'
 import { LogSomething } from './LogSomething'
 import type { Farm } from '../data'
-import { FORM_STATIONS, NATIVE } from '../pages/registry'
 
 export const LAMP_WORDS: Record<LampState, string> = {
   LOCAL: 'Saved on this device.',
@@ -19,7 +18,7 @@ export const LAMP_WORDS: Record<LampState, string> = {
   WAITING: 'Saved on this device. Will sync when online.',
   CONFLICT: 'Saved. Two edits clashed: see Edit history.',
   OFFLINE: 'Saved on this device. Will sync when online.',
-  LOCKED: 'Locked. Unlock in the Terminal.',
+  LOCKED: 'Not signed in. Nothing shows until you sign in.',
   'NOT SAVED': 'Not saving: this browser blocks storage.',
 }
 const LAMP_COLOR: Record<LampState, string> = { LOCAL: '#14603B', SYNCED: '#14603B', WAITING: '#7A4300', CONFLICT: '#B42318', OFFLINE: '#7A4300', LOCKED: '#B42318', 'NOT SAVED': '#B42318' }
@@ -69,7 +68,6 @@ function Rail({ farm }: { farm: Farm }) {
               {head && <span className="grp eyebrow">{head}</span>}
               <button type="button" className={nav.page === p.station ? 'on' : ''} aria-current={nav.page === p.station ? 'page' : undefined} onClick={() => nav.go(p.station)}>
                 {p.title}
-                {!NATIVE[p.station] && !FORM_STATIONS.has(p.station) && <span className="tier" title="Opens in the Terminal">↗</span>}
               </button>
             </div>
           )

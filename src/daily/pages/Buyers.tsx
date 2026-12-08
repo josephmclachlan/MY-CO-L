@@ -69,7 +69,7 @@ function StageChip({ stage }: { stage: string }) {
 function DueChip({ left, day }: { left: number; day: string }) {
   const late = left < 0
   return (
-    <span className="d-chip" style={late ? { background: 'var(--d-alarm-tint)', color: 'var(--d-alarm)' } : left === 0 ? { background: 'var(--d-soon-tint)', color: 'var(--d-soon)' } : { background: 'var(--d-sunken)', color: 'var(--d-ink-2)' }}>
+    <span className="d-chip" style={late ? { background: 'var(--d-soon-tint)', color: '#B4530A' } : left === 0 ? { background: 'var(--d-soon-tint)', color: 'var(--d-soon)' } : { background: 'var(--d-sunken)', color: 'var(--d-ink-2)' }}>
       {late ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'Today' : dayShort(day)}
     </span>
   )

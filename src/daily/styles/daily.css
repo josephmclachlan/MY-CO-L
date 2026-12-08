@@ -217,11 +217,6 @@
   box-shadow: inset 2px 0 0 var(--d-sec);
   background: var(--d-sec-tint);
 }
-.dly .d-subnav .tier {
-  font-size: 11px;
-  color: var(--d-faint);
-  margin-left: auto;
-}
 .dly .d-rail-foot {
   margin-top: auto;
   padding: 12px 6px 0;
@@ -328,6 +323,13 @@
 .dly .d-search {
   position: relative;
   width: min(440px, 40vw);
+  min-width: 200px;
+  flex: 0 1 auto;
+}
+/* On a tablet the page title keeps its words; the search box gives way first. */
+@media (max-width: 1180px) {
+  .dly .d-top .title { flex: 0 1 auto; }
+  .dly .d-search { width: auto; flex: 1 1 200px; max-width: 440px; margin-left: auto; }
 }
 .dly .d-search .box {
   display: flex;
@@ -509,8 +511,9 @@
 .dly .d-card-head h2 {
   font-size: 18px;
   line-height: 24px;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  /* A title keeps room for a few words; tools that do not fit beside it drop to the next line on a phone. */
+  min-width: min(100%, 13em);
 }
 .dly .d-grid {
   display: grid;
@@ -575,6 +578,13 @@ button.d-kpi:hover {
   align-items: flex-end;
   gap: 10px;
   justify-content: space-between;
+}
+.dly .d-kpi .val > span:first-child {
+  white-space: nowrap;
+}
+.dly .d-kpi .val > svg {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .dly .d-kpi .sen {
   font-size: 13px;
@@ -1419,11 +1429,16 @@ button.d-kpi:hover {
   border-bottom: 1px solid var(--d-line-soft);
   vertical-align: middle;
 }
+.dly .d-table td.nm {
+  /* The name column keeps room for two or three words; the table scrolls sideways before it squeezes names. */
+  min-width: 9.5em;
+}
 .dly .d-table tr:last-child td {
   border-bottom: 0;
 }
 .dly .d-table .r {
   text-align: right;
+  white-space: nowrap;
 }
 .dly .d-table tbody tr.click {
   cursor: pointer;
@@ -3993,7 +4008,7 @@ html.glove .dly .d-row {
 .dly .d-vsm .arrow { flex: 0 0 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; color: var(--d-faint); text-align: center; }
 .dly .d-vsm .arrow .lt { font-family: var(--d-num); font-weight: 700; font-size: 14px; color: var(--d-ink); min-height: 1.2em; }
 .dly .d-vsm .arrow .cap { font-size: 11px; line-height: 1.2; color: var(--d-muted); }
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .dly .d-vsm { flex-direction: column; }
   .dly .d-vsm .stage .sub { min-height: 0; }
   .dly .d-vsm .arrow { flex: none; flex-direction: row; gap: 8px; padding: 6px 0 6px 18px; justify-content: flex-start; }
@@ -4047,3 +4062,8 @@ html.glove .dly .d-row {
 .dly .d-pdca .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .dly .d-pdca li.next .head b { color: var(--d-muted); }
 .dly .d-pdca p { margin: 0; }
+
+/* Tablet: four key numbers fit on one row instead of three and an orphan. */
+@media (max-width: 1180px) {
+  .dly:not(.phone) .d-grid.kpi { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+}

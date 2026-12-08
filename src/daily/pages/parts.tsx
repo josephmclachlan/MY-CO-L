@@ -15,11 +15,20 @@ const STOCK = ['#F2C9A3', '#E59A5C', '#B4530A', '#7A3500']
 /** The cold store in four age bands, oldest darkest (spec 4.2). */
 export function ColdBar({ cold }: { cold: ColdStore }) {
   const s = cold.shelfDays
-  const cut = [Math.ceil(s * 0.3), Math.ceil(s * 0.6), s - 1]
-  const band = [0, 0, 0, 0]
-  for (const sp of cold.species) for (const b of sp.batches) band[b.age <= cut[0] ? 0 : b.age <= cut[1] ? 1 : b.age < cut[2] ? 2 : 3] += b.kg
-  const names = [`Day 0 to ${cut[0]}`, `Day ${cut[0] + 1} to ${cut[1]}`, `Day ${cut[1] + 1} to ${cut[2] - 1}`, `Day ${cut[2]} or older: sell or dry today`]
-  return <PartBar label="Fresh kilos in the cold store by age" parts={band.map((v, i) => ({ key: String(i), value: Math.round(v * 10) / 10, color: STOCK[i], name: `${names[i]}: ${kgf(v)}` }))} />
+  // Bands by whole days: fresh, middle, getting old, and the last day of shelf life or older. A band with no days
+  // in it (short shelf lives) is left out, so the key never reads "Day 6 to 5".
+  const last = Math.max(1, s - 1)
+  const a = Math.min(Math.ceil(s * 0.3), last - 1)
+  const b = Math.min(Math.ceil(s * 0.6), last - 1)
+  const bands = [
+    { lo: 0, hi: a, name: `Day 0 to ${a}` },
+    { lo: a + 1, hi: b, name: `Day ${a + 1} to ${b}` },
+    { lo: b + 1, hi: last - 1, name: `Day ${b + 1} to ${last - 1}` },
+    { lo: last, hi: Infinity, name: `Day ${last} or older: sell or dry today` },
+  ].map((x, i) => ({ ...x, color: STOCK[i], kg: 0 }))
+  for (const sp of cold.species) for (const bt of sp.batches) bands.find((x) => bt.age <= x.hi)!.kg += bt.kg
+  const shown = bands.filter((x) => x.lo <= x.hi)
+  return <PartBar label="Fresh kilos in the cold store by age" parts={shown.map((x, i) => ({ key: String(i), value: Math.round(x.kg * 10) / 10, color: x.color, name: `${x.name.replace(/^Day (\d+) to \1\b/, 'Day $1')}: ${kgf(x.kg)}` }))} />
 }
 
 export function roomRows(board: PlaceNow[]) {
@@ -37,7 +46,7 @@ export function roomRows(board: PlaceNow[]) {
 export function RoomsNow({ board }: { board: PlaceNow[] }) {
   const nav = useNav()
   const rows = roomRows(board)
-  if (!rows.length) return <p className="muted small">No climate readings yet. Readings from the sensors, or typed by hand in the Terminal, show here.</p>
+  if (!rows.length) return <p className="muted small">No climate readings yet. Readings from the sensors, or typed by hand under Farm, Climate, show here.</p>
   return (
     <div className="d-list">
       {rows.map((r) => (
@@ -92,7 +101,7 @@ export function JobRow({ r, when }: { r: Reminder; when?: string }) {
         : { label: 'Open', run: () => nav.go(home.page, home.intent) }
   return (
     <div className="d-task">
-      <span aria-hidden style={{ width: 4, alignSelf: 'stretch', borderRadius: 4, background: r.warn ? (r.kind === 'CLIMATE' || r.kind === 'POWER' ? 'var(--d-alarm)' : '#D98A00') : s.color, margin: '6px 8px 6px 4px' }} />
+      <span aria-hidden style={{ width: 4, alignSelf: 'stretch', borderRadius: 4, background: r.warn ? (r.kind === 'CLIMATE' || r.kind === 'POWER' ? 'var(--d-alarm)' : '#B4530A') : s.color, margin: '6px 8px 6px 4px' }} />
       <span className="t">
         <b>{title}</b>
         <small>

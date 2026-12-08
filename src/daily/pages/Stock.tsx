@@ -35,7 +35,7 @@ const stateStyle = (s: string) => (s === 'OUT' ? { background: 'var(--d-alarm-ti
 /** The level bar: how full against three times the reorder point, with a tick at the reorder point. */
 function Meter({ r }: { r: CargoRow }) {
   const m = meterShape(r.item, r.onHand, r.use)
-  const tone = r.state === 'OUT' ? 'var(--d-alarm)' : r.state === 'LOW' ? '#D98A00' : 'var(--d-sec)'
+  const tone = r.state === 'OUT' ? 'var(--d-alarm)' : r.state === 'LOW' ? 'var(--d-soon)' : 'var(--d-sec)'
   return (
     <span aria-hidden style={{ position: 'relative', display: 'block', height: 8, borderRadius: 8, background: 'var(--d-sunken)', minWidth: 90 }}>
       <i style={{ position: 'absolute', inset: 0, width: `${m.frac * 100}%`, borderRadius: 8, background: tone }} />
@@ -288,7 +288,7 @@ export function Supplies({ f }: { f: Farm }) {
       }
     >
       <div className="d-grid kpi">
-        <Kpi label="To reorder" value={String(low.length)} color={low.length ? '#D98A00' : STOCK.color} sentence={low.length ? low.slice(0, 3).map((r) => r.item.name).join(', ') + (low.length > 3 ? ` and ${low.length - 3} more` : '') : 'Nothing is low.'} up={low.length ? false : null} onClick={() => setFilter('low')} />
+        <Kpi label="To reorder" value={String(low.length)} color={low.length ? 'var(--d-soon)' : STOCK.color} sentence={low.length ? low.slice(0, 3).map((r) => r.item.name).join(', ') + (low.length > 3 ? ` and ${low.length - 3} more` : '') : 'Nothing is low.'} up={low.length ? false : null} onClick={() => setFilter('low')} />
         <Kpi label="Shortest cover" value={minWeeks === null ? '-' : `${fmtWeeks(minWeeks)} wk`} color={STOCK.color} sentence="Weeks until the first item runs out at this week's use." />
         <Kpi label="Not counted yet" value={String(uncounted)} color={STOCK.color} sentence={uncounted ? 'Count the shelf once and the app keeps track from there.' : 'Every item has a count.'} />
       </div>

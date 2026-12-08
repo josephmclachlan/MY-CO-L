@@ -15,7 +15,7 @@ import { Attn, Btn, Overlay, Segmented, dayShort, type PickOption } from '../ui/
 import { SheetForm, nv, sv, type FieldSpec } from '../ui/form'
 import { Photos } from '../ui/photos'
 import { TwoTap } from '../ui/twotap'
-import { plain, typed } from '../plain'
+import { plain, plainLine, typed } from '../plain'
 import { useSave } from '../forms/frame'
 
 // Shared by the Lab pages (strains, culture stock, culture bank, spawn planner): words for cultures and grain,
@@ -40,7 +40,7 @@ export const grainStatus = (g: GrainRun) => G_STATUS[g.status]
 
 /** An age in plain words: "34 d old", "12 d cold, limit 14". */
 export function ageText(a: AgeCheck): string {
-  return plain(a.text)
+  return plainLine(a.text)
     .replace(/\bd\b/g, 'd')
     .replace('No limit in sources', 'No limit in the sources')
 }

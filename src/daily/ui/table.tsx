@@ -131,7 +131,7 @@ export function RecordTable<T>({ rows, cols, rowKey, title, lead, csv, onRow, em
             {shown.map((r) => (
               <tr key={rowKey(r)} className={onRow ? 'click' : ''} onClick={onRow ? () => onRow(r) : undefined} tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(r) : undefined}>
                 {cols.map((c) => (
-                  <td key={c.key} className={c.right ? 'r num' : ''}>
+                  <td key={c.key} className={c.right ? 'r num' : c.card === false ? 'nm' : ''}>
                     {c.cell(r)}
                   </td>
                 ))}

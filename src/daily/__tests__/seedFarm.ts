@@ -72,8 +72,10 @@ export async function seedFarm(today = SEED_TODAY, weeks = 13): Promise<Store> {
   const start = addDays(today, -7 * weeks)
   await seedStarter(st, true)
   const items = st.rows<Item>('items')
+  // Mock prices near the real ones (block about ₡3,080: substrate 634, bag 394), so cost pages look like a farm.
+  const MOCK_PRICE: Record<string, number> = { SAWDUST: 250, 'SOY-HULL': 480, COMBO: 380, GRAIN: 900, SPAWN: 7655, 'SPAWN-BAG': 450, 'BAG-10': 394, AGAR: 60, MALT: 15, YEAST: 12, PETRI: 550, PARAFILM: 18000, GLOVES: 6500, ALCOHOL: 2500 }
   for (const [n, it] of items.slice(0, 14).entries()) {
-    await receive(st, it.id, 20 + n * 5, 1500 + n * 350, n % 2 ? 'El Colono' : 'Agro Limón', null, `B${100 + n}`)
+    await receive(st, it.id, 20 + n * 5, (it.code ? MOCK_PRICE[it.code] : undefined) ?? 1500 + n * 350, n % 2 ? 'El Colono' : 'Agro Limón', null, `B${100 + n}`)
     await setCount(st, it.id, n % 4 === 0 ? 2 : 12 + n * 3, 10)
   }
   const sales: Sale[] = []
@@ -279,17 +281,17 @@ async function seedFacility(st: Store, today: string) {
 /** The improvement board in every state: ideas, a change due for its check, one still running, one kept, one dropped. */
 async function seedImprove(st: Store, today: string) {
   const a = (title: string, area: ImproveInput['area'], waste: ImproveInput['waste'], measure: string, opened: number, extra: Partial<ImproveInput> = {}) =>
-    st.action('IMPROVE', () => saveImprovement(st, null, { title, area, waste, measure, cause: null, change: null, opened_on: addDays(today, opened), who: 'JM', ...extra }, today))
+    st.action('IMPROVEMENT WRITTEN DOWN', () => saveImprovement(st, null, { title, area, waste, measure, cause: null, change: null, opened_on: addDays(today, opened), who: 'JM', ...extra }, today))
   await a('Crates walked the long way round to the cold room', 'picking', 'transport', 'Trips from fruiting to packing per harvest: 6', -3)
   await a('Soy hull sacks bought a month ahead', 'supplies', 'inventory', 'Sacks on hand: 14 (about 5 weeks)', -12, { cause: 'Delivery minimum from the feed store' })
   const due = await a("Lion's mane lots wait in incubation past day 21", 'incubation', 'waiting', 'Lots late to move: 3', -30, { cause: 'Fruiting racks are full on Tuesday, knock day' })
-  await st.action('TRY', () => startTrying(st, due.id, 'Move lion’s mane on Mondays, before the knock fills the racks', addDays(today, -16), addDays(today, -2), today))
+  await st.action('IMPROVEMENT STARTED', () => startTrying(st, due.id, 'Move lion’s mane on Mondays, before the knock fills the racks', addDays(today, -16), addDays(today, -2), today))
   const run = await a('Pink oyster picked too late, caps flatten', 'fruiting', 'defects', 'Grade B share of pink picks: 30%', -20)
-  await st.action('TRY', () => startTrying(st, run.id, 'Pick pink twice a day, 8 am and 4 pm', addDays(today, -6), addDays(today, 8), today))
+  await st.action('IMPROVEMENT STARTED', () => startTrying(st, run.id, 'Pick pink twice a day, 8 am and 4 pm', addDays(today, -6), addDays(today, 8), today))
   const kept = await a('Weighing every crate twice', 'picking', 'extra_steps', 'Minutes to weigh a harvest: 25', -60)
-  await st.action('TRY', () => startTrying(st, kept.id, 'Tare the crates once a week and write it on the crate', addDays(today, -50), addDays(today, -36), today))
-  await st.action('KEEP', () => decideImprovement(st, kept.id, true, 'Minutes to weigh a harvest: 12. Nobody misses the second weigh.', addDays(today, -35), today))
+  await st.action('IMPROVEMENT STARTED', () => startTrying(st, kept.id, 'Tare the crates once a week and write it on the crate', addDays(today, -50), addDays(today, -36), today))
+  await st.action('IMPROVEMENT KEPT', () => decideImprovement(st, kept.id, true, 'Minutes to weigh a harvest: 12. Nobody misses the second weigh.', addDays(today, -35), today))
   const drop = await a('Plates contaminated after pouring', 'lab', 'defects', 'Plates thrown out: 4 of 20', -45)
-  await st.action('TRY', () => startTrying(st, drop.id, 'Pour with the flow hood on high', addDays(today, -40), addDays(today, -26), today))
-  await st.action('DROP', () => decideImprovement(st, drop.id, false, 'Plates thrown out: 4 of 22. No change; the cause is elsewhere (agar cooled too long?).', addDays(today, -25), today))
+  await st.action('IMPROVEMENT STARTED', () => startTrying(st, drop.id, 'Pour with the flow hood on high', addDays(today, -40), addDays(today, -26), today))
+  await st.action('IMPROVEMENT DROPPED', () => decideImprovement(st, drop.id, false, 'Plates thrown out: 4 of 22. No change; the cause is elsewhere (agar cooled too long?).', addDays(today, -25), today))
 }

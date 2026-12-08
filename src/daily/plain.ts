@@ -1,7 +1,7 @@
 // The Terminal speaks in capitals ("MOVE LM-47 TO FRUITING // DAY 19"). Daily shows the same words in
 // sentence case. Codes (anything with a digit), units and a short list of names stay as they are.
 
-const KEEP = new Set(['IVA', 'ICE', 'CSV', 'PDF', 'SINPE', 'CCSS', 'INS', 'UV', 'CO2', 'RH', 'AC', 'UPS', 'ZIP', 'MY/CO/L', 'BE', 'P&L', 'USD', 'CRC', 'PIN', 'OK', 'TT', 'LM', 'PH', 'BO', 'GO', 'PK', 'G1', 'G2', 'P0', 'P1', 'P2', 'EN', 'ES', 'WhatsApp', 'TribuCR', 'D-104', 'D-101', 'REA', 'PYMPA', 'MEIC', 'MAG', 'SENASA', 'CCSS.', 'T/E', 'P3', 'P4', 'LC', '75X', 'HEPA', 'HVAC', 'FFU', 'ZVS', 'LED', 'PID', 'GFCI', 'PC', 'GB', 'GPU', 'CPU', 'RAM', 'API', 'LLM']) 
+const KEEP = new Set(['IVA', 'ICE', 'CSV', 'PDF', 'SINPE', 'CCSS', 'INS', 'UV', 'CO2', 'RH', 'AC', 'UPS', 'ZIP', 'MY/CO/L', 'BE', 'P&L', 'USD', 'CRC', 'PIN', 'OK', 'TT', 'LM', 'PH', 'BO', 'GO', 'PK', 'G1', 'G2', 'P0', 'P1', 'P2', 'EN', 'ES', 'WhatsApp', 'TribuCR', 'D-104', 'D-101', 'REA', 'PYMPA', 'MEIC', 'MAG', 'SENASA', 'CCSS.', 'T/E', 'P3', 'P4', 'LC', '75X', 'HEPA', 'HVAC', 'FFU', 'ZVS', 'LED', 'PID', 'GFCI', 'PC', 'GB', 'GPU', 'CPU', 'RAM', 'API', 'LLM', 'PPE', 'RO']) 
 const NAMES = new Map([
   ['CATAWBA', 'Catawba'],
   ['WHATSAPP', 'WhatsApp'],
@@ -72,6 +72,18 @@ function word(w: string, first: boolean): string {
   return lead + out + tail
 }
 
+/** Names of more than one word, which the word-by-word pass cannot see. */
+const PHRASES: [RegExp, string | ((m: string) => string)][] = [
+  [/\bcap n stem\b/gi, 'Cap n Stem'],
+  [/\bhigh country fungi\b/gi, 'High Country Fungi'],
+  [/\bplaya negra\b/gi, 'Playa Negra'],
+  [/\bpuerto viejo\b/gi, 'Puerto Viejo'],
+  [/\bcosta rica\b/gi, 'Costa Rica'],
+  [/\ball american\b/gi, 'All American'],
+  [/\bmegachefs?\b/gi, (m: string) => (m.toLowerCase().endsWith('s') ? 'MegaChefs' : 'MegaChef')],
+  [/\bac infinity\b/gi, 'AC Infinity'],
+]
+
 /** "MOVE LM-47 TO FRUITING // DAY 19, LATE" -> "Move LM-47 to fruiting · day 19, late". */
 export function plain(text: string | null | undefined): string {
   if (!text) return ''
@@ -86,7 +98,7 @@ export function plain(text: string | null | undefined): string {
     out.push(word(p, first))
     first = /[.!?:]$/.test(p) && !/\d[.:]$/.test(p) ? true : p === '·' ? true : false
   }
-  return out.join('')
+  return PHRASES.reduce((t, [re, to]) => t.replace(re, to as string), out.join(''))
 }
 
 /** Text someone typed: kept as typed, unless it came from the Terminal in capitals (a lone last letter stays a capital: "Round A"). */

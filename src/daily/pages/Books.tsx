@@ -294,7 +294,7 @@ export function PriceBook({ f }: { f: Farm }) {
             cols={[
               { key: 'n', label: 'Supply', card: false, cell: (it) => plain(it.name), val: (it) => it.name },
               { key: 'u', label: 'Unit', cell: (it) => it.unit.toLowerCase(), val: (it) => it.unit },
-              { key: 'p', label: 'Latest price', right: true, cell: (it) => { const l = priceHistory(it.id, prices)[0]; return l ? crc(Number(l.price_crc)) : <span style={{ color: 'var(--d-alarm)' }}>None</span> }, val: (it) => Number(priceHistory(it.id, prices)[0]?.price_crc ?? 0) },
+              { key: 'p', label: 'Latest price', right: true, cell: (it) => { const l = priceHistory(it.id, prices)[0]; return l ? crc(Number(l.price_crc)) : <span style={{ color: 'var(--d-soon)' }}>None</span> }, val: (it) => Number(priceHistory(it.id, prices)[0]?.price_crc ?? 0) },
               { key: 'd', label: 'Priced', cell: (it) => { const l = priceHistory(it.id, prices)[0]; return l ? dayShort(l.priced_on) : '-' }, val: (it) => priceHistory(it.id, prices)[0]?.priced_on ?? '' },
             ]}
           />

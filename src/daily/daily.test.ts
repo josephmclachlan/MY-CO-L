@@ -57,4 +57,8 @@ describe('plain words', () => {
     expect(plain('MOVE LM1201 TO FRUITING // DAY 18')).toBe('Move LM1201 to fruiting · Day 18')
     expect(plain('TYPE THE KG SOLD.')).toMatch(/^Type the kg sold\.$/)
   })
+  it('keeps names of more than one word and short codes', () => {
+    expect(plain('TWO FLUSHES AT CAP N STEM.')).toBe('Two flushes at Cap n Stem.')
+    expect(plain('RO MEMBRANE, CLEANING AND PPE')).toBe('RO membrane, cleaning and PPE')
+  })
 })
