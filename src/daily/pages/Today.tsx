@@ -230,9 +230,6 @@ function PhoneToday({ f }: { f: Farm }) {
           <span className="eyebrow">{dayLong(f.today)}</span>
           <h1 style={{ fontSize: 30 }}>Today</h1>
         </div>
-        <Btn kind="outline" sm onClick={() => nav.toTerminal('today')}>
-          <Icon name="terminal" size={16} /> Terminal
-        </Btn>
       </div>
       <div className="d-tiles">
         {tiles.map((t, i) => (

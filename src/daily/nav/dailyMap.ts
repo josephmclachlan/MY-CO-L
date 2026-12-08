@@ -51,7 +51,7 @@ export interface DailyPage {
 export const PAGES: DailyPage[] = [
   // Today
   { station: 'today', section: 'today', title: 'Today', about: 'Jobs due today and this week.', tier: 'N', tabs: [{ label: 'Today', terminal: ['TODAY'] }] },
-  { station: 'ask', section: 'today', title: 'Ask MY/CO/L', about: 'Ask the farm assistant, or tell it what happened.', tier: 'B' },
+  { station: 'ask', section: 'today', title: 'Ask MY/CO/L', about: 'Ask the farm assistant, or tell it what happened.', tier: 'N' },
   { station: 'search', section: 'today', title: 'Search', about: 'Find any record.', tier: 'N' },
   { station: 'checklists', section: 'today', title: 'Checklists', about: 'Daily and weekly sign-offs.', tier: 'N', tabs: [{ label: 'Checklists', terminal: ['CHECKLISTS'] }] },
   { station: 'reminders', section: 'today', title: 'Reminders', about: 'Everything due, and the status board.', tier: 'N', tabs: [{ label: 'Status', terminal: ['STATUS'] }, { label: 'All reminders', terminal: ['REMINDERS'] }, { label: 'Assumptions', terminal: ['GUESSES'] }] },

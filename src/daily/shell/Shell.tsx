@@ -182,7 +182,7 @@ function MoreSheet({ farm, onClose }: { farm: Farm; onClose: () => void }) {
       {q.trim() ? (
         <div className="d-list" style={{ marginTop: 10 }}>
           {found.map((f) => (
-            <button key={f.key} type="button" className="d-row" onClick={() => (f.ask ? (onClose(), nav.toTerminal('ask')) : f.page && go(f.page))}>
+            <button key={f.key} type="button" className="d-row" onClick={() => (f.ask ? (onClose(), nav.go('ask', `q:${q.trim()}`)) : f.key === 'all' ? (onClose(), nav.go('search', `q:${q.trim()}`)) : f.page && go(f.page))}>
               <span className="main">
                 <b>{f.title}</b>
                 <small>{f.sub}</small>

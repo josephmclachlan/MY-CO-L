@@ -1,7 +1,7 @@
 // The Terminal speaks in capitals ("MOVE LM-47 TO FRUITING // DAY 19"). Daily shows the same words in
 // sentence case. Codes (anything with a digit), units and a short list of names stay as they are.
 
-const KEEP = new Set(['IVA', 'ICE', 'CSV', 'PDF', 'SINPE', 'CCSS', 'INS', 'UV', 'CO2', 'RH', 'AC', 'UPS', 'ZIP', 'MY/CO/L', 'BE', 'P&L', 'USD', 'CRC', 'PIN', 'OK', 'TT', 'LM', 'PH', 'BO', 'GO', 'PK', 'G1', 'G2', 'P0', 'P1', 'P2', 'EN', 'ES', 'WhatsApp', 'TribuCR', 'D-104', 'D-101', 'REA', 'PYMPA', 'MEIC', 'MAG', 'SENASA', 'CCSS.', 'T/E', 'P3', 'P4', 'LC', '75X', 'HEPA', 'HVAC', 'FFU', 'ZVS', 'LED', 'PID', 'GFCI']) 
+const KEEP = new Set(['IVA', 'ICE', 'CSV', 'PDF', 'SINPE', 'CCSS', 'INS', 'UV', 'CO2', 'RH', 'AC', 'UPS', 'ZIP', 'MY/CO/L', 'BE', 'P&L', 'USD', 'CRC', 'PIN', 'OK', 'TT', 'LM', 'PH', 'BO', 'GO', 'PK', 'G1', 'G2', 'P0', 'P1', 'P2', 'EN', 'ES', 'WhatsApp', 'TribuCR', 'D-104', 'D-101', 'REA', 'PYMPA', 'MEIC', 'MAG', 'SENASA', 'CCSS.', 'T/E', 'P3', 'P4', 'LC', '75X', 'HEPA', 'HVAC', 'FFU', 'ZVS', 'LED', 'PID', 'GFCI', 'PC', 'GB', 'GPU', 'CPU', 'RAM', 'API', 'LLM']) 
 const NAMES = new Map([
   ['CATAWBA', 'Catawba'],
   ['WHATSAPP', 'WhatsApp'],
@@ -108,3 +108,11 @@ const LINE_WORDS: Record<string, string> = {
   labour_hours: 'Hours worked × hourly rate',
 }
 export const moneyLine = (id: string, label: string) => LINE_WORDS[id] ?? plain(label)
+
+/** A record line in Daily words: plain case, ISO dates as "2 Nov", snake_case words spaced. */
+export function plainLine(text: string | null | undefined): string {
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return plain(text)
+    .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, _y, m, d) => `${Number(d)} ${MON[Number(m) - 1] ?? m}`)
+    .replace(/([a-z])_([a-z])/gi, '$1 $2')
+}

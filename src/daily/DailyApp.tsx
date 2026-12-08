@@ -15,7 +15,6 @@ import { DailyNav, useNav } from './nav/route'
 import { PhoneCtx, usePhoneQuery } from './ui/kit'
 import { ToastProvider } from './ui/toast'
 import { Shell } from './shell/Shell'
-import { Bridge } from './pages/Bridge'
 import { Landing } from './pages/Other'
 import { NATIVE } from './pages/registry'
 import { useRole } from '../settings/RoleContext'
@@ -85,7 +84,14 @@ function Body() {
       </Page>
     )
   else if (NATIVE[page]) content = NATIVE[page](f)
-  else content = <Bridge station={page} />
+  else
+    content = (
+      <Page title={titleOf(page)}>
+        <Card title="Page not found">
+          <p className="small">This link points to a page Daily does not have. Pick a section on the left, or search at the top.</p>
+        </Card>
+      </Page>
+    )
   const form = nav.form
   return (
     <Shell farm={f} title={titleOf(page)}>
