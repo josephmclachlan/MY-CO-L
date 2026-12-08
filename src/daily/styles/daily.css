@@ -3450,3 +3450,508 @@ html.glove .dly .d-row {
   border: 3px solid rgba(255, 255, 255, 0.85);
   border-radius: 14px;
 }
+
+/* ---------- library ---------- */
+
+.dly .d-sfacts {
+  display: flex;
+  flex-direction: column;
+}
+.dly .d-sfact {
+  padding: 10px 0;
+  border-top: 1px solid var(--d-line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dly .d-sfact:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.dly .d-sfact .k {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--d-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dly .d-sfact .v {
+  line-height: 1.5;
+}
+.dly .d-sfact .src {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 2px;
+}
+.dly .d-rowbtn {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.dly .d-rowbtn:hover {
+  background: var(--d-surface-2);
+}
+.dly .d-srcchip {
+  font: 500 11px/1 var(--d-num);
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--d-line);
+  background: var(--d-surface-2);
+  color: var(--d-ink-2);
+  cursor: pointer;
+}
+.dly .d-srcchip.vid {
+  cursor: default;
+  font-family: inherit;
+}
+.dly .d-srcchip:hover:not(.vid) {
+  border-color: var(--d-sec);
+  color: var(--d-sec-deep);
+}
+.dly .d-spchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dly .d-spchip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.dly .d-sphead {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.dly .d-sphead .sw {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font: 700 18px var(--d-num);
+}
+.dly .d-sphead h2 {
+  margin: 0 0 2px;
+  font-size: 22px;
+}
+.dly .d-sphead p {
+  margin: 0;
+}
+
+.dly .d-tempbar .track {
+  position: relative;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--d-sunken);
+  margin-top: 26px;
+}
+.dly .d-tempbar .track > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+}
+.dly .d-tempbar .range {
+  background: var(--d-sec-tint);
+  border: 1px solid var(--d-sec);
+}
+.dly .d-tempbar .ideal {
+  background: var(--d-sec);
+  top: 5px !important;
+  bottom: 5px !important;
+}
+.dly .d-tempbar .best {
+  width: 3px;
+  background: var(--d-ink);
+}
+.dly .d-tempbar .room {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--d-ink);
+}
+.dly .d-tempbar .room span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 11px var(--d-num);
+  white-space: nowrap;
+  padding-bottom: 2px;
+}
+.dly .d-tempbar .ax {
+  position: relative;
+  height: 18px;
+  font-size: 11px;
+  color: var(--d-muted);
+}
+.dly .d-tempbar .ax span {
+  position: absolute;
+  transform: translateX(-50%);
+  top: 3px;
+}
+.dly .d-daybars .row {
+  display: grid;
+  grid-template-columns: minmax(110px, 200px) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.dly .d-daybars .track {
+  position: relative;
+  height: 12px;
+  border-radius: 99px;
+  background: var(--d-sunken);
+}
+.dly .d-daybars .track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 99px;
+  background: var(--d-sec);
+}
+.dly .d-daybars .track i.ext {
+  background: var(--d-sec-tint);
+  border: 1px solid var(--d-sec);
+}
+
+.dly .d-hzcard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--d-surface);
+  border: 1px solid var(--d-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.dly .d-hzcard:hover {
+  border-color: var(--d-sec);
+}
+.dly .d-hzcard .k {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--d-muted);
+}
+.dly .d-hzcard b {
+  font-size: 16px;
+}
+
+.dly .d-bookwrap {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .dly .d-bookwrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dly .d-booktoc {
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+  position: sticky;
+  top: 80px;
+  padding: 8px;
+}
+.dly .d-booktoc button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--d-ink-2);
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.dly .d-booktoc button:hover {
+  background: var(--d-surface-2);
+}
+.dly .d-booktoc .cur > button {
+  background: var(--d-sec-tint);
+  color: var(--d-ink);
+  font-weight: 600;
+}
+.dly .d-booktoc .n {
+  flex: none;
+  min-width: 20px;
+  font-family: var(--d-num);
+  color: var(--d-muted);
+}
+.dly .d-booktoc .secs {
+  padding-left: 22px;
+}
+.dly .d-booktoc .secs button {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.dly .d-book {
+  line-height: 1.6;
+  font-size: 15px;
+  max-width: 78ch;
+  overflow-wrap: anywhere;
+}
+.dly .d-book h1 {
+  font-size: 26px;
+  margin: 0 0 14px;
+}
+.dly .d-book h2 {
+  font-size: 20px;
+  margin: 28px 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--d-line);
+}
+.dly .d-book h3 {
+  font-size: 16px;
+  margin: 20px 0 6px;
+}
+.dly .d-book h4 {
+  font-size: 14px;
+  margin: 14px 0 4px;
+  color: var(--d-ink-2);
+}
+.dly .d-book p,
+.dly .d-book ul,
+.dly .d-book ol {
+  margin: 0 0 10px;
+}
+.dly .d-book ul,
+.dly .d-book ol {
+  padding-left: 22px;
+}
+.dly .d-book a {
+  color: var(--d-sec-deep);
+  text-decoration: underline;
+  text-decoration-color: var(--d-line-strong);
+  text-underline-offset: 3px;
+}
+.dly .d-book code {
+  background: var(--d-sunken);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.dly .d-book .tbl {
+  overflow-x: auto;
+  margin: 10px 0 14px;
+}
+.dly .d-book table {
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 100%;
+}
+.dly .d-book th,
+.dly .d-book td {
+  border-bottom: 1px solid var(--d-line);
+  padding: 6px 8px;
+  vertical-align: top;
+  text-align: left;
+}
+.dly .d-book th {
+  background: var(--d-surface-2);
+  font-weight: 600;
+}
+.dly .d-book blockquote {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--d-line-strong);
+  background: var(--d-surface-2);
+  border-radius: 0 8px 8px 0;
+}
+.dly .d-book blockquote p:last-child {
+  margin-bottom: 0;
+}
+.dly .d-book .colabel {
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--d-ink-2);
+}
+.dly .d-book blockquote.co-warning {
+  border-left-color: var(--d-soon);
+  background: var(--d-soon-tint);
+}
+.dly .d-book blockquote.co-warning .colabel {
+  color: var(--d-soon);
+}
+.dly .d-book blockquote.co-rule {
+  border-left-color: var(--d-ink);
+}
+.dly .d-book blockquote.co-tip,
+.dly .d-book blockquote.co-farm-note {
+  border-left-color: var(--d-good);
+  background: var(--d-good-tint);
+}
+.dly .d-book .fm {
+  display: none;
+}
+.dly .d-book .hit {
+  background: #fff1b8;
+  outline: 2px solid #e8c33a;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.dly .d-book .flash {
+  animation: d-flash 2s ease-out 1;
+}
+@keyframes d-flash {
+  from {
+    background: #fff1b8;
+  }
+}
+.dly .d-book .mfig {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--d-line);
+  border-radius: 10px;
+  background: var(--d-surface);
+}
+.dly .d-book .mfig svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+}
+.dly .d-book .mfig figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--d-muted);
+}
+.dly .d-book .mfig svg text {
+  fill: var(--d-ink);
+  stroke: none;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+.dly .d-book .mfig svg :where(line, polyline) {
+  stroke: var(--d-ink-2);
+  fill: none;
+}
+.dly .d-book .mfig svg :where(rect, circle, ellipse, polygon, path) {
+  fill: none;
+  stroke: var(--d-line-strong);
+}
+.dly .d-book .mfig svg .stroke {
+  stroke: var(--d-ink-2);
+  stroke-width: 1.5;
+}
+.dly .d-book .mfig svg .fg,
+.dly .d-book .mfig svg .accent,
+.dly .d-book .mfig svg .ok {
+  fill: var(--d-sec);
+}
+.dly .d-book .mfig svg .muted {
+  fill: var(--d-muted);
+}
+.dly .d-book .mfig svg .accent-soft,
+.dly .d-book .mfig svg .c1 {
+  fill: var(--d-sec-tint);
+}
+.dly .d-book .mfig svg .c2 {
+  fill: #dbe4f0;
+}
+.dly .d-book .mfig svg .c3 {
+  fill: #e5dcf3;
+}
+.dly .d-book .mfig svg .c4 {
+  fill: #f6e3c6;
+}
+.dly .d-book .mfig svg .c5 {
+  fill: #d8eedf;
+}
+.dly .d-book .mfig svg .warn {
+  fill: var(--d-soon);
+}
+.dly .d-book .mfig svg .warn-soft {
+  fill: var(--d-soon-tint);
+}
+.dly .d-book .mfig svg .ok-soft {
+  fill: var(--d-good-tint);
+}
+.dly .d-book .mfig svg .nofill {
+  fill: none;
+}
+.dly .d-book .mfig svg text.muted,
+.dly .d-book .mfig svg text.accent,
+.dly .d-book .mfig svg text.fg {
+  stroke: none;
+}
+.dly .d-book .mfig svg text.accent {
+  fill: var(--d-sec-deep);
+}
+.dly .d-book .mfig svg text.muted {
+  fill: var(--d-muted);
+}
+.dly .d-guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+.dly .d-guidefind {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+}
+.dly .d-guidefind button {
+  padding: 8px;
+  border-left: 3px solid var(--d-sec);
+  border-radius: 4px;
+  margin-top: 4px;
+}
+.dly .d-guidesecs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+.dly .d-guidesecs .sec {
+  border-top: 3px solid var(--d-sec);
+  padding-top: 8px;
+}
+.dly .d-guidesecs .head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dly .d-guidesecs .head i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.dly .d-guidesecs p {
+  margin: 4px 0 6px;
+}
+.dly .d-guidesecs .pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.dly .d-book th,
+.dly .d-book td {
+  overflow-wrap: normal;
+  word-break: normal;
+  min-width: 6.5em;
+}

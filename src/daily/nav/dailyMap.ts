@@ -101,10 +101,10 @@ export const PAGES: DailyPage[] = [
   { station: 'upkeep', section: 'farm', title: 'Upkeep and cleaning', about: 'Maintenance and cleaning logs.', tier: 'N', tabs: [{ label: 'Upkeep', terminal: ['MAINTENANCE'] }, { label: 'Cleaning', terminal: ['CLEANING'] }] },
   { station: 'safety', section: 'farm', title: 'Safety', about: 'Incident log, pest log and the emergency sheet.', tier: 'N', tabs: [{ label: 'Incidents', terminal: ['INCIDENTS'] }, { label: 'Pests', terminal: ['PESTS'] }, { label: 'Emergency sheet', terminal: ['EMERGENCY'] }] },
   // Library
-  { station: 'species', section: 'library', title: 'Species files', about: 'Growing readouts for every species.', tier: 'B' },
-  { station: 'hazard', section: 'library', title: 'Contaminants and pests', about: 'Spot it, find the cause, treat it.', tier: 'B' },
-  { station: 'textbook', section: 'library', title: 'Textbook', about: 'The full growing textbook.', tier: 'B' },
-  { station: 'guide', section: 'library', title: 'User guide', about: 'How to use every Terminal screen.', tier: 'B' },
+  { station: 'species', section: 'library', title: 'Species files', about: 'Growing readouts for every species.', tier: 'N' },
+  { station: 'hazard', section: 'library', title: 'Contaminants and pests', about: 'Spot it, find the cause, treat it.', tier: 'N' },
+  { station: 'textbook', section: 'library', title: 'Textbook', about: 'The full growing textbook.', tier: 'N' },
+  { station: 'guide', section: 'library', title: 'User guide', about: 'How Daily works, and where everything is.', tier: 'N' },
   // Settings
   { station: 'history', section: 'settings', title: 'Edit history', about: 'Every change, undo, and saving status.', tier: 'N' },
   { station: 'vault', section: 'settings', title: 'Backup and sync', about: 'Backup, export, restore and the Google Sheet.', tier: 'B' },
