@@ -31,6 +31,9 @@ import { PowerProvider } from './power/PowerContext'
 import { StoreProvider } from './store/StoreContext'
 import { SheetAutoSync } from './store/useSheetSync'
 import { FaceGate } from './FaceGate'
+import { keepFresh } from './lib/swUpdate'
+
+keepFresh()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
