@@ -9,18 +9,23 @@ import { useLab } from './useLab'
 import { useRecords } from './useRecords'
 import { useFacility } from './useFacility'
 import { useRole } from '../settings/RoleContext'
-import { lineSpecies, usePlan, weekIsCustom, weekLines } from '../data/cropplan'
-import { rampPlan, rampWeekOf } from '../lib/ramp'
+import { lineSpecies, usePlan, weekBagsSet, weekIsCustom, weekLines } from '../data/cropplan'
+import { rampPlan } from '../lib/ramp'
+import { knocksBetween, rampWeekOfDay, spread } from '../lib/schedule'
+import { useFarmSchedule } from './useFarmSchedule'
+import type { PlanLine } from '../data/spawnsources'
 import { isOwnSource } from '../data/spawnsources'
 import { bankAge, isBankTube } from '../lib/bank'
 import { calendar as taxCalendar, type ComplianceItem, type Filing } from '../lib/compliance'
-import { calendarEvents, lotSpans, mondayOf, type CalEvent, type CalInput, type CalSpan } from '../lib/calendar'
+import { calendarEvents, lotSpans, mondayOf, type CalEvent, type CalInput, type CalKnock, type CalSpan, type KnockLine } from '../lib/calendar'
 import { board } from '../lib/mission'
 import { orderLines, type OrderWeek, type StandingOrder } from '../lib/orders'
 import { IMPROVE_TABLE, type Improvement } from '../lib/improve'
 import { addDays } from '../lib/xeno'
 import type { CookRun } from '../lib/cook'
 import type { Sale } from '../lib/trade'
+
+const toKnockLines = (ls: PlanLine[]): KnockLine[] => ls.map((l) => ({ species: lineSpecies(l), blocks: l.blocks, own: isOwnSource(l.source), grey: l.source === 'bm-grey' }))
 
 /**
  * Everything the calendar reads for the days `from` to `to`. `speciesName` lets each face name species its own
@@ -33,6 +38,7 @@ export function useScheduleInput(from: string, to: string, speciesName: (key: st
   const fac = useFacility()
   const role = useRole()
   const crop = usePlan()
+  const sched = useFarmSchedule()
   const sales = useTable<Sale>('sales')
   const filings = useTable<Filing>('tax_filings')
   const items = useTable<ComplianceItem>('compliance_items')
@@ -52,6 +58,19 @@ export function useScheduleInput(from: string, to: string, speciesName: (key: st
     const deliveries: NonNullable<CalInput['deliveries']> = []
     for (let wk = mondayOf(from > today ? from : today); wk <= to; wk = addDays(wk, 7))
       for (const l of orderLines(orders, orderWeeks, wk)) if (!l.skipped) deliveries.push({ id: `${l.order.id}:${wk}`, day: l.deliveryOn, buyer: l.order.buyer, kg: l.kg, species: l.order.species_key })
+    // Every planned knock (the farm schedule): pattern days and one-off runs, 10 weeks past the range for the lab chain.
+    const knocks: CalKnock[] = knocksBetween(from < today ? today : from, addDays(to, 70), (d) => weekLines(d, crop, sched, lab.practice.rampStart), sched, lab.practice.rampStart).map((k) => {
+      // A ramp week nobody changed keeps the guide's own-spawn phase-in (which lines wait on which check).
+      const rw = rampWeekOfDay(lab.practice.rampStart, k.day)
+      const plain = !k.extra && rw > 0 && !weekIsCustom(k.day, crop, sched) && weekBagsSet(k.day, sched) === null
+      if (!plain) return { ...k, lines: toKnockLines(k.lines) }
+      const guide = rampPlan(rw)
+      const total = k.lines.reduce((t, l) => t + l.blocks, 0)
+      const all = guide.reduce((t, l) => t + l.blocks, 0)
+      if (total === all) return { ...k, lines: guide }
+      const n = spread(total, guide.map((l) => l.blocks))
+      return { ...k, lines: guide.map((l, idx) => ({ ...l, blocks: n[idx] })) }
+    })
     return {
       today,
       from,
@@ -75,12 +94,8 @@ export function useScheduleInput(from: string, to: string, speciesName: (key: st
       waterEvery: fac.settings.waterEvery,
       tax,
       bank,
-      // A week set by hand in the run planner wins; otherwise the ramp guide's plan, own spawn phased in.
-      weekPlan: (day: string) => {
-        if (weekIsCustom(day, crop)) return weekLines(day, crop).map((l) => ({ species: lineSpecies(l), blocks: l.blocks, own: isOwnSource(l.source), grey: l.source === 'bm-grey' }))
-        const w = rampWeekOf(lab.practice.rampStart, day)
-        return w > 0 ? rampPlan(w) : []
-      },
+      weekPlan: (day: string) => toKnockLines(weekLines(day, crop, sched, lab.practice.rampStart)),
+      knocks,
       firstKnock: lab.practice.rampStart,
       route: lab.practice.smallLineRoute,
       rampStart: lab.practice.rampStart,
@@ -89,7 +104,7 @@ export function useScheduleInput(from: string, to: string, speciesName: (key: st
     }
     // speciesName and text are plain functions per face; they never change which jobs the calendar holds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lab, rec, fac, role.money, crop, sales, filings, items, improvements, orders, orderWeeks, from, to, today])
+  }, [lab, rec, fac, role.money, crop, sched, sales, filings, items, improvements, orders, orderWeeks, from, to, today])
 }
 
 export interface Schedule {

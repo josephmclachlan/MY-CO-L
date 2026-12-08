@@ -410,7 +410,7 @@ describe('settings', () => {
 describe('reminders', () => {
   const now = T('2026-11-06', '10:00') // a Friday
   const base = { today: '2026-11-06', settings: DEFAULT_FACILITY, todayItems: [], bankWarnings: [], maint: [], water: [], clean: [], checks: [], owed: [], custom: [], openCut: null, now }
-  it('collects due items from every part, worst first, and the Friday routine', () => {
+  it('collects due items from every part, worst first, and the day\'s planned jobs from the calendar', () => {
     const m = (id: string, name: string, last: string, days: number): MaintItem => ({ id, name, category: 'air', room_id: null, make_model: null, serial: null, installed_on: null, every_days: days, every_hours: null, last_done_on: last, started_on: '2026-01-01', notes: null, active: true })
     const board = maintBoard([m('1', 'MINI-SPLIT FILTERS WASH', '2026-09-20', 30), m('2', 'FIRE EXTINGUISHERS CHECK', '2026-10-25', 30), m('3', 'ROOF CHECK', '2026-11-05', 90)], [], '2026-11-06', now)
     const rs = buildReminders({
@@ -421,6 +421,7 @@ describe('reminders', () => {
       owed: [{ buyer: 'HOTEL SOL', crc: 27600, days: 20 }],
       custom: [{ id: 'c1', due_on: '2026-11-07', text: 'RENEW PERMIT', repeat_days: null, done_on: null }],
       openCut: cutOf('o'),
+      routine: [{ key: 'routine:pd:2026-11-06', text: 'TODAY: DELIVER 5.0 KG: HOTEL SOL', screen: 'ORDERS', go: { page: 'orders', intent: 'week:2026-11-02' } }],
     })
     const kinds = rs.map((r) => r.kind)
     expect(kinds[0]).toBe('POWER') // the open cut is the top warning
@@ -431,7 +432,11 @@ describe('reminders', () => {
     expect(rs.find((r) => r.kind === 'MONEY')!.text).toBe('HOTEL SOL OWES ₡27,600 // 20 D')
     expect(rs.find((r) => r.kind === 'STOCK')).toBeTruthy()
     expect(rs.find((r) => r.kind === 'STORAGE')!.text).toContain('BO-01: NO OFF-SITE COPY')
-    expect(rs.find((r) => r.kind === 'ROUTINE')!.text).toContain('FRIDAY')
+    const routine = rs.find((r) => r.kind === 'ROUTINE')!
+    expect(routine.text).toContain('DELIVER')
+    expect(routine.page).toEqual({ page: 'orders', intent: 'week:2026-11-02' }) // Daily opens the week's orders
+    // No planned job today = no routine line (it used to say "FRIDAY: PICK AND SELL" every Friday, planned or not).
+    expect(buildReminders({ ...base }).some((r) => r.kind === 'ROUTINE')).toBe(false)
     expect(rs.find((r) => r.kind === 'CUSTOM')!.text).toBe('RENEW PERMIT // 2026-11-07') // 1 day ahead is inside the 2-day lead
     // Warnings come before everything that is not a warning.
     const firstOk = rs.findIndex((r) => !r.warn)

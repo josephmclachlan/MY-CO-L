@@ -30,6 +30,7 @@ import './styles/runs.css'
 import { PowerProvider } from './power/PowerContext'
 import { StoreProvider } from './store/StoreContext'
 import { SheetAutoSync } from './store/useSheetSync'
+import { ScheduleSync } from './store/useFarmSchedule'
 import { FaceGate } from './FaceGate'
 import { keepFresh } from './lib/swUpdate'
 
@@ -41,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
       <RoleProvider>
         <PowerProvider>
           <StoreProvider>
+            <ScheduleSync />
             <FaceGate />
             <SheetAutoSync />
           </StoreProvider>
