@@ -125,6 +125,7 @@ export const DECKS: readonly Deck[] = [
       { id: 'reserve', name: 'REPLACEMENT FUND', sub: 'SAVE NOW TO REPLACE EQUIPMENT AS IT WEARS OUT', screen: 'MONEY', tabs: ['RESERVE'], related: ['cogs', 'pricebook', 'upkeep'], words: ['RESERVE', 'WEAR', 'DEPRECIATION', 'SINKING FUND'] },
       { id: 'trips', name: 'TRIP LOG', sub: 'KILOMETRES DRIVEN, AND DELIVERY COST PER KILO', screen: 'MONEY', tabs: ['TRIPS'], related: ['cash', 'saleslog', 'cogs'], words: ['TRIPS', 'KM', 'KILOMETRES', 'MILEAGE'] },
       { id: 'sources', name: 'PAYMENT SOURCES', sub: 'MONEY IN BY CASH, SINPE, CARD AND TRANSFER', screen: 'MONEY', tabs: ['SOURCES'], related: ['pnl', 'cash', 'saleslog'], words: ['PAYMENT', 'PAYMENT METHOD', 'SINPE', 'CARD', 'TRANSFER', 'CASH SALES'] },
+      { id: 'margins', name: 'MARGINS', sub: 'EVERY COST OF A BAG, MARGIN BY SPECIES AND CHANNEL', screen: 'MONEY', tabs: ['MARGINS'], related: ['cogs', 'whatif', 'pricebook'], words: ['MARGIN', 'MARGINS', 'COST OF GOODS', 'COGS', 'UNIT COST', 'LEVERS'] },
     ],
   },
   {

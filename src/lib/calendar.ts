@@ -108,8 +108,8 @@ export interface CalInput {
   tax: { key: string; day: string; text: string }[]
   /** Bank tubes and their due day (bank.bankAge). */
   bank: { culture: Culture; due: string | null }[]
-  /** The spawn lines the run planner holds for a week: species, blocks, own spawn or bought. */
-  weekPlan: (knockDay: string) => { species: string; blocks: number; own: boolean }[]
+  /** The spawn lines for a week's knock: species, blocks, own spawn or bought, and the ramp check an own line waits on. */
+  weekPlan: (knockDay: string) => { species: string; blocks: number; own: boolean; ifCheck?: 'B' | 'C' | null; grey?: boolean }[]
   /** No knock is planned before this day (the ramp's first knock). */
   firstKnock: string
   /** The spawn route for small lines (practice.smallLineRoute). */
@@ -247,6 +247,16 @@ function repeats(due: string | null, every: number, i: CalInput, make: (day: str
 }
 
 /** Jobs still to do, from the plans and rules. Days before today only show what is late (on today). */
+/**
+ * The grain run for a transfer: the last Wednesday before it. Grain sterilizing and substrate steaming stay on
+ * different days (Erik, consult 0:05:37), so the ramp guide keeps Monday for steam and Wednesday for grain.
+ */
+export function grainDay(transfer: string): string {
+  let d = addDays(transfer, -1)
+  while (new Date(`${d}T12:00:00Z`).getUTCDay() !== 3) d = addDays(d, -1)
+  return d
+}
+
 export function plannedEvents(i: CalInput): CalEvent[] {
   const out: CalEvent[] = []
   const start = i.today > i.from ? i.today : i.from
@@ -256,39 +266,55 @@ export function plannedEvents(i: CalInput): CalEvent[] {
   // Knocks up to 10 weeks past the range still pull lab jobs into it (plates come weeks before the knock).
   const lastKnock = addDays(i.to, 70)
   let mon = mondayOf(i.firstKnock > start ? i.firstKnock : start)
-  const chain = new Map<string, { day: string; kind: CalKind; title: string; detail: string }>()
+  const chain = new Map<string, { day: string; kind: CalKind; title: string; detail: string; n: number; unit: string }>()
   for (let w = 0; w < 80 && mon <= lastKnock; w++, mon = addDays(mon, 7)) {
     const knock = addDays(mon, 1)
     if (knock < i.firstKnock) continue
     const lines = i.weekPlan(knock).filter((l) => l.blocks > 0)
     const blocks = lines.reduce((t, l) => t + l.blocks, 0)
     if (!blocks) continue
-    const split = lines.map((l) => `${i.speciesName(l.species)} ${l.blocks}${l.own ? ' (own spawn)' : ''}`).join(', ')
+    const split = lines.map((l) => `${l.grey ? 'Grey oyster' : i.speciesName(l.species)} ${l.blocks}${l.own ? (l.ifCheck ? ` (own spawn if check ${l.ifCheck} passes)` : ' (own spawn)') : ''}`).join(', ')
     if (mon >= start && mon <= i.to && !steamed.has(mon)) {
       out.push(ev({ id: `ps:${mon}`, day: mon, kind: 'steam', state: 'planned', title: `Steam cook, ${plural(blocks, 'bag')}`, short: `Steam · ${blocks}`, detail: 'Coldest core 93 °C, held 4 hours.', go: { page: 'cooks' } }))
       out.push(ev({ id: `pc:${mon}`, day: mon, kind: 'cool', state: 'planned', title: 'Cooling overnight under the lab HEPA', short: 'Cooling', go: { page: 'cooks' } }))
     }
     if (knock >= start && knock <= i.to && !knocked.has(mon))
       out.push(ev({ id: `pk:${knock}`, day: knock, kind: 'knock', state: 'planned', title: `Knock ${plural(blocks, 'block')}`, short: `Knock · ${blocks}`, detail: split, go: { page: 'runplan' } }))
-    // The spawn chain for every line on own spawn, worked back from this knock.
-    const own = new Map<string, number>()
-    for (const l of lines) if (l.own) own.set(l.species, (own.get(l.species) ?? 0) + l.blocks)
-    for (const [sp, b] of own) {
-      const p = planChain(sp, b, knock, i.route)
+    // The spawn chain for every line on own spawn, worked back from this knock (xeno.planChain: G2 12 days for
+    // oysters, 14 for lion's mane, F05-0156/0159; a master 14 days, F05-0143; plates 8 or 15 days ahead).
+    const own = new Map<string, { blocks: number; ifCheck: 'B' | 'C' | null }>()
+    for (const l of lines) {
+      if (!l.own) continue
+      const was = own.get(l.species)
+      own.set(l.species, { blocks: (was?.blocks ?? 0) + l.blocks, ifCheck: was?.ifCheck ?? l.ifCheck ?? null })
+    }
+    for (const [sp, o] of own) {
+      const p = planChain(sp, o.blocks, knock, i.route)
       if (p.route === 'none') continue
       const name = i.speciesName(sp)
-      const add = (day: string | null, kind: CalKind, title: string, detail: string) => {
+      const cond = o.ifCheck ? ` The knock uses it only if ramp check ${o.ifCheck} passes.` : ''
+      const forKnock = `for the ${dayShortIso(knock)} knock (${plural(o.blocks, 'block')} on own spawn)`
+      const add = (day: string | null, kind: CalKind, title: string, detail: string, extra = 0, unit = 'bag') => {
         if (!day || day < start || day > i.to) return
-        const k = `${day}|${kind}|${sp}`
+        // Grain cooks are shared: one 75X run per day and purpose, whatever the species.
+        const k = kind === 'labcook' ? `${day}|${kind}|${title}` : `${day}|${kind}|${sp}`
         const was = chain.get(k)
-        chain.set(k, was ? { ...was, detail: `${was.detail}; ${detail}` } : { day, kind, title, detail })
+        chain.set(k, was ? { ...was, detail: `${was.detail}; ${detail}`, n: was.n + extra } : { day, kind, title, detail, n: extra, unit })
       }
-      add(p.plateBy, 'plate', `Plates for ${name}: ${plural(p.plates, 'plate')}`, `Slant to plate, then plate to plate, for the ${dayShortIso(knock)} knock.`)
-      if (p.g1By) add(p.g1By, 'g1', `Plate to master (G1): ${name}, ${plural(p.g1, 'bag')}`, `For the ${dayShortIso(knock)} knock.`)
-      add(p.g2By, 'g2', `Master to G2: ${name}, ${plural(p.g2Made, 'bag')}`, `For the ${dayShortIso(knock)} knock (${p.g2Days} days to grow through).`)
+      add(addDays(p.plateBy, -1), 'labcook', 'Agar cook for plates', `${name}: ${plural(p.plates, 'plate')} ${forKnock}.${cond}`, p.plates, 'plate')
+      add(p.plateBy, 'plate', `Plates for ${name}: ${plural(p.plates, 'plate')}`, `Slant to plate, then plate to plate, ${forKnock}.${cond}`)
+      if (p.g1By) {
+        add(grainDay(p.g1By), 'labcook', 'Grain cook (75X) for masters', `${name}: ${plural(p.g1, 'master bag')} ${forKnock}.${cond}`, p.g1)
+        add(p.g1By, 'g1', `Plate to master (G1): ${name}, ${plural(p.g1, 'bag')}`, `${forKnock[0].toUpperCase()}${forKnock.slice(1)}.${cond}`)
+      }
+      add(grainDay(p.g2By), 'labcook', 'Grain cook (75X) for G2', `${name}: ${plural(p.g2Made, 'G2 bag')} ${forKnock}.${cond}`, p.g2Made)
+      add(p.g2By, 'g2', `Master to G2: ${name}, ${plural(p.g2Made, 'bag')}`, `${forKnock[0].toUpperCase()}${forKnock.slice(1)}, ${p.g2Days} days to grow through.${cond}`)
     }
   }
-  for (const [k, c] of chain) out.push(ev({ id: `pl:${k}`, day: c.day, kind: c.kind, state: 'planned', title: c.title, detail: c.detail, go: { page: 'spawnplan' } }))
+  for (const [k, c] of chain) {
+    const title = c.kind === 'labcook' && c.n ? `${c.title}, ${plural(c.n, c.unit)}` : c.title
+    out.push(ev({ id: `pl:${k}`, day: c.day, kind: c.kind, state: 'planned', title, detail: c.detail, go: { page: 'spawnplan' } }))
+  }
   // --- Live lots: the expected move and first pick (Catawba days, mission.board).
   for (const r of i.rows) {
     const l = r.lot

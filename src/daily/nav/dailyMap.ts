@@ -98,6 +98,7 @@ export const PAGES: DailyPage[] = [
   { station: 'cash', section: 'money', group: 'Results', title: 'Cash flow', about: '12 months of cash, spending and money in.', tier: 'N', tabs: [{ label: 'Cash', terminal: ['CASH'] }, { label: 'Spending', terminal: ['SPEND'] }] },
   { station: 'budget', section: 'money', group: 'Results', title: 'Budget', about: 'The plan for each month.', tier: 'B', tabs: [{ label: 'Budget', terminal: ['BUDGET'] }] },
   { station: 'whatif', section: 'money', group: 'Results', title: 'What-if', about: 'Try prices and bag counts before changing them.', tier: 'B', tabs: [{ label: 'What-if', terminal: ['WHATIF'] }] },
+  { station: 'margins', section: 'money', group: 'Results', title: 'Margins', about: 'Every cost of a bag, the margin by species and buyer, and what moves profit.', tier: 'N', tabs: [{ label: 'Margins', terminal: ['MARGINS'] }] },
   { station: 'cogs', section: 'money', group: 'Costs', title: 'Cost per kilo', about: 'What a kilo costs to grow, week by week.', tier: 'G', tabs: [{ label: 'Overview', terminal: ['overview'] }] },
   { station: 'bills', section: 'money', group: 'Costs', title: 'Electricity', about: 'ICE electricity bills.', tier: 'G', tabs: [{ label: 'Bills', terminal: ['bills'] }] },
   { station: 'labour', section: 'money', group: 'Costs', title: 'Labour hours', about: 'Hours worked, by task.', tier: 'G', tabs: [{ label: 'Hours', terminal: ['labour'] }] },

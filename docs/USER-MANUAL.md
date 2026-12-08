@@ -919,6 +919,7 @@ Changing kilograms, price or day starts a new version on a Monday and keeps the 
 - **6.11 REPLACEMENT FUND**: What to save each month to replace equipment as it wears out.
 - **6.12 TRIP LOG**: Kilometres driven for the farm, and delivery cost for each kilo sold.
 - **6.13 PAYMENT SOURCES**: Money in by cash, SINPE, card and transfer, and how each one moves.
+- **6.14 MARGINS**: Every cost of a bag, the margin by species and channel, and what moves profit most.
 
 ## MONEY (4.3, 5.6 TO 5.8, 6.1 TO 6.4, 6.9 TO 6.12)
 
@@ -941,6 +942,7 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **6.11 REPLACEMENT FUND**: The REPLACEMENT FUND tab.
 - **6.12 TRIP LOG**: The TRIP LOG (KM) tab.
 - **6.13 PAYMENT SOURCES**: The PAYMENT SOURCES tab.
+- **6.14 MARGINS**: The MARGINS tab.
 
 ### THE TABS
 
@@ -959,6 +961,7 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **REPLACEMENT FUND**: Your equipment, what each item costs to replace and how long it lasts. The costs start from your build and lab-order sheets (US$ at ₡510); type over any of them. It shows what to set aside each month and for each block. WHAT-IF and HOUSEHOLD BUDGET count it as a fixed cost a month.
 - **TRIP LOG (KM)**: Kilometres driven for the farm. It shows what delivery costs for each kilo sold.
 - **PAYMENT SOURCES**: Money in by how buyers paid: cash, SINPE, card or transfer. Each month as a bar split by method, and a VARIANCE table of this month against the average month before. The SALES PAID BY bar on this tab, PROFIT AND LOSS, 12-MONTH CASH FLOW, SALES TRENDS and RECEIPTS shows only the methods you pick (costs stay whole). Taxes always count every sale.
+- **MARGINS**: Every cost of a bag gathered in one table: each supply line, the ICE bill (the part that grows with bags and the part that stays), the REPLACEMENT FUND and farm overheads, per bag and per kilo sold. Then the margin of each species and each kind of buyer (last 90 days, IVA taken out), and WHAT MOVES THE MARGIN MOST: one change at a time, largest first. Type a change at the top (bags, price, % sold, % lost, yield, supply prices) to test it. Nothing is saved.
 - **GUESSES**: The figures the app guessed (age bands, how much power grows with bags, and so on) for you to check.
 
 ### MARK A SALE PAID

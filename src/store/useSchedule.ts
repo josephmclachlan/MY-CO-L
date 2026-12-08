@@ -9,7 +9,8 @@ import { useLab } from './useLab'
 import { useRecords } from './useRecords'
 import { useFacility } from './useFacility'
 import { useRole } from '../settings/RoleContext'
-import { lineSpecies, usePlan, weekLines } from '../data/cropplan'
+import { lineSpecies, usePlan, weekIsCustom, weekLines } from '../data/cropplan'
+import { rampPlan, rampWeekOf } from '../lib/ramp'
 import { isOwnSource } from '../data/spawnsources'
 import { bankAge, isBankTube } from '../lib/bank'
 import { calendar as taxCalendar, type ComplianceItem, type Filing } from '../lib/compliance'
@@ -74,7 +75,12 @@ export function useScheduleInput(from: string, to: string, speciesName: (key: st
       waterEvery: fac.settings.waterEvery,
       tax,
       bank,
-      weekPlan: (day: string) => weekLines(day, crop).map((l) => ({ species: lineSpecies(l), blocks: l.blocks, own: isOwnSource(l.source) })),
+      // A week set by hand in the run planner wins; otherwise the ramp guide's plan, own spawn phased in.
+      weekPlan: (day: string) => {
+        if (weekIsCustom(day, crop)) return weekLines(day, crop).map((l) => ({ species: lineSpecies(l), blocks: l.blocks, own: isOwnSource(l.source), grey: l.source === 'bm-grey' }))
+        const w = rampWeekOf(lab.practice.rampStart, day)
+        return w > 0 ? rampPlan(w) : []
+      },
       firstKnock: lab.practice.rampStart,
       route: lab.practice.smallLineRoute,
       rampStart: lab.practice.rampStart,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { rampPlan, rampWeekOf, RAMP_STEPS, stepOfWeek } from './ramp'
 import { calendarEvents, lotSpans, mondayOf, monthGrid, rackLoad, daysIn, type CalInput } from './calendar'
 import { board } from './mission'
 import { planChain, type BlockLot, type Culture, type GrainRun, type Strain } from './xeno'
@@ -149,5 +150,48 @@ describe('farm calendar', () => {
     expect(d[0]).toBe('2026-11-30')
     expect(d[d.length - 1]).toBe('2027-01-03')
     expect(mondayOf('2026-12-13')).toBe('2026-12-07')
+  })
+
+  it('follows the ramp guide: 30 bags from 5 Jan, the own white oyster chain for 2 Feb, lion\'s mane waiting on check B', () => {
+    const rampIn = (day: string) => {
+      const w = rampWeekOf('2027-01-05', day)
+      return w > 0 ? rampPlan(w) : []
+    }
+    const ev = calendarEvents(base({ from: '2026-12-21', to: '2027-03-21', weekPlan: rampIn }))
+    const knock = (d: string) => ev.find((e) => e.kind === 'knock' && e.day === d)
+    expect(knock('2026-12-29')).toBeUndefined()
+    expect(knock('2027-01-05')?.title).toBe('Knock 30 blocks')
+    expect(knock('2027-01-05')?.detail).not.toMatch(/Grey/)
+    expect(knock('2027-01-26')?.title).toBe('Knock 60 blocks')
+    expect(knock('2027-02-02')?.detail).toMatch(/Blue oyster 6 \(own spawn\)/)
+    // The guide: agar late Dec, grain run Wed 6 Jan, first master Thu 7 Jan, G2 Thu 21 Jan, first own knock Tue 2 Feb.
+    const lab = ev.filter((e) => e.state === 'planned' && e.topic === 'lab')
+    const on = (d: string, kind: string) => lab.filter((e) => e.day === d && e.kind === kind)
+    expect(on('2026-12-30', 'plate')).toHaveLength(1)
+    expect(on('2026-12-29', 'labcook')[0]?.title).toMatch(/Agar cook/)
+    expect(on('2027-01-06', 'labcook')[0]?.title).toMatch(/Grain cook \(75X\) for masters/)
+    expect(on('2027-01-07', 'g1')).toHaveLength(1)
+    expect(on('2027-01-20', 'labcook')[0]?.title).toMatch(/for G2/)
+    expect(on('2027-01-21', 'g2')).toHaveLength(1)
+    // White oyster from week 8 (23 Feb) waits on check B; lion's mane masters start after check B (19 Feb) for
+    // the week 12 knock (23 Mar), which waits on check C. Grain runs stay on Wednesdays, away from Monday steam.
+    expect(lab.some((e) => e.kind === 'g2' && /23 Feb/.test(e.detail ?? '') && /check B passes/.test(e.detail ?? ''))).toBe(true)
+    const lmMaster = lab.find((e) => e.kind === 'g1' && /lions-mane/.test(e.title) && /23 Mar/.test(e.detail ?? ''))
+    expect(lmMaster?.day).toBe('2027-02-23')
+    expect(lmMaster?.detail).toMatch(/check C passes/)
+    expect(lab.filter((e) => e.kind === 'labcook').every((e) => /Agar/.test(e.title) || new Date(`${e.day}T12:00:00Z`).getUTCDay() === 3)).toBe(true)
+    expect(knock('2027-02-23')?.detail).not.toMatch(/lions-mane \d+ \(own/)
+  })
+
+  it('rampPlan keeps each step\'s bag count while own spawn phases in', () => {
+    for (const w of [1, 4, 5, 8, 12, 16, 20, 30]) {
+      const s = stepOfWeek(Math.min(w, 20))
+      expect(rampPlan(w).reduce((t, l) => t + l.blocks, 0)).toBe(s.bags)
+    }
+    expect(rampPlan(5).filter((l) => l.own)).toEqual([{ species: 'blue-oyster', blocks: 6, own: true, ifCheck: null }])
+    expect(rampPlan(8).filter((l) => l.own).map((l) => [l.species, l.ifCheck])).toEqual([['blue-oyster', 'B']])
+    expect(rampPlan(12).find((l) => l.species === 'lions-mane')).toMatchObject({ own: true, ifCheck: 'C', blocks: RAMP_STEPS[3].split[2] })
+    expect(rampWeekOf('2027-01-05', '2027-01-04')).toBe(0)
+    expect(rampWeekOf('2027-01-05', '2027-02-02')).toBe(5)
   })
 })
