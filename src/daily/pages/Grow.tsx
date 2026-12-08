@@ -3,7 +3,8 @@ import { ROOMS } from '../../data/rooms'
 import type { BoardRow } from '../../lib/mission'
 import type { Farm } from '../data'
 import { useIntent, useNav } from '../nav/route'
-import { Btn, Card, FilterChips, SpeciesBadge, dayShort, kgf, usePhone, Empty } from '../ui/kit'
+import { Btn, Card, FilterChips, SpeciesBadge, Tabs, dayShort, kgf, usePhone, Empty } from '../ui/kit'
+import { ChangeMany, FillCart, LotAssumptions, ScanLabel } from './LotsTools'
 import { Page } from '../ui/page'
 import { RecordTable } from '../ui/table'
 import { ChartTools, MiniTable, StackChart } from '../ui/charts'
@@ -56,12 +57,15 @@ function LotCard({ r }: { r: BoardRow }) {
   )
 }
 
+type LotTab = 'board' | 'many' | 'cart' | 'scan' | 'guesses'
+
 export function Lots({ f }: { f: Farm }) {
   const nav = useNav()
   const phone = usePhone()
   const intent = useIntent()
   const [room, setRoom] = useState('all')
   const [cart, setCart] = useState<string | null>(intent?.startsWith('cart:') ? intent.slice(5) : null)
+  const [tab, setTab] = useState<LotTab>(intent === 'tab:many' ? 'many' : intent === 'tab:cart' ? 'cart' : intent === 'tab:scan' ? 'scan' : 'board')
   const onCart = cart ? f.rows.filter((r) => (r.lot.cart ?? '').toUpperCase() === cart) : []
   const rooms = ['incubation', 'fruiting']
   const roomOf = (r: BoardRow) => r.lot.room ?? (r.lot.status === 'fruiting' ? 'fruiting' : 'incubation')
@@ -79,15 +83,27 @@ export function Lots({ f }: { f: Farm }) {
       </Btn>
     </>
   )
-  if (!f.rows.length)
-    return (
-      <Page title="Lots" sub="Every live block lot, by room." actions={actions}>
-        <Empty text="No live lots. A lot appears here as soon as blocks are inoculated." action="New block lot" onAction={() => nav.open('newlot')} />
-      </Page>
-    )
   const shown = phone && room !== 'all' ? [room] : all
   return (
-    <Page title="Lots" sub={`${f.rows.length} live lots, ${f.pipe.incubating} blocks incubating and ${f.pipe.fruiting} fruiting. Tap a lot to move it or log a pick.`} actions={actions}>
+    <Page title="Lots" sub={f.rows.length ? `${f.rows.length} live lots, ${f.pipe.incubating} blocks incubating and ${f.pipe.fruiting} fruiting. Tap a lot to move it or log a pick.` : 'Every live block lot, by room.'} actions={actions}>
+      <Tabs
+        value={tab}
+        onPick={setTab}
+        options={[
+          { id: 'board', label: 'Board' },
+          { id: 'many', label: 'Change many' },
+          { id: 'cart', label: 'Fill a cart' },
+          { id: 'scan', label: 'Scan' },
+          { id: 'guesses', label: 'Assumptions' },
+        ]}
+      />
+      {tab === 'many' && <ChangeMany f={f} />}
+      {tab === 'cart' && <FillCart f={f} />}
+      {tab === 'scan' && <ScanLabel f={f} onCart={(c) => (setCart(c), setTab('board'))} />}
+      {tab === 'guesses' && <LotAssumptions />}
+      {tab === 'board' && !f.rows.length && <Empty text="No live lots. A lot appears here as soon as blocks are inoculated." action="New block lot" onAction={() => nav.open('newlot')} />}
+      {tab === 'board' && f.rows.length > 0 && (
+        <>
       {cart && (
         <Card title={`Cart ${cart}`} right={<Btn kind="quiet" sm onClick={() => setCart(null)}>Close</Btn>}>
           <div style={{ display: 'grid', gap: 8 }}>
@@ -121,6 +137,8 @@ export function Lots({ f }: { f: Farm }) {
           )
         })}
       </div>
+        </>
+      )}
     </Page>
   )
 }

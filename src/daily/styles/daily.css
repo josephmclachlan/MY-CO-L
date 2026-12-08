@@ -3409,3 +3409,44 @@ html.glove .dly .d-row {
 .dly .d-brkitems .it > b.num {
   white-space: nowrap;
 }
+
+/* ---------- lots tools ---------- */
+
+.dly .d-twocol {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .dly .d-twocol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dly .d-ticklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 520px;
+  overflow: auto;
+  margin: 10px 0;
+  padding-right: 2px;
+}
+.dly .d-scanview {
+  position: relative;
+  margin: 10px 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+  max-width: 480px;
+}
+.dly .d-scanview video {
+  display: block;
+  width: 100%;
+}
+.dly .d-scanview i {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+}

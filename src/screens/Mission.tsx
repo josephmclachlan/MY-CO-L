@@ -20,7 +20,7 @@ import { lossLot, setLotStatus } from '../lib/xenoActions'
 import { uuid } from '../lib/store'
 import type { Harvest } from '../lib/ledger'
 import type { CookRun } from '../lib/cook'
-import { board, expectFor, lotLost, nextFlush, suggestCode, todayList, type BoardRow } from '../lib/mission'
+import { board, expectFor, lotLost, MISSION_GUESSES, nextFlush, suggestCode, todayList, type BoardRow } from '../lib/mission'
 import { knockFits } from '../lib/roomspace'
 import { usePractice } from '../store/usePractice'
 import { Confirm, Guess } from './CookParts'
@@ -566,25 +566,11 @@ function NewLot({ m, say, done }: { m: M; say: Say; done: () => void }) {
   )
 }
 
-const GUESS_LIST = [
-  'Move-to-fruiting window: species without a stated block incubation range use 14 days (golden, pink, phoenix, comb tooth, king and others).',
-  'Flushes: every species is IN TEST until you commit a count in PRODUCTION RECORDS > FLUSH TEST (your call, 6 Nov 2026). A lot in test stays open for up to 4 flushes; mark it SPENT when the blocks stop.',
-  'Expected kg uses Catawba lb per block for ALL flushes, times surviving blocks. Your own yields replace it as picks are logged.',
-  'Harvest grades A or SECONDS (your call, 6 Nov 2026; same as TRADE).',
-  'Lot codes use Catawba letters (your call, 6 Nov 2026): B, L, CT, Y golden, X phoenix, PK, BK, KG, C, P, GF maitake; SH, RS, CM are ours. A second lot of the same species on one day gets -2.',
-  'A harvest logged on a lot still marked incubating moves it to fruiting automatically.',
-  'Block count prefilled from the species share of the 130-bag week; the split itself is still unconfirmed.',
-  'A new lot starts in the INCUBATION room; moving it to fruiting (or its first pick) sets the room to FRUITING. Change either in PLACE, SPLIT, PHOTOS.',
-  'Bulk actions: a harvest session uses ONE grade for all its lots; CHANGE MANY LOTS > MARK LOST logs every live block of each ticked lot as lost; every bulk button is ONE undo step.',
-  'Split a lot: only before its first pick, never all the blocks. The new lot is named with -S1, -S2 ... and keeps the same knock day, strain, grain run and steam run.',
-  'Photos are shrunk to 960 px (JPEG) and kept inside the app data, so they travel with backups. 24 photos per record.',
-  'Cart tags: a cart is just a name on the lots (C-07). Scanning the tag lists the lots that are still incubating or fruiting.',
-]
 function Guesses() {
   return (
     <div className="ck-box">
       <div className="section-title">GUESSES WAITING FOR REVIEW</div>
-      <ul className="ck-guesses">{GUESS_LIST.map((g) => <li key={g}><Guess /> {g}</li>)}</ul>
+      <ul className="ck-guesses">{MISSION_GUESSES.map((g) => <li key={g}><Guess /> {g}</li>)}</ul>
     </div>
   )
 }
