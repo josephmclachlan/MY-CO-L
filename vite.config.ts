@@ -41,7 +41,7 @@ export default defineConfig({
       manifest: {
         name: 'MY/CO/L - Mycological Control Lattice',
         short_name: 'MY/CO/L',
-        description: 'Farm terminal for Negra Bay Biologics, Talamanca Station.',
+        description: 'Farm app for Black Flag Fungi, Talamanca Station.',
         theme_color: '#020a05',
         background_color: '#020a05',
         display: 'standalone',
