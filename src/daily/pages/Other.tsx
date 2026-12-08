@@ -233,9 +233,14 @@ export function Landing({ id, f }: { id: SectionId; f: Farm }) {
             return (
               <div key={p.station} style={{ display: 'contents' }}>
                 {head && <h2 style={{ gridColumn: '1 / -1', fontSize: 16, marginTop: 6 }}>{head}</h2>}
-                <button type="button" className="d-pagecard" onClick={() => nav.go(p.station)}>
+                <button type="button" className={`d-pagecard${f.pageBadges.get(p.station) ? ' due' : ''}`} onClick={() => nav.go(p.station)}>
                   <span className="t">
                     <b>{p.title}</b>
+                    {f.pageBadges.get(p.station) && (
+                      <span className={`d-badge sm${f.pageBadges.get(p.station)!.alarm ? ' alarm' : ''}`} aria-label={`${f.pageBadges.get(p.station)!.n} waiting`}>
+                        {f.pageBadges.get(p.station)!.n}
+                      </span>
+                    )}
                   </span>
                   <small>{p.about}</small>
                 </button>

@@ -453,7 +453,8 @@ export function Spark({ values, color, label }: { values: number[]; color: strin
   const hi = Math.max(...values)
   const d = values.map((v, i) => `${i ? 'L' : 'M'}${((i / (values.length - 1)) * (w - 4) + 2).toFixed(1)} ${(h - 3 - ((v - lo) / (hi - lo || 1)) * (h - 6)).toFixed(1)}`).join('')
   return (
-    <svg width={w} height={h} className="d-chart" role="img" aria-label={label} style={{ width: w, flex: 'none' }}>
+    // Shrinks with its card (viewBox) instead of running past the edge; never wider than the room it has.
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="d-chart d-spark" role="img" aria-label={label} style={{ flex: `0 1 ${w}px`, minWidth: 40, maxWidth: '100%' }}>
       <path className="line" pathLength={1} d={d} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )

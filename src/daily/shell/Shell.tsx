@@ -63,11 +63,13 @@ function Rail({ farm }: { farm: Farm }) {
       <div className="d-subnav" style={secStyle(sectionById(id))}>
         {pages.map((p) => {
           const head = p.group && p.group !== grp ? (grp = p.group) : null
+          const pb = farm.pageBadges.get(p.station)
           return (
             <div key={p.station} style={{ display: 'contents' }}>
               {head && <span className="grp eyebrow">{head}</span>}
-              <button type="button" className={nav.page === p.station ? 'on' : ''} aria-current={nav.page === p.station ? 'page' : undefined} onClick={() => nav.go(p.station)}>
+              <button type="button" className={[nav.page === p.station ? 'on' : '', pb ? 'due' : ''].join(' ').trim() || undefined} aria-current={nav.page === p.station ? 'page' : undefined} onClick={() => nav.go(p.station)}>
                 {p.title}
+                {pb && <span className={`d-badge sm${pb.alarm ? ' alarm' : ''}`} aria-label={`${pb.n} waiting`}>{pb.n}</span>}
               </button>
             </div>
           )
