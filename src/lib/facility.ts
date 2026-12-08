@@ -113,7 +113,7 @@ export interface FacilitySettings {
   cleanEvery: Record<string, number>
   /** Days between sign-offs for each checklist. 0 = no schedule. */
   checkEvery: Record<string, number>
-  /** Show the weekly routine (Monday cook, Tuesday knock ...) as reminders. */
+  /** Show the weekly routine (today's planned steam cook, knock, lab and deliveries from the calendar) as reminders. */
   routineOn: boolean
   /** Show reminders this many days before they are due. */
   leadDays: number

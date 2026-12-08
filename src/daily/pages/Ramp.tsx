@@ -9,7 +9,7 @@ import { DOW_LONG } from '../../lib/schedule'
 import { blockLosses, freshFate } from '../../lib/flow'
 import {
   CHECK_LINES, OWN_SPAWN, OWN_SPAWN_LIMIT, RAMP_CASH, RAMP_LABOUR, RAMP_LIMITS, RAMP_OPEN, RAMP_RULES, RAMP_START, SPLIT_NAMES,
-  checkDay, checkNeeds, knockOf, rampChecks, rampNow, rampSteps, rampWeeks, weeksLate, type RampCheck, type RampStep, type RampWeek,
+  checkDay, checkNeeds, weekKnock, rampChecks, rampNow, rampSteps, rampWeeks, weeksLate, type RampCheck, type RampStep, type RampWeek,
 } from '../../lib/ramp'
 import { addDays } from '../../lib/xeno'
 import type { Farm } from '../data'
@@ -64,7 +64,7 @@ export function Ramp({ f }: { f: Farm }) {
 
   const statusLine =
     now.phase === 'before'
-      ? `The first knock is ${dayLong(knockOf(start, 1))}, in ${now.daysToStart} days.`
+      ? `The first knock is ${dayLong(weekKnock(start, 1))}, in ${now.daysToStart} days.`
       : now.phase === 'after'
         ? 'The ramp is done. The farm is on the full cart.'
         : `Week ${now.week?.week ?? '-'} of ${weeks.length}: step ${now.step.n}, ${now.step.name.toLowerCase()}.`
@@ -186,7 +186,7 @@ function PlanTab({ weeks, start, steps, f }: { weeks: RampWeek[]; start: string;
           noun="steps"
           cols={[
             { key: 'name', label: 'Step', card: false, cell: (s) => `${s.n}. ${s.name}`, val: (s) => s.n },
-            { key: 'knocks', label: 'Knocks', cell: (s) => (s.to === null ? `from ${dayShort(knockOf(start, s.from))}` : span(knockOf(start, s.from), knockOf(start, s.to))) },
+            { key: 'knocks', label: 'Knocks', cell: (s) => (s.to === null ? `from ${dayShort(weekKnock(start, s.from))}` : span(weekKnock(start, s.from), weekKnock(start, s.to))) },
             { key: 'bags', label: 'Bags a week', right: true, cell: (s) => s.bags, val: (s) => s.bags },
             { key: 'split', label: `Split (${SPLIT_NAMES.map((n) => n.split(' ')[0].toLowerCase()).join(' / ')})`, cell: (s) => splitText(s.split) },
             { key: 'kg', label: 'Picked a week', right: true, cell: (s) => kgf(s.harvestKg), val: (s) => s.harvestKg },
@@ -209,7 +209,7 @@ function PlanTab({ weeks, start, steps, f }: { weeks: RampWeek[]; start: string;
           <p className="muted">Type what home needs each month in Household goal, and this shows which step pays for it.</p>
         ) : meets ? (
           <p>
-            {plain(goal.name)} needs <b>{need} bags a week</b> after CCSS and income tax. Step {meets.n} ({meets.bags} bags) gets there, from <b>{dayLong(knockOf(start, meets.from))}</b> if every check passes. Its sales show in the pick weeks about 4 weeks after that.
+            {plain(goal.name)} needs <b>{need} bags a week</b> after CCSS and income tax. Step {meets.n} ({meets.bags} bags) gets there, from <b>{dayLong(weekKnock(start, meets.from))}</b> if every check passes. Its sales show in the pick weeks about 4 weeks after that.
           </p>
         ) : (
           <p>

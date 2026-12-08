@@ -26,6 +26,7 @@
 - [BRIDGE OVERVIEW (1)](#bridge-overview-1)
 - [ASK MY/CO/L (1.2)](#ask-mycol-12)
 - [SEARCH (1.3)](#search-13)
+- [FARM CALENDAR (1.4)](#farm-calendar-14)
 
 **2 GROW DECK**
 
@@ -35,6 +36,7 @@
 - [RUN PLANNER (2.5)](#run-planner-25)
 - [YIELD RECORDS (2.6)](#yield-records-26)
 - [RUN TRENDS (2.7)](#run-trends-27)
+- [RAMP PLAN (2.8)](#ramp-plan-28)
 
 **3 XENOLAB**
 
@@ -357,6 +359,7 @@ The app runs in LOCAL MODE, so there is no login and the page tells you so. When
 - **1.1 TODAY'S WORK**: The day's jobs: lots to move, picks due, cultures to check and stock to reorder. It is a tab of MISSION CONTROL, whose page is under GROW DECK.
 - **1.2 ASK MY/CO/L**: The farm assistant. Ask in plain words, or tell it something to save.
 - **1.3 SEARCH**: Find any record or screen, and change many records at once.
+- **1.4 FARM CALENDAR**: Every job by day, done and planned, from the one farm schedule. Set a week's bags on its week.
 
 ## ASK MY/CO/L (1.2)
 
@@ -405,6 +408,23 @@ Staff get no money answers and no buyer names. Questions it cannot answer from t
 
 Type STOCKTAKE to count many stock items and save once.
 
+## FARM CALENDAR (1.4)
+
+*Every farm job by day, done and planned: lab transfers, grain and agar cooks, steam cooks, knocks, moves, picks, cleaning, upkeep, water, deliveries, tax and ramp checks.*
+
+### WHAT YOU SEE
+
+- **SHOW**: This week, 4 weeks or 8 weeks. EARLIER and LATER step back and forward; TODAY comes back.
+- **TOPICS**: Lab, grow, farm, sell, money and plan. Tap one to hide it.
+- **A WEEK**: Its bags (the number the ramp or the schedule plans). Type a number and press SET to change that week everywhere; BACK TO PLAN undoes it.
+- **A JOB**: [X] done (from the records), [ ] planned, [!] late. OPEN goes to the screen that does or logs the job.
+
+### WHERE THE JOBS COME FROM
+
+Knocks and steam cooks come from the KNOCK SCHEDULE in the RUN PLANNER (2.5). The lab jobs are worked back from each knock on own spawn. Moves and picks come from the lots, cleaning and upkeep from FACILITY, deliveries from STANDING ORDERS, tax from the TAX CALENDAR and checks from the RAMP PLAN (2.8).
+
+PHONE CALENDAR FILE saves the next 60 days of planned jobs (the topics shown) as a file the phone calendar opens. Each rings at 8 AM.
+
 ## GROW DECK OVERVIEW (2)
 
 *Block lots from the steam cook to the harvest.*
@@ -425,9 +445,10 @@ Type STOCKTAKE to count many stock items and save once.
 - **2.2 NEW BLOCK LOT**: Log the blocks you just inoculated.
 - **2.3 LOG HARVEST**: Kilos picked, by lot and flush.
 - **2.4 STEAM COOKS**: The steam and cook log, with temperature curves and a verdict for each run.
-- **2.5 RUN PLANNER**: This week's bag run and what it needs.
+- **2.5 RUN PLANNER**: The knock schedule week by week (bags per week, extra knocks, knock days, ramp steps) and the usual bag run.
 - **2.6 YIELD RECORDS**: BE% by lot and flush, the scorecard and strain trials.
 - **2.7 RUN TRENDS**: Every run (one block lot) on one line: cook, hydration, rooms, yield, BE, cost, sales and profit, with trends, comparisons and projections.
+- **2.8 RAMP PLAN**: The steps from 30 bags a week to the full cart, the go/no-go checks, dates and what each step earns.
 
 ## MISSION CONTROL (1.1, 2.1 TO 2.3)
 
@@ -507,7 +528,19 @@ CURVE, READINGS and SHEET show one run. With no run picked they say so and offer
 
 ## RUN PLANNER (2.5)
 
-*The planner for this week's bag run. The screen is called PRODUCTION SEQUENCE.*
+*The knock schedule, week by week, and the planner for the usual bag run. The screen is called PRODUCTION SEQUENCE.*
+
+### KNOCK SCHEDULE
+
+The top of the screen is the farm schedule, the one place knocks and steam cooks are planned. Every device shares it, and the FARM CALENDAR (1.4), TODAY'S WORK, the reminders, the spawn planner, supplies and costs all read it.
+
+The RAMP PLAN (2.8) sets each week. To change one week, type its bags in SET THIS WEEK and press SET (0 = no knock, no steam and no spawn work that week). BACK TO PLAN undoes it. The same number can be set on the calendar and in Daily.
+
+ADD KNOCK puts an extra knock on any day, as many as you want: its own steam cook or cooked with another run, the week's mix or one spawn, and a note. CHANGE on an extra knock edits or removes it.
+
+SCHEDULE RULES set the long-term pattern: the KNOCK DAYS (pick two to knock twice a week; the week's bags are shared between them), how many days before the knock the STEAM COOK runs, and how many days before a step the RAMP CHECK falls. With two knock days, SKIP drops one day for one week.
+
+RAMP STEPS: bags a week, knocks before the next step and the split for each step. ADD A STEP or CHANGE one; BACK TO THE GUIDE restores the 7 Dec 2026 guide.
 
 ### WHAT IT DOES
 
@@ -583,6 +616,23 @@ Nothing new is typed except the mix log. Cook temperature and hold minutes come 
 Put the lot code on every sale and log the move to fruiting: without them a run's money or room columns stay blank. A sale that names several lots is split by the kilos each still had on hand.
 
 PROJECT uses Catawba's figures for a species until it has 5 finished runs of your own, then your own averages (your rule, 6 Dec 2026). The STANDING ORDERS forecast uses the same rule.
+
+## RAMP PLAN (2.8)
+
+*The production ramp from 30 bags a week to the full cart: steps, checks, dates, and what each step earns.*
+
+### WHAT YOU SEE
+
+- **STEP NOW, THIS WEEK, NEXT CHECK, FULL CART FROM**: Where the ramp is today, blocks knocked this week against the plan, the next go/no-go check and the earliest full-cart knock.
+- **THE STEPS**: Each step's knocks, bags a week and split, picked and sold kilos, sales a week, and CLEARS A MONTH with every cost counted (the WHAT-IF sum). The line under it says which step pays what home needs (HOUSEHOLD BUDGET).
+- **CHECKS**: Each check's day and what it needs: standing orders, rack places and cold room. Go up only if every line passes.
+- **WEEK BY WEEK**: The plan against the records: blocks knocked and kilos picked.
+
+### CHANGE IT
+
+MOVE THE FIRST KNOCK moves every step, check and own-spawn date by the same number of weeks.
+
+The steps themselves, the knock days and single weeks are changed in the RUN PLANNER's KNOCK SCHEDULE (2.5). Owner only, because it shows sales and profit.
 
 ## XENOLAB OVERVIEW (3)
 

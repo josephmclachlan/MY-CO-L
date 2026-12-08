@@ -63,14 +63,14 @@ export const PAGES: DailyPage[] = [
   { station: 'flow', section: 'today', title: 'Flow', about: 'How work moves from knock to buyer: what waits, how long each step takes, what is lost.', tier: 'N', daily: true },
   { station: 'improve', section: 'today', title: 'Improvements', about: 'One small change at a time: try it, check it, keep it or drop it.', tier: 'N', daily: true },
   // Plan
-  { station: 'calendar', section: 'plan', title: 'Calendar', about: 'Every farm job by day: lab, steam, knocks, moves, picks, cleaning, upkeep, tax.', tier: 'N', daily: true },
-  { station: 'ramp', section: 'plan', title: 'Ramp plan', about: 'From 30 bags a week in January to a full cart of 150: steps, checks and dates.', tier: 'N', daily: true },
+  { station: 'calendar', section: 'plan', title: 'Calendar', about: 'Every farm job by day: lab, steam, knocks, moves, picks, cleaning, upkeep, tax.', tier: 'N' },
+  { station: 'ramp', section: 'plan', title: 'Ramp plan', about: 'From 30 bags a week in January to a full cart of 150: steps, checks and dates.', tier: 'N', also: ['grow'] },
   // Grow
   { station: 'lots', section: 'grow', title: 'Lots', about: 'Every live block lot, by room. Move a lot or log a pick.', tier: 'N', tabs: [{ label: 'Board', terminal: ['BOARD'] }, { label: 'Change many', terminal: ['BULK'] }, { label: 'Scan', terminal: ['SCAN'] }, { label: 'Assumptions', terminal: ['GUESSES'] }] },
   { station: 'newlot', section: 'grow', title: 'New block lot', about: 'Log blocks just inoculated.', tier: 'N', tabs: [{ label: 'New lot', terminal: ['NEWLOT'] }] },
   { station: 'harvest', section: 'grow', title: 'Harvests', about: 'Every pick, by lot and flush.', tier: 'N', tabs: [{ label: 'Harvests', terminal: ['HARVEST'] }] },
   { station: 'cooks', section: 'grow', title: 'Steam cooks', about: 'Each steam cook and its temperature curve.', tier: 'N' },
-  { station: 'runplan', section: 'grow', title: 'Run planner', about: 'The split for each knock: species, spawn, cart, rooms and supplies.', tier: 'N', also: ['plan'] },
+  { station: 'runplan', section: 'grow', title: 'Run planner', about: 'The knock schedule week by week, and the split for each knock: species, spawn, cart, rooms and supplies.', tier: 'N', also: ['plan'] },
   { station: 'yield', section: 'grow', title: 'Yields', about: 'Kilos a block, scorecards and strain trials.', tier: 'N' },
   { station: 'runs', section: 'grow', title: 'Run trends', about: 'Every run: cook, mix, rooms, yield and profit.', tier: 'N' },
   // Lab

@@ -20,6 +20,7 @@ import { bookRun } from '../lib/cargoActions'
 import { fmtQty, nextRunRef } from '../lib/cargo'
 import { bookedToday, runNote, runStock } from '../lib/runplanView'
 import { usePractice } from '../store/usePractice'
+import { ScheduleBox } from './ScheduleBox'
 
 // Steam cart: 25 blocks a level x 6 levels = 150 (Joseph, 21 Nov 2026, real 10 lb bag size).
 const CART_BAGS = CART_BLOCKS
@@ -160,7 +161,7 @@ function RoomSpaceBox({ lines }: { lines: PlanLine[] }) {
   )
 }
 
-export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
+export function Sequence({ onOpenCargo, onOpenCalendar, onOpenRamp }: { onOpenCargo: () => void; onOpenCalendar: () => void; onOpenRamp: () => void }) {
   const { sound } = useApp()
   const cargo = useCargo()
   const practice = usePractice()
@@ -275,7 +276,9 @@ export function Sequence({ onOpenCargo }: { onOpenCargo: () => void }) {
           {phase === 'done' && <TypeText group={3} lines={[`SEQUENCE COMPLETE. ${bags} BAGS IN ${carts} LOAD${carts > 1 ? 'S' : ''}. STEAM HOLD ${STEAM_HOLD_H} H.`, { text: 'ANIMATION ONLY. THIS DOES NOT CONTROL THE BOILER OR LOG A COOK.', cls: 'dim' }]} />}
         </div>
       )}
-      <TypeText group={3} className="dim" lines={['SET THE CART LOAD AND THE SPECIES BELOW. THE SPAWN ORDER, COST AND HARVEST FOLLOW. THEN INITIATE.']} />
+      <ScheduleBox today={todayIso()} onCalendar={onOpenCalendar} onRamp={onOpenRamp} />
+      <div className="section-title" style={{ marginTop: 10 }}>THE USUAL SPLIT // CART LOAD AND SPECIES</div>
+      <TypeText group={3} className="dim" lines={['SET THE USUAL CART LOAD AND SPECIES BELOW. WEEKS THE RAMP OR THE SCHEDULE SETS USE THEIR OWN NUMBERS. THE SPAWN ORDER, COST AND HARVEST FOLLOW. THEN INITIATE.']} />
       <SpawnCalc lines={lines} settings={calc.settings} plan={plan} knockDay={knockDay} lock={lock} onChange={onCalc} />
       <div className="tiny dim" style={{ marginTop: 6 }}>{carts > 1 ? `${carts} CART LOADS OF ${CART_BAGS} (LAST ${lastCart}). ` : ''}SPECIES IN THIS RUN: {lines.filter((l) => l.blocks > 0).map((l) => `${l.blocks} ${sourceById(l.source)?.label ?? lineSpecies(l)}`).join(', ') || 'NONE'}.</div>
 

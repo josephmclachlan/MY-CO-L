@@ -91,4 +91,6 @@ export const MODULES: ModuleDef[] = [
   { key: 'GUIDE', num: 23, name: 'USER GUIDE', what: 'HOW TO USE EVERY SCREEN', build: 23 },
   { key: 'COLD', num: 24, name: 'COLD STORE', what: 'FRESH MUSHROOMS ON HAND', build: 24 },
   { key: 'RUNS', num: 25, name: 'RUN TRENDS', what: 'EVERY RUN: INPUTS, ROOMS, YIELD, PROFIT, PROJECTIONS', build: 25 },
+  { key: 'CALENDAR', num: 26, name: 'FARM CALENDAR', what: 'EVERY JOB BY DAY, DONE AND PLANNED', build: 26 },
+  { key: 'RAMP', num: 27, name: 'RAMP PLAN', what: 'STEPS TO THE FULL CART, CHECKS, DATES', build: 27 },
 ]

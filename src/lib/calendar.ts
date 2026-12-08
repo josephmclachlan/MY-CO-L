@@ -12,7 +12,7 @@ import { addDays, daysBetween, planChain, type BlockLot, type Culture, type Grai
 import type { BoardRow } from './mission'
 import type { CookRun } from './cook'
 import type { Sale } from './trade'
-import { checkDay, knockOf, rampChecks, rampSteps } from './ramp'
+import { checkDay, weekKnock, rampChecks, rampSteps } from './ramp'
 
 export type CalTopic = 'lab' | 'grow' | 'farm' | 'sell' | 'money' | 'plan'
 export type CalState = 'done' | 'planned' | 'late'
@@ -431,7 +431,7 @@ export function plannedEvents(i: CalInput): CalEvent[] {
     if (inRange(day, i) && day >= i.today) out.push(ev({ id: `pr:${c.id}`, day, kind: 'ramp', state: 'planned', title: `Ramp check ${c.id}: go up to ${c.to} bags?`, short: `Ramp check ${c.id}`, go: { page: 'ramp', intent: `check:${c.id}` } }))
   }
   for (const s of rampSteps()) {
-    const day = knockOf(i.rampStart, s.from)
+    const day = weekKnock(i.rampStart, s.from)
     if (inRange(day, i) && day >= i.today) out.push(ev({ id: `prs:${s.n}`, day, kind: 'ramp', state: 'planned', title: `Ramp step ${s.n}: ${s.bags} bags a week`, short: `Step up to ${s.bags}`, go: { page: 'ramp' } }))
   }
   // --- Standing-order deliveries (orders.orderLines): one line a day, naming each buyer and kilos.

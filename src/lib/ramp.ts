@@ -11,7 +11,7 @@ import type { Harvest } from './ledger'
 import { addDays } from './days'
 import type { BlockLot } from './xeno'
 import type { PlanLine } from '../data/spawnsources'
-import { liveSchedule, type StepDef } from './schedule'
+import { firstKnockDayOf, liveSchedule, mondayOfDay, type StepDef } from './schedule'
 
 /** The guide's first knock: Tuesday 5 January 2027. */
 export const RAMP_START = '2027-01-05'
@@ -218,7 +218,9 @@ export const cleanStart = (v: unknown): string => (typeof v === 'string' && /^\d
 /** The knock day of a plan week (1-based). */
 export const knockOf = (start: string, week: number) => addDays(start, (week - 1) * 7)
 /** A check day: `checkLead` days before its step's first knock (the farm schedule; 4 = the Friday before a Tuesday knock). */
-export const checkDay = (start: string, c: RampCheck, lead: number = liveSchedule().checkLead) => addDays(knockOf(start, c.week), -lead)
+export const checkDay = (start: string, c: RampCheck, lead: number = liveSchedule().checkLead) => addDays(weekKnock(start, c.week), -lead)
+/** The plan week's first knock on the schedule's own knock weekday (Tuesday by default). */
+export const weekKnock = (start: string, week: number) => firstKnockDayOf(mondayOfDay(knockOf(start, week)), liveSchedule())
 /** Whole weeks the start sits after the guide's (negative = earlier). */
 export const weeksLate = (start: string) => Math.round((Date.parse(`${start}T12:00:00Z`) - Date.parse(`${RAMP_START}T12:00:00Z`)) / (7 * 86400000))
 
@@ -255,8 +257,8 @@ export function rampWeeks(start: string, lots: BlockLot[], harvests: Harvest[], 
   const checks = rampChecks(steps)
   const n = rampWeekCount(steps)
   for (let w = 1; w <= n; w++) {
-    const knock = knockOf(start, w)
-    const mon = addDays(knock, -1)
+    const mon = mondayOfDay(knockOf(start, w))
+    const knock = weekKnock(start, w)
     const sun = addDays(mon, 6)
     const step = stepOfWeek(w, steps)
     const when = today > sun ? 'done' : today >= mon ? 'now' : 'next'
@@ -323,7 +325,7 @@ export function rampNow(start: string, weeks: RampWeek[], today: string): RampNo
   }
   const done = weeks.filter((w) => w.when === 'done')
   const behind = { weeks: done.length, plan: done.reduce((t, w) => t + w.bags, 0), knocked: done.reduce((t, w) => t + (w.knocked ?? 0), 0) }
-  return { phase, week, step, next, daysToStart: Math.max(0, dayDiff(today, first.knock)), fullCart: knockOf(start, steps[steps.length - 1].from), behind }
+  return { phase, week, step, next, daysToStart: Math.max(0, dayDiff(today, first.knock)), fullCart: weekKnock(start, steps[steps.length - 1].from), behind }
 }
 
 // ---------- run planner ----------

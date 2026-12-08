@@ -51,7 +51,7 @@ export const FACILITY_GUESSES = [
   'NOT IN YOUR FILES: STARTING POINT. Test frequency: RO feed and humidifier tank weekly, filtered every 2 weeks, raw and mix water monthly. A point you have never tested only nags for the RO feed and the humidifier tank.',
   'The maintenance schedule (22 jobs) was checked against your sources and approved on 6 Nov 2026; each job\'s note gives its source. Jobs with no source (HEPA pressure, CO2 calibration, filter cartridges, generator) keep working numbers. Generator oil: every 100 run hours or a year.',
   'Cleaning targets per room (approved 6 Nov 2026): lab 2 days, packing 2, fruiting every day plus a weekly full clean checklist, incubation 7, boiling room 7.',
-  'Checklists follow the farm\'s routine (Monday steam run, Tuesday knock, steam hold 4 h from the coldest core at 93 C). Knock below 32 C core, never above 38 C. The hot cart is unloaded within 3 hours and cools in the lab in front of the HEPA (approved 6 Nov 2026).',
+  'Checklists follow the farm schedule (a steam run before each planned knock; days set in RUN PLANNER > SCHEDULE; steam hold 4 h from the coldest core at 93 C). Knock below 32 C core, never above 38 C. The hot cart is unloaded within 3 hours and cools in the lab in front of the HEPA (approved 6 Nov 2026).',
   'Reminders appear in the app and as a count on the main menu. A web page cannot ring a phone that is closed: for that, download the calendar file and open it on the phone (alerts at 08:00 on the day). Phone alerts while the app is open need permission.',
   'Weekly routine reminders follow the week as noted: Mon steam run, Tue knock, Wed grain, Thu cultures, Fri pick and sell, Sat sales, Sun rest.',
   'Reminders show 2 days before they are due. SNOOZE hides one for 1 or 7 days.',

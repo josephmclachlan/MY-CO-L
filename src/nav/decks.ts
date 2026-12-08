@@ -42,6 +42,7 @@ export const DECKS: readonly Deck[] = [
       { id: 'today', name: "TODAY'S WORK", sub: 'MOVES, PICKS, CULTURES AND REORDERS DUE', screen: 'MISSION', tabs: ['TODAY'], related: ['lots', 'harvest', 'checklists', 'reminders'], words: ['TODAYS WORK', 'WORK'] },
       { id: 'ask', name: 'ASK MY/CO/L', sub: 'THE FARM ASSISTANT: ASK OR TELL IT', screen: 'ASK', related: ['guide', 'search'], words: ['ASK MYCOL', 'ASSISTANT'] },
       { id: 'search', name: 'SEARCH', sub: 'FIND ANY RECORD, CHANGE MANY AT ONCE', screen: 'SEARCH', related: ['history', 'ask'] },
+      { id: 'calendar', name: 'FARM CALENDAR', sub: 'EVERY JOB BY DAY: LAB, STEAM, KNOCKS, PICKS, UPKEEP, TAX', screen: 'CALENDAR', related: ['today', 'runplan', 'ramp', 'reminders'], words: ['CALENDAR', 'AGENDA', 'FARMCALENDAR'] },
     ],
   },
   {
@@ -55,9 +56,10 @@ export const DECKS: readonly Deck[] = [
       { id: 'newlot', name: 'NEW BLOCK LOT', sub: 'LOG BLOCKS JUST INOCULATED', screen: 'MISSION', tabs: ['NEWLOT'], related: ['cooks', 'stock', 'runplan'], words: ['NEW LOT', 'NEWBLOCKLOT'] },
       { id: 'harvest', name: 'LOG HARVEST', sub: 'KG PICKED, BY LOT AND FLUSH', screen: 'MISSION', tabs: ['HARVEST'], related: ['cold', 'sale', 'yield', 'orders'], words: ['LOGHARVEST'] },
       { id: 'cooks', name: 'STEAM COOKS', sub: 'STEAM AND COOK LOG WITH TEMPERATURE CURVES', screen: 'PROPULSION', related: ['grid', 'bills', 'newlot'], words: ['STEAMCOOKS'] },
-      { id: 'runplan', name: 'RUN PLANNER', sub: 'BAG RUN PLAN AND WHAT IT NEEDS', screen: 'SEQUENCE', related: ['spawnplan', 'orders', 'manifest'], words: ['RUNPLANNER', 'PLAN'] },
+      { id: 'runplan', name: 'RUN PLANNER', sub: 'KNOCK SCHEDULE, BAG RUN PLAN AND WHAT IT NEEDS', screen: 'SEQUENCE', related: ['spawnplan', 'calendar', 'ramp', 'manifest'], words: ['RUNPLANNER', 'PLAN', 'KNOCK SCHEDULE', 'EXTRA KNOCK', 'BAGS THIS WEEK'] },
       { id: 'yield', name: 'YIELD RECORDS', sub: 'BE%, SCORECARD AND STRAIN TRIALS', screen: 'YIELD', related: ['species', 'strains', 'cogs'], words: ['YIELDRECORDS'] },
       { id: 'runs', name: 'RUN TRENDS', sub: 'EVERY RUN: COOK, MIX, ROOMS, YIELD AND PROFIT', screen: 'RUNS', related: ['yield', 'cogs', 'cooks', 'life'], words: ['RUNTRENDS', 'TRENDS BY RUN', 'RUN SHEET'] },
+      { id: 'ramp', name: 'RAMP PLAN', sub: 'STEPS FROM 30 BAGS TO THE FULL CART, CHECKS AND DATES', screen: 'RAMP', related: ['runplan', 'calendar', 'margins', 'household'], words: ['RAMP', 'RAMP UP', 'STEPS', 'CHECKS'] },
     ],
   },
   {
