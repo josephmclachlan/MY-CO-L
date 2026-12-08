@@ -46,7 +46,14 @@ export function sectionOfPage(page: string): SectionId {
   return pageByStation(page)?.section ?? 'today'
 }
 
-export const isKnownPage = (page: string) => (page.startsWith('sec:') ? ['grow', 'lab', 'stock', 'sell', 'money', 'farm', 'library', 'settings'].includes(page.slice(4)) : !!pageByStation(page))
+export const isKnownPage = (page: string) => (page.startsWith('sec:') ? ['plan', 'grow', 'lab', 'stock', 'sell', 'money', 'farm', 'library', 'settings'].includes(page.slice(4)) : !!pageByStation(page))
+
+/** The section a page shows under: its own, or the section you came from when the page is listed there too (`also`). */
+export function sectionVia(page: string, from: SectionId | null): SectionId {
+  const own = sectionOfPage(page)
+  const p = page.startsWith('sec:') ? null : pageByStation(page)
+  return from && p?.also?.includes(from) ? from : own
+}
 
 function firstPage(start: string | null): string {
   if (start && isKnownPage(start)) return start
@@ -62,6 +69,8 @@ function firstPage(start: string | null): string {
 export function DailyNav({ start, children }: { start: string | null; children: ReactNode }) {
   const { update } = useApp()
   const [page, setPage] = useState(() => firstPage(start))
+  // The section the page is shown under (a page listed in two sections keeps the one you came from).
+  const [sec, setSec] = useState<SectionId>(() => sectionOfPage(firstPage(start)))
   const [form, setForm] = useState<FormOpen | null>(null)
   const [intent, setIntent] = useState<string | null>(null)
   const [visit, setVisit] = useState(0)
@@ -69,6 +78,7 @@ export function DailyNav({ start, children }: { start: string | null; children: 
   const go = useCallback((p: string, why?: string) => {
     const next = isKnownPage(p) ? p : 'today'
     setPage(next)
+    setSec((from) => sectionVia(next, from))
     setIntent(why ?? null)
     setVisit((n) => n + 1)
     try {
@@ -87,7 +97,7 @@ export function DailyNav({ start, children }: { start: string | null; children: 
     },
     [update],
   )
-  const value = useMemo<Nav>(() => ({ page, section: sectionById(sectionOfPage(page)), go, intent, clearIntent, visit, form, open, close, toTerminal }), [page, go, intent, clearIntent, visit, form, open, close, toTerminal])
+  const value = useMemo<Nav>(() => ({ page, section: sectionById(sec), go, intent, clearIntent, visit, form, open, close, toTerminal }), [page, sec, go, intent, clearIntent, visit, form, open, close, toTerminal])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

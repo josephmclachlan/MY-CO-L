@@ -7,7 +7,7 @@
 import { STAFF_MODULES } from '../../lib/roles'
 import { stationById } from '../../nav/decks'
 
-export type SectionId = 'today' | 'grow' | 'lab' | 'stock' | 'sell' | 'money' | 'farm' | 'library' | 'settings'
+export type SectionId = 'today' | 'plan' | 'grow' | 'lab' | 'stock' | 'sell' | 'money' | 'farm' | 'library' | 'settings'
 export type Tier = 'N' | 'G' | 'B'
 
 export interface Section {
@@ -23,6 +23,7 @@ export interface Section {
 
 export const SECTIONS: Section[] = [
   { id: 'today', name: 'Today', sub: 'What needs doing, and how the farm is doing.', color: '#151A18', tint: '#ECEEEA', deep: '#151A18', icon: 'today' },
+  { id: 'plan', name: 'Plan', sub: 'The farm calendar, the ramp and the planners: every job, day by day.', color: '#3D5A80', tint: '#E6ECF4', deep: '#2B4263', icon: 'calendar' },
   { id: 'grow', name: 'Grow', sub: 'Block lots, harvests, steam cooks and how each run did.', color: '#1F7A4D', tint: '#E3F2E9', deep: '#14603B', icon: 'grow' },
   { id: 'lab', name: 'Lab', sub: 'Strains, the culture bank, plates and spawn.', color: '#6A4BC4', tint: '#ECE8FA', deep: '#4E33A3', icon: 'lab' },
   { id: 'stock', name: 'Stock', sub: 'The cold store, supplies and what did not sell.', color: '#B4530A', tint: '#FBEBDD', deep: '#8A3D00', icon: 'stock' },
@@ -46,6 +47,8 @@ export interface DailyPage {
   tier: Tier
   /** A small head the page sits under in the rail (Money's three groups). */
   group?: string
+  /** Other sections that list this page too (Joseph 8 Dec 2026: the planners sit under Plan as well). Same page, same records. */
+  also?: SectionId[]
   /** The page's own tabs, mapped to the Terminal tabs they cover. */
   tabs?: { label: string; terminal: string[] }[]
 }
@@ -59,20 +62,22 @@ export const PAGES: DailyPage[] = [
   { station: 'reminders', section: 'today', title: 'Reminders', about: 'Everything due, and the status board.', tier: 'N', tabs: [{ label: 'Status', terminal: ['STATUS'] }, { label: 'All reminders', terminal: ['REMINDERS'] }, { label: 'Assumptions', terminal: ['GUESSES'] }] },
   { station: 'flow', section: 'today', title: 'Flow', about: 'How work moves from knock to buyer: what waits, how long each step takes, what is lost.', tier: 'N', daily: true },
   { station: 'improve', section: 'today', title: 'Improvements', about: 'One small change at a time: try it, check it, keep it or drop it.', tier: 'N', daily: true },
+  // Plan
+  { station: 'calendar', section: 'plan', title: 'Calendar', about: 'Every farm job by day: lab, steam, knocks, moves, picks, cleaning, upkeep, tax.', tier: 'N', daily: true },
+  { station: 'ramp', section: 'plan', title: 'Ramp plan', about: 'From 30 bags a week in January to a full cart of 150: steps, checks and dates.', tier: 'N', daily: true },
   // Grow
   { station: 'lots', section: 'grow', title: 'Lots', about: 'Every live block lot, by room. Move a lot or log a pick.', tier: 'N', tabs: [{ label: 'Board', terminal: ['BOARD'] }, { label: 'Change many', terminal: ['BULK'] }, { label: 'Scan', terminal: ['SCAN'] }, { label: 'Assumptions', terminal: ['GUESSES'] }] },
   { station: 'newlot', section: 'grow', title: 'New block lot', about: 'Log blocks just inoculated.', tier: 'N', tabs: [{ label: 'New lot', terminal: ['NEWLOT'] }] },
   { station: 'harvest', section: 'grow', title: 'Harvests', about: 'Every pick, by lot and flush.', tier: 'N', tabs: [{ label: 'Harvests', terminal: ['HARVEST'] }] },
   { station: 'cooks', section: 'grow', title: 'Steam cooks', about: 'Each steam cook and its temperature curve.', tier: 'N' },
-  { station: 'runplan', section: 'grow', title: 'Run planner', about: 'The split for each knock: species, spawn, cart, rooms and supplies.', tier: 'N' },
+  { station: 'runplan', section: 'grow', title: 'Run planner', about: 'The split for each knock: species, spawn, cart, rooms and supplies.', tier: 'N', also: ['plan'] },
   { station: 'yield', section: 'grow', title: 'Yields', about: 'Kilos a block, scorecards and strain trials.', tier: 'N' },
-  { station: 'ramp', section: 'grow', title: 'Ramp plan', about: 'From 30 bags a week in January to a full cart of 150: steps, checks and dates.', tier: 'N', daily: true },
   { station: 'runs', section: 'grow', title: 'Run trends', about: 'Every run: cook, mix, rooms, yield and profit.', tier: 'N' },
   // Lab
   { station: 'strains', section: 'lab', title: 'Strains', about: 'Every strain and its family tree.', tier: 'N', tabs: [{ label: 'List', terminal: ['STRAINS'] }, { label: 'Family tree', terminal: ['LINEAGE'] }] },
   { station: 'bank', section: 'lab', title: 'Culture bank', about: 'Slants and water tubes, tests and ages.', tier: 'N', tabs: [{ label: 'Bank', terminal: ['BANK'] }] },
   { station: 'stock', section: 'lab', title: 'Culture stock', about: 'Plates, masters, grain spawn and labels.', tier: 'N', tabs: [{ label: 'Stock', terminal: ['STOCK'] }, { label: 'Labels', terminal: ['LABELS'] }] },
-  { station: 'spawnplan', section: 'lab', title: 'Spawn planner', about: 'Spawn needed for the coming runs.', tier: 'N', tabs: [{ label: 'Planner', terminal: ['PLANNER'] }] },
+  { station: 'spawnplan', section: 'lab', title: 'Spawn planner', about: 'Spawn needed for the coming runs.', tier: 'N', also: ['plan'], tabs: [{ label: 'Planner', terminal: ['PLANNER'] }] },
   // Stock
   { station: 'manifest', section: 'stock', title: 'Supplies', about: 'Supplies on hand, use and reorders.', tier: 'N' },
   { station: 'cold', section: 'stock', title: 'Cold store', about: 'Fresh kilos on hand, oldest first.', tier: 'N' },
@@ -121,7 +126,7 @@ export const PAGES: DailyPage[] = [
 ]
 
 export const pageByStation = (id: string) => PAGES.find((p) => p.station === id) ?? null
-export const pagesOf = (s: SectionId) => PAGES.filter((p) => p.section === s)
+export const pagesOf = (s: SectionId) => PAGES.filter((p) => p.section === s || p.also?.includes(s))
 
 // Owner-only pages follow the Terminal's role rule (src/lib/roles.ts): a station whose screen staff cannot open.
 export const ownerOnly = (station: string): boolean => {
