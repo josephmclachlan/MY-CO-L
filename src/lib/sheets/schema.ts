@@ -24,6 +24,7 @@ const GROUPS: { name: string; color: string; tables: string[] }[] = [
   { name: 'SALES AND MONEY', color: '#1565c0', tables: ['sales', 'sale_lots', 'standing_orders', 'order_weeks', 'cash_moves', 'budget_lines', 'waste_log', 'energy_bills', 'labour_entries', 'fx_rates', 'tax_filings', 'compliance_items', 'trips', 'buyers', 'buyer_log', 'market_days'] },
   { name: 'FACILITY', color: '#00838f', tables: ['rooms', 'circuits', 'equipment', 'power_cuts', 'water_tests', 'maint_items', 'maint_log', 'clean_log', 'checklist_runs', 'reminders', 'incidents', 'pest_log'] },
   { name: 'CLIMATE', color: '#4527a0', tables: ['sensors', 'ac_log', 'sensor_readings'] },
+  { name: 'IMPROVEMENTS', color: '#151a18', tables: ['improvements'] },
   { name: 'REFERENCE', color: '#757575', tables: ['reference_entries', 'app_settings', 'edit_log'] },
 ]
 

@@ -95,7 +95,7 @@ begin
   foreach t in array array[
     'harvests', 'lot_losses', 'stock_moves', 'cook_readings', 'hazard_logs', 'flush_log', 'power_cuts',
     'water_tests', 'maint_log', 'clean_log', 'checklist_runs', 'reminders', 'photos', 'ac_log',
-    'sensor_readings', 'bank_tests', 'viability_checks', 'strain_trials', 'substrate_mixes', 'pest_log'
+    'sensor_readings', 'bank_tests', 'viability_checks', 'strain_trials', 'substrate_mixes', 'pest_log', 'improvements'
   ] loop
     if to_regclass('public.' || t) is not null then perform public.staff_work(('public.' || t)::regclass, true); end if;
   end loop;

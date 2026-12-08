@@ -22,6 +22,7 @@ import { CHECKLISTS } from '../../data/checklists'
 import type { MaintItem } from '../../lib/facility'
 import { saveEmergency, saveIncident, savePest } from '../../lib/safetyActions'
 import { DEFAULT_EMERGENCY } from '../../lib/incidents'
+import { decideImprovement, saveImprovement, startTrying, type ImproveInput } from '../../lib/improveActions'
 
 /** A steam cook with AIR and CORE readings every 30 min: heat-up about 7 h, then `holdH` hours above 200 F. */
 async function steamCook(st: Store, day: string, holdH: number, rnd: () => number, open = false): Promise<string> {
@@ -121,6 +122,7 @@ export async function seedFarm(today = SEED_TODAY, weeks = 13): Promise<Store> {
   await steamCook(st, today, 4, crnd, true) // a cook still running
   await seedLab(st, today)
   await seedFacility(st, today)
+  await seedImprove(st, today)
   return st
 }
 
@@ -272,4 +274,22 @@ async function seedFacility(st: Store, today: string) {
     for (let i = 0; i < list.length; i++) await savePest(st, null, { day: addDays(today, -lastBack - (list.length - 1 - i) * 7), pest: 'gnat', how: 'trap', room, count: list[i], traps, action: room === 'fruiting' && i === list.length - 1 ? 'Taped the gap under the door' : null, who: 'AM', notes: null }, today)
   await savePest(st, null, { day: addDays(today, -5), pest: 'rodent', how: 'damage', room: 'outside', count: null, traps: null, action: 'Soy hull sacks moved inside on the shelf', who: 'JM', notes: 'Chewed corner on a soy hull sack' }, today)
   await saveEmergency(st, { ...DEFAULT_EMERGENCY, blanks: { firstaid: 'Lab, on the wall by the door. Extinguishers in the lab and the cook room', save: 'Culture fridge, incubation, fruiting, cold rooms', meet: 'The road gate' } })
+}
+
+/** The improvement board in every state: ideas, a change due for its check, one still running, one kept, one dropped. */
+async function seedImprove(st: Store, today: string) {
+  const a = (title: string, area: ImproveInput['area'], waste: ImproveInput['waste'], measure: string, opened: number, extra: Partial<ImproveInput> = {}) =>
+    st.action('IMPROVE', () => saveImprovement(st, null, { title, area, waste, measure, cause: null, change: null, opened_on: addDays(today, opened), who: 'JM', ...extra }, today))
+  await a('Crates walked the long way round to the cold room', 'picking', 'transport', 'Trips from fruiting to packing per harvest: 6', -3)
+  await a('Soy hull sacks bought a month ahead', 'supplies', 'inventory', 'Sacks on hand: 14 (about 5 weeks)', -12, { cause: 'Delivery minimum from the feed store' })
+  const due = await a("Lion's mane lots wait in incubation past day 21", 'incubation', 'waiting', 'Lots late to move: 3', -30, { cause: 'Fruiting racks are full on Tuesday, knock day' })
+  await st.action('TRY', () => startTrying(st, due.id, 'Move lion’s mane on Mondays, before the knock fills the racks', addDays(today, -16), addDays(today, -2), today))
+  const run = await a('Pink oyster picked too late, caps flatten', 'fruiting', 'defects', 'Grade B share of pink picks: 30%', -20)
+  await st.action('TRY', () => startTrying(st, run.id, 'Pick pink twice a day, 8 am and 4 pm', addDays(today, -6), addDays(today, 8), today))
+  const kept = await a('Weighing every crate twice', 'picking', 'extra_steps', 'Minutes to weigh a harvest: 25', -60)
+  await st.action('TRY', () => startTrying(st, kept.id, 'Tare the crates once a week and write it on the crate', addDays(today, -50), addDays(today, -36), today))
+  await st.action('KEEP', () => decideImprovement(st, kept.id, true, 'Minutes to weigh a harvest: 12. Nobody misses the second weigh.', addDays(today, -35), today))
+  const drop = await a('Plates contaminated after pouring', 'lab', 'defects', 'Plates thrown out: 4 of 20', -45)
+  await st.action('TRY', () => startTrying(st, drop.id, 'Pour with the flow hood on high', addDays(today, -40), addDays(today, -26), today))
+  await st.action('DROP', () => decideImprovement(st, drop.id, false, 'Plates thrown out: 4 of 22. No change; the cause is elsewhere (agar cooled too long?).', addDays(today, -25), today))
 }

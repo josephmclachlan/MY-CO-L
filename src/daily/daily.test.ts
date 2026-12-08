@@ -11,13 +11,14 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSy
 describe('Daily map', () => {
   it('gives every Terminal station exactly one home in Daily', () => {
     for (const s of STATIONS) expect(PAGES.filter((p) => p.station === s.id), s.id).toHaveLength(1)
-    expect(PAGES).toHaveLength(STATIONS.length)
+    expect(PAGES.filter((p) => !p.daily)).toHaveLength(STATIONS.length)
   })
   it('names only real stations and real sections', () => {
     const ids = new Set(STATIONS.map((s) => s.id))
     const secs = new Set(SECTIONS.map((s) => s.id))
     for (const p of PAGES) {
-      expect(ids.has(p.station), p.station).toBe(true)
+      // A Daily-only page has an id of its own that no Terminal station uses.
+      expect(ids.has(p.station), p.station).toBe(!p.daily)
       expect(secs.has(p.section), p.station).toBe(true)
     }
   })
@@ -36,6 +37,8 @@ describe('Daily map', () => {
     expect(isKnownPage('nowhere')).toBe(false)
     expect(sectionOfPage('owed')).toBe('sell')
     expect(sectionOfPage('sec:money')).toBe('money')
+    expect(isKnownPage('flow')).toBe(true)
+    expect(sectionOfPage('improve')).toBe('today')
   })
 })
 

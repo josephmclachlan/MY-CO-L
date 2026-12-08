@@ -35,8 +35,10 @@ export const SECTIONS: Section[] = [
 export const sectionById = (id: SectionId) => SECTIONS.find((s) => s.id === id)!
 
 export interface DailyPage {
-  /** The station id from src/nav/decks.ts. */
+  /** The station id from src/nav/decks.ts (or the page's own id when `daily` is set). */
   station: string
+  /** A page only Daily has (the LEAN pages): no Terminal station behind it. */
+  daily?: true
   section: SectionId
   title: string
   /** What the page is for, in one line. */
@@ -55,6 +57,8 @@ export const PAGES: DailyPage[] = [
   { station: 'search', section: 'today', title: 'Search', about: 'Find any record.', tier: 'N' },
   { station: 'checklists', section: 'today', title: 'Checklists', about: 'Daily and weekly sign-offs.', tier: 'N', tabs: [{ label: 'Checklists', terminal: ['CHECKLISTS'] }] },
   { station: 'reminders', section: 'today', title: 'Reminders', about: 'Everything due, and the status board.', tier: 'N', tabs: [{ label: 'Status', terminal: ['STATUS'] }, { label: 'All reminders', terminal: ['REMINDERS'] }, { label: 'Assumptions', terminal: ['GUESSES'] }] },
+  { station: 'flow', section: 'today', title: 'Flow', about: 'How work moves from knock to buyer: what waits, how long each step takes, what is lost.', tier: 'N', daily: true },
+  { station: 'improve', section: 'today', title: 'Improvements', about: 'One small change at a time: try it, check it, keep it or drop it.', tier: 'N', daily: true },
   // Grow
   { station: 'lots', section: 'grow', title: 'Lots', about: 'Every live block lot, by room. Move a lot or log a pick.', tier: 'N', tabs: [{ label: 'Board', terminal: ['BOARD'] }, { label: 'Change many', terminal: ['BULK'] }, { label: 'Scan', terminal: ['SCAN'] }, { label: 'Assumptions', terminal: ['GUESSES'] }] },
   { station: 'newlot', section: 'grow', title: 'New block lot', about: 'Log blocks just inoculated.', tier: 'N', tabs: [{ label: 'New lot', terminal: ['NEWLOT'] }] },

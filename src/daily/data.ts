@@ -11,10 +11,13 @@ import { board, type BoardRow } from '../lib/mission'
 import { coldStore, dueGroups, pipeline, planKgPerWeek, weeklyKg, weeklySales } from '../lib/overview'
 import { averageSplit, usePlan } from '../data/cropplan'
 import type { Reminder } from '../lib/facility'
+import { useTable } from '../store/StoreContext'
+import { IMPROVE_KEY, IMPROVE_TABLE, improveReminders, type Improvement } from '../lib/improve'
 import type { SectionId } from './nav/dailyMap'
 
 /** Which Daily section a reminder belongs to, and the page that fixes it. */
 export function reminderHome(r: Pick<Reminder, 'kind' | 'go' | 'key'>): { section: SectionId; page: string; intent?: string } {
+  if (r.key.startsWith(IMPROVE_KEY)) return { section: 'today', page: 'improve', intent: `open:${r.key.slice(IMPROVE_KEY.length)}` }
   if (r.go?.tab === 'PESTS') return { section: 'farm', page: 'safety', intent: 'tab:pests' }
   if (r.go?.tab === 'INCIDENTS') return { section: 'farm', page: 'safety', intent: 'tab:incidents' }
   switch (r.kind) {
@@ -62,6 +65,7 @@ export function useFarm() {
   const rem = useReminders()
   const sens = useSensors()
   const crop = usePlan()
+  const improvements = useTable<Improvement>(IMPROVE_TABLE)
   const today = money.today
   return useMemo(() => {
     const rows = board(rec.lots, rec.losses, rec.harvests, today)
@@ -70,7 +74,8 @@ export function useFarm() {
     const cold = coldStore(rec.harvests, rec.lots, money.sales, money.waste, today, rt.shelfDays)
     const kgWeeks = weeklyKg(rec.harvests, today, 26)
     const salesWeeks = weeklySales(money.sales, today, 26)
-    const due = dueGroups(rem.reminders, today)
+    // Daily's own reminders: a change being tried comes due on its check day (Today > Improvements).
+    const due = dueGroups([...rem.reminders, ...improveReminders(improvements, today)], today)
     const plan = planKgPerWeek(averageSplit(crop))
     const pipe = pipeline(rec.lots, lostByLot, today, 90)
     // Jobs waiting per section, for the rail badges: overdue and today only (never a plain total).
@@ -82,7 +87,7 @@ export function useFarm() {
       if (r.kind === 'CLIMATE' || r.kind === 'POWER') b.alarm = true
       badges.set(s, b)
     }
-    return { today, rec, money, rt, rem, sens, rows, cold, kgWeeks, salesWeeks, due, plan, pipe, badges, lostByLot }
-  }, [rec, money, rt, rem, sens, crop, today])
+    return { today, rec, money, rt, rem, sens, rows, cold, kgWeeks, salesWeeks, due, plan, pipe, badges, lostByLot, crop, improvements }
+  }, [rec, money, rt, rem, sens, crop, improvements, today])
 }
 export type Farm = ReturnType<typeof useFarm>

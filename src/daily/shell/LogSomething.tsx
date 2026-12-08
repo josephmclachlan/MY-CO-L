@@ -37,6 +37,7 @@ const REST: Entry[] = [
   { label: 'Water test', sub: 'A test result', section: 'farm', station: 'water' },
   { label: 'Cleaning or upkeep done', sub: 'Tick off a job', section: 'farm', station: 'upkeep' },
   { label: 'Incident', sub: 'Something went wrong', section: 'farm', station: 'safety' },
+  { label: 'Improvement idea', sub: 'Something that wastes time, kilos or blocks', section: 'today', station: 'improve' },
 ]
 
 export function LogSomething({ onClose }: { onClose: () => void }) {

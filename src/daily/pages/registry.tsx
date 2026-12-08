@@ -16,6 +16,8 @@ import { RoomsPlan } from './FarmRooms'
 import { Hazards, SpeciesFiles, Textbook } from './Library'
 import { Crew, Vault } from './Settings'
 import { Ask } from './Ask'
+import { Flow } from './Flow'
+import { Improvements } from './Improve'
 import { SearchPage } from '../shell/Search'
 import { Guide } from './Guide'
 import { Supplies, Waste } from './Stock'
@@ -64,6 +66,8 @@ export const NATIVE: Record<string, (f: Farm) => ReactNode> = {
   textbook: (f) => <Textbook f={f} />,
   guide: (f) => <Guide f={f} />,
   ask: (f) => <Ask f={f} />,
+  flow: (f) => <Flow f={f} />,
+  improve: (f) => <Improvements f={f} />,
   search: (f) => <SearchPage f={f} />,
   vault: (f) => <Vault f={f} />,
   crew: (f) => <Crew f={f} />,
