@@ -32,6 +32,7 @@ import { TAX_ASSUMPTIONS, taxPlan } from '../lib/crtax'
 import { DEFAULT_IVA_PCT, ivaOf, withIva } from '../lib/iva'
 import { HouseholdTab, useHousehold } from './MoneyHome'
 import { SourceBar, SourcesTab } from './MoneySources'
+import { MarginsTab } from './MoneyMargins'
 import { ReserveTab, TaxTab, TripsTab } from './MoneyTax'
 import { weekOf } from '../lib/ledger'
 import { parseLots, type Sale } from '../lib/trade'
@@ -84,8 +85,8 @@ import { PAY_LABEL, PAY_METHODS, sourceOf, type PayMethod } from '../lib/paymeth
 // the budget, sales trends, the waste log, trace and recall, and the what-if planner.
 // Every amount is in colones first; US$ is at each record's own day's rate, never today's.
 
-export type MoneyTab = 'OWED' | 'RECEIPTS' | 'SPEND' | 'PNL' | 'CASH' | 'BUDGET' | 'TRENDS' | 'WASTE' | 'TRACE' | 'WHATIF' | 'HOME' | 'TAX' | 'TRIPS' | 'RESERVE' | 'GUESSES' | 'SOURCES'
-export const MONEY_TABS: MoneyTab[] = ['OWED', 'RECEIPTS', 'SPEND', 'PNL', 'CASH', 'BUDGET', 'TRENDS', 'WASTE', 'TRACE', 'WHATIF', 'HOME', 'TAX', 'TRIPS', 'RESERVE', 'GUESSES', 'SOURCES']
+export type MoneyTab = 'OWED' | 'RECEIPTS' | 'SPEND' | 'PNL' | 'CASH' | 'BUDGET' | 'TRENDS' | 'WASTE' | 'TRACE' | 'WHATIF' | 'HOME' | 'TAX' | 'TRIPS' | 'RESERVE' | 'GUESSES' | 'SOURCES' | 'MARGINS'
+export const MONEY_TABS: MoneyTab[] = ['OWED', 'RECEIPTS', 'SPEND', 'PNL', 'CASH', 'BUDGET', 'TRENDS', 'WASTE', 'TRACE', 'WHATIF', 'HOME', 'TAX', 'TRIPS', 'RESERVE', 'GUESSES', 'SOURCES', 'MARGINS']
 const TAB_LABEL: Record<MoneyTab, string> = {
   OWED: 'MONEY OWED',
   RECEIPTS: 'RECEIPTS',
@@ -98,6 +99,7 @@ const TAB_LABEL: Record<MoneyTab, string> = {
   TRACE: 'TRACE + RECALL',
   WHATIF: 'WHAT-IF PLANNER',
   SOURCES: 'PAYMENT SOURCES',
+  MARGINS: 'MARGINS',
   HOME: 'HOUSEHOLD BUDGET',
   TAX: 'TAX CALENDAR',
   TRIPS: 'TRIP LOG (KM)',
@@ -242,6 +244,7 @@ export function Money({ x, set, say, onOpenTrade, onOpenLedger }: { x: MoneyStat
       {x.tab === 'OWED' && <OwedTab d={d} say={say} onOpenTrade={onOpenTrade} set={set} />}
       {(x.tab === 'PNL' || x.tab === 'CASH' || x.tab === 'TRENDS' || x.tab === 'RECEIPTS' || x.tab === 'SOURCES') && <SourceBar d={d} />}
       {x.tab === 'SOURCES' && <SourcesTab d={d.view} />}
+      {x.tab === 'MARGINS' && <MarginsTab />}
       {x.tab === 'RECEIPTS' && <ReceiptsTab d={d.view} x={x} set={set} say={say} />}
       {x.tab === 'SPEND' && <SpendTab d={d} say={say} onOpenLedger={onOpenLedger} bill={x.bill ?? null} clearBill={() => set({ bill: null })} />}
       {x.tab === 'PNL' && <PnlTab d={d.view} x={x} set={set} onOpenLedger={onOpenLedger} />}
