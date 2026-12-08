@@ -142,13 +142,13 @@ export function EquipmentFund({ f }: { f: Farm }) {
   const sel = edit && edit !== 'new' ? edit : null
   const sorted = [...r.assets].sort((a, b) => assetPerMonth(b) - assetPerMonth(a))
   return (
-    <Page title="Equipment fund" sub="Save a little every month to replace equipment as it wears out. A savings plan, not tax depreciation: it needs no invoices." actions={<Btn kind="primary" onClick={() => setEdit('new')}>Add an item</Btn>}>
+    <Page title="Equipment fund" sub="Save a little every month to replace equipment as it wears out. Costs start from your build and lab-order sheets (US$ at ₡510). A savings plan, not tax depreciation: it needs no invoices." actions={<Btn kind="primary" onClick={() => setEdit('new')}>Add an item</Btn>}>
       {t.unpriced > 0 && <Attn kind="Missing costs" what={`${t.unpriced} ${t.unpriced === 1 ? 'item has' : 'items have'} no replacement cost yet, so the total is too low.`} />}
       {perBlock !== null && perBlock > 0 && !inUse && (
         <Attn
           kind="Not in the cost yet"
           what={`The fund comes to ${crc(perBlock)} a block, but the cost of a block uses ${!f.rt.wearOn ? 'no wear' : f.rt.wearPerBlock === null ? 'no wear figure' : crc(f.rt.wearPerBlock)}.`}
-          detail="Use it, and every block carries its share in cost per kilo, what-if and the household goal."
+          detail="Use it, and every block carries its share in cost per kilo and the block cost sheet. What-if and the household goal already count the fund a month."
           action="Use it"
           onAction={() => void s.run(`WEAR SET TO ${perBlock} A BLOCK`, () => saveRates(store, f.rt, { wearOn: true, wearPerBlock: perBlock }), () => `Wear is ${crc(perBlock)} a block.`)}
         />
@@ -164,7 +164,8 @@ export function EquipmentFund({ f }: { f: Farm }) {
             <button key={a.id} type="button" className="d-row" onClick={() => setEdit(a)}>
               <span className="main">
                 <b>{plain(a.label)}</b>
-                <small>{a.cost > 0 ? `${crc(a.cost)} to replace, lasts ${a.years} ${a.years === 1 ? 'year' : 'years'}` : `No cost yet, lasts ${a.years} years (a guess)`}</small>
+                <small>{a.cost > 0 ? `${crc(a.cost)} to replace, lasts ${a.years} ${a.years === 1 ? 'year' : 'years'} (a guess)` : `No cost yet, lasts ${a.years} years (a guess)`}</small>
+                {a.note && <small className="muted">{plain(a.note)}</small>}
               </span>
               <b className="num">{a.cost > 0 ? `${crc(assetPerMonth(a))}/mo` : <span className="muted">-</span>}</b>
             </button>

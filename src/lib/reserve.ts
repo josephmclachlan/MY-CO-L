@@ -6,8 +6,15 @@
 // equipment bought without electronic invoices is a question for the accountant (TAX CALENDAR lists it).
 //
 // Saved as one settings record (app_settings, id "reserve"). Pure functions, covered by reserve.test.ts.
+//
+// 8 Dec 2026: the starting costs come from Joseph's own build and lab-order sheets (src/data/costsheets.ts). A farm
+// that saved its list before then gets the sheet figures once, only on lines still at 0, plus the lines it lacks.
+
+import { SHEET_ASSETS, sheetCrc } from '../data/costsheets'
 
 export const RESERVE_ID = 'reserve'
+/** Bump when the sheet figures change, so saved lists take the new lines once. */
+export const SHEET_VERSION = 1
 
 export interface Asset {
   id: string
@@ -16,39 +23,27 @@ export interface Asset {
   cost: number
   /** Years it should last. */
   years: number
+  /** Where the cost came from (the sheet lines). */
+  note?: string
 }
 export interface Reserve {
   assets: Asset[]
   /** Colones already set aside. */
   saved: number
+  /** Which version of Joseph's cost sheets this list has taken in. */
+  sheet?: number
 }
 
-const A = (id: string, label: string, years: number): Asset => ({ id, label, cost: 0, years })
-/** Names from the farm's equipment list. Costs are typed by Joseph. Lives are GUESSES to start from. */
-export const STARTER_ASSETS: Asset[] = [
-  A('ac', 'MINI-SPLIT AIR CONDITIONERS (ALL)', 8),
-  A('humidifier', 'ULTRASONIC HUMIDIFIER', 4),
-  A('steam', 'STEAM BOX, CART AND BOILER', 10),
-  A('autoclave', 'ALL AMERICAN 75X STERILIZER', 15),
-  A('cookers', 'MEGACHEF COOKERS (ALL)', 4),
-  A('hepa', 'HEPA UNIT AND FILTERS', 8),
-  A('fans', 'FANS AND CO2 CONTROLLERS', 5),
-  A('fridges', 'FRIDGES', 8),
-  A('generator', 'GENERATOR', 10),
-  A('water', 'WATER TREATMENT (FILTERS, UV, RO)', 8),
-  A('racks', 'SHELVING AND CARTS', 12),
-  A('sensors', 'SENSORS, TABLET AND COMPUTER', 4),
-  A('tools', 'SCALES, SEALER, LAB TOOLS', 5),
-  A('rooms', 'CONTAINERS: DOORS, SEALS, FLOORS, INSULATION', 15),
-]
-export const DEFAULT_RESERVE: Reserve = { assets: STARTER_ASSETS.map((a) => ({ ...a })), saved: 0 }
+/** Joseph's equipment, priced from his build and lab-order sheets. Lives are GUESSES to start from. */
+export const STARTER_ASSETS: Asset[] = SHEET_ASSETS.map((a) => ({ id: a.id, label: a.label, cost: sheetCrc(a), years: a.years, note: a.note }))
+export const DEFAULT_RESERVE: Reserve = { assets: STARTER_ASSETS.map((a) => ({ ...a })), saved: 0, sheet: SHEET_VERSION }
 
-const clean = (s: unknown) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 60) : '')
+const clean = (s: unknown, max = 60) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().toUpperCase().slice(0, max) : '')
 const pos = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : 0)
 
 export function mergeReserve(saved: unknown): Reserve {
-  const s = (saved && typeof saved === 'object' ? saved : {}) as { assets?: unknown; saved?: unknown }
-  if (!Array.isArray(s.assets)) return { assets: STARTER_ASSETS.map((a) => ({ ...a })), saved: Math.round(pos(s.saved, 1e11)) }
+  const s = (saved && typeof saved === 'object' ? saved : {}) as { assets?: unknown; saved?: unknown; sheet?: unknown }
+  if (!Array.isArray(s.assets)) return { assets: STARTER_ASSETS.map((a) => ({ ...a })), saved: Math.round(pos(s.saved, 1e11)), sheet: SHEET_VERSION }
   const seen = new Set<string>()
   const assets: Asset[] = []
   for (const x of s.assets) {
@@ -57,9 +52,20 @@ export function mergeReserve(saved: unknown): Reserve {
     const label = clean(o.label)
     if (typeof o.id !== 'string' || !o.id || seen.has(o.id) || !label) continue
     seen.add(o.id)
-    assets.push({ id: o.id, label, cost: Math.round(pos(o.cost, 1e11)), years: Math.min(50, Math.max(0.5, pos(o.years, 50) || 5)) })
+    const note = typeof o.note === 'string' ? clean(o.note, 160) : ''
+    assets.push({ id: o.id, label, cost: Math.round(pos(o.cost, 1e11)), years: Math.min(50, Math.max(0.5, pos(o.years, 50) || 5)), ...(note ? { note } : {}) })
   }
-  return { assets, saved: Math.round(pos(s.saved, 1e11)) }
+  const sheet = typeof s.sheet === 'number' ? s.sheet : 0
+  // A list started from the starter names, saved before the sheet figures existed: take them in once. A line with a
+  // cost already typed is kept as it is; a line removed after this stays removed (the version is saved with it).
+  if (sheet < SHEET_VERSION && assets.some((a) => STARTER_ASSETS.some((x) => x.id === a.id))) {
+    for (let k = 0; k < assets.length; k++) {
+      const x = STARTER_ASSETS.find((y) => y.id === assets[k].id)
+      if (x && !(assets[k].cost > 0)) assets[k] = { ...assets[k], label: x.label, cost: x.cost, years: x.years, note: x.note }
+    }
+    for (const x of STARTER_ASSETS) if (!seen.has(x.id)) assets.push({ ...x })
+  }
+  return { assets, saved: Math.round(pos(s.saved, 1e11)), sheet: Math.max(sheet, SHEET_VERSION) }
 }
 
 /** Colones a month to set aside for one item: its replacement cost spread evenly over its life. */

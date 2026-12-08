@@ -1,14 +1,44 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_RESERVE, assetPerMonth, mergeReserve, newAsset, reserveTotals } from './reserve'
+import { SHEET_ASSETS, sheetCrc } from '../data/costsheets'
+import { DEFAULT_RESERVE, SHEET_VERSION, STARTER_ASSETS, assetPerMonth, mergeReserve, newAsset, reserveTotals } from './reserve'
 
 describe('replacement fund', () => {
-  it('starts with names and guessed lives, no costs', () => {
+  it("starts from Joseph's build and lab-order sheets, US$ at ₡510", () => {
     const t = reserveTotals(DEFAULT_RESERVE, 563)
-    expect(t).toMatchObject({ replace: 0, perMonth: 0, perBlock: 0, unpriced: DEFAULT_RESERVE.assets.length })
+    // US$86,684.81 of equipment on the sheets (water treatment is not on them yet).
+    const usd = SHEET_ASSETS.reduce((n, a) => n + a.usd, 0)
+    expect(usd).toBeCloseTo(86684.81, 2)
+    expect(t.replace).toBe(SHEET_ASSETS.reduce((n, a) => n + sheetCrc(a), 0))
+    expect(t.replace).toBeGreaterThan(44_000_000)
+    expect(t.unpriced).toBe(1) // water treatment
+    // About ₡370,000 a month at the guessed lives.
+    expect(t.perMonth).toBeGreaterThan(360_000)
+    expect(t.perMonth).toBeLessThan(380_000)
+    // The air conditioners: US$6,411.06 = ₡3,270,000, over 8 years = ₡34,062.50 a month.
+    const ac = DEFAULT_RESERVE.assets.find((a) => a.id === 'ac')!
+    expect(ac.cost).toBe(3_270_000)
+    expect(assetPerMonth(ac)).toBeCloseTo(34062.5, 2)
+    expect(ac.note).toMatch(/BUILD SHEET/)
+    // Nothing personal on the list.
+    expect(SHEET_ASSETS.some((a) => /LAPTOP|CHILD|SUPPORT|TUITION/.test(a.label + a.note))).toBe(false)
+  })
+  it('a list saved before the sheets takes the sheet costs once, keeping typed costs', () => {
+    const old = { assets: [{ id: 'ac', label: 'MINI-SPLIT AIR CONDITIONERS (ALL)', cost: 2_000_000, years: 6 }, { id: 'humidifier', label: 'ULTRASONIC HUMIDIFIER', cost: 0, years: 4 }, { id: 'mine', label: 'DEHYDRATOR', cost: 500_000, years: 5 }], saved: 7 }
+    const r = mergeReserve(old)
+    expect(r.sheet).toBe(SHEET_VERSION)
+    expect(r.assets.find((a) => a.id === 'ac')).toMatchObject({ cost: 2_000_000, years: 6 })
+    expect(r.assets.find((a) => a.id === 'humidifier')).toMatchObject({ cost: 1_595_000, label: 'HUMIDIFIER (TAC XL MISTING SYSTEM)' })
+    expect(r.assets.find((a) => a.id === 'mine')?.cost).toBe(500_000)
+    expect(r.assets.length).toBe(STARTER_ASSETS.length + 1)
+    // Saved again with the version: a removed line stays removed.
+    const again = mergeReserve({ ...r, assets: r.assets.filter((a) => a.id !== 'market') })
+    expect(again.assets.some((a) => a.id === 'market')).toBe(false)
+    // A list with none of the starter lines is left alone.
+    expect(mergeReserve({ assets: [{ id: 'x', label: 'x', cost: 1, years: 1 }] }).assets.length).toBe(1)
   })
   it('replacement cost spread over the life, per month and per block', () => {
     // 2,400,000 over 8 years = 300,000 a year = 25,000 a month. 600,000 over 4 years = 12,500 a month.
-    const r = mergeReserve({ assets: [{ id: 'ac', label: 'ac', cost: 2_400_000, years: 8 }, { id: 'h', label: 'humidifier', cost: 600_000, years: 4 }], saved: 100000 })
+    const r = mergeReserve({ assets: [{ id: 'ac', label: 'ac', cost: 2_400_000, years: 8 }, { id: 'h', label: 'humidifier', cost: 600_000, years: 4 }], saved: 100000, sheet: SHEET_VERSION })
     expect(assetPerMonth(r.assets[0])).toBe(25000)
     const t = reserveTotals(r, 130 * (52 / 12))
     expect(t.perMonth).toBe(37500)

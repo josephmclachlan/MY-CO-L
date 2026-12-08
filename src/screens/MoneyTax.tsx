@@ -431,7 +431,7 @@ export function ReserveTab({ say }: { say: Say }) {
       <div className="ck-box">
         <div className="section-title">REPLACEMENT FUND // SAVE NOW TO REPLACE EQUIPMENT WHEN IT WEARS OUT</div>
         <div className="dim tiny">
-          TYPE WHAT EACH ITEM WOULD COST TO REPLACE TODAY AND HOW MANY YEARS IT SHOULD LAST. THE COST IS SPREAD EVENLY OVER ITS LIFE. THIS IS A SAVINGS PLAN, NOT TAX DEPRECIATION: IT NEEDS NO INVOICES. THE YEARS ARE GUESSES TO START FROM; SALT AIR SHORTENS THEM. <Guess />
+          WHAT EACH ITEM WOULD COST TO REPLACE TODAY AND HOW MANY YEARS IT SHOULD LAST. THE COSTS START FROM YOUR BUILD AND LAB-ORDER SHEETS (US$ AT ₡510); TYPE OVER ANY OF THEM. THE COST IS SPREAD EVENLY OVER ITS LIFE. THIS IS A SAVINGS PLAN, NOT TAX DEPRECIATION: IT NEEDS NO INVOICES. THE YEARS ARE GUESSES TO START FROM; SALT AIR SHORTENS THEM. <Guess />
         </div>
         <div className="rc-wrap">
           <table className="lg-table rc-table">
@@ -439,7 +439,7 @@ export function ReserveTab({ say }: { say: Say }) {
             <tbody>
               {r.assets.map((a) => (
                 <tr key={a.id}>
-                  <td><Cell text wide value={a.label} label="Item name" onSave={(v) => v && setAsset(a.id, { label: v }, 'ITEM RENAMED')} /></td>
+                  <td><Cell text wide value={a.label} label="Item name" onSave={(v) => v && setAsset(a.id, { label: v }, 'ITEM RENAMED')} />{a.note && <div className="dim tiny">{a.note}</div>}</td>
                   <td><Cell value={a.cost ? String(a.cost) : ''} label={`${a.label} cost to replace`} onSave={(v) => setAsset(a.id, { cost: Math.max(0, num(v) ?? 0) }, `${a.label} SAVED`)} /></td>
                   <td><Cell value={String(a.years)} label={`${a.label} years`} onSave={(v) => (num(v) ?? 0) > 0 && setAsset(a.id, { years: num(v) as number }, `${a.label} SAVED`)} /></td>
                   <td>{a.cost > 0 ? fmtCrc(assetPerMonth(a)) : <span className="dim">TYPE THE COST</span>}</td>
@@ -473,7 +473,7 @@ export function ReserveTab({ say }: { say: Say }) {
         <button type="button" className="btn on" disabled={perBlock === null || perBlock <= 0 || inUse} onClick={() => void run(`WEAR SET TO ${fmtCrc(perBlock ?? 0)} A BLOCK`, async () => { await saveRates(store, rt, { wearOn: true, wearPerBlock: perBlock }) })}>
           {inUse ? 'THE COST OF A BLOCK ALREADY USES THIS FIGURE' : 'USE THIS AS WEAR IN THE COST OF A BLOCK'}
         </button>
-        <div className="dim tiny">THAT PUTS THE FUND INTO COST OF GOODS, THE BLOCK COST SHEET, WHAT-IF AND THE HOUSEHOLD BUDGET, SO EVERY BLOCK CARRIES ITS SHARE. IF BAGS A WEEK CHANGE A LOT, COME BACK AND PRESS IT AGAIN.</div>
+        <div className="dim tiny">THAT PUTS THE FUND INTO COST OF GOODS AND THE BLOCK COST SHEET, SO EVERY BLOCK CARRIES ITS SHARE. IF BAGS A WEEK CHANGE A LOT, COME BACK AND PRESS IT AGAIN. WHAT-IF AND THE HOUSEHOLD BUDGET ALWAYS COUNT THE FUND AS A FIXED COST A MONTH (THEN WEAR IS LEFT OUT THERE, SO IT IS NOT COUNTED TWICE).</div>
         <div className="ck-fields ck-quick">
           <label className="ck-field">
             <span>₡ ALREADY SAVED IN THE FUND</span>

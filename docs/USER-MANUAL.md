@@ -953,10 +953,10 @@ This screen is split over three decks. Each station shows only its own tabs. Typ
 - **SALES TRENDS**: Which species and buyers are rising or falling.
 - **WASTE LOG**: Mushrooms dried, donated, composted or thrown out, and free SAMPLES given to win a buyer. Samples are counted on their own, not against the waste line.
 - **TRACE + RECALL**: Type a lot to see its whole chain and every buyer who got it. Type a supplier batch number (from a sack of pellets or grain, or a box of bags) to see every lot it went into and every buyer.
-- **WHAT-IF PLANNER**: Change bags, price, blocks lost or costs and see profit and the break-even point. The INCOME GOAL box works back from what you want in hand to bags a week.
+- **WHAT-IF PLANNER**: Change bags, price, blocks lost or costs and see profit and the break-even point. The EVERY COST COUNTED box shows what each bag leaves after its supplies and power, and the fixed costs a month (the part of the ICE bill that stays, the REPLACEMENT FUND and farm overheads). The INCOME GOAL box works back from what you want in hand to bags a week, with all of those counted.
 - **HOUSEHOLD BUDGET**: What your household needs each month, in three scenarios side by side. The app adds your CCSS and income tax and shows the bags a week, kilos to sell and steam carts for each one.
 - **TAX CALENDAR**: Every return due to Hacienda and every permit or renewal you add, with the due day. Tap a line to see what to have ready, what filing late costs, and to mark it filed. A return is due even when there is nothing to pay. The IVA box shows the IVA charged on sales, the IVA paid on purchases and what to set aside for the four-month return.
-- **REPLACEMENT FUND**: Your equipment, what each item costs to replace and how long it lasts. It shows what to set aside each month and for each block.
+- **REPLACEMENT FUND**: Your equipment, what each item costs to replace and how long it lasts. The costs start from your build and lab-order sheets (US$ at ₡510); type over any of them. It shows what to set aside each month and for each block. WHAT-IF and HOUSEHOLD BUDGET count it as a fixed cost a month.
 - **TRIP LOG (KM)**: Kilometres driven for the farm. It shows what delivery costs for each kilo sold.
 - **PAYMENT SOURCES**: Money in by how buyers paid: cash, SINPE, card or transfer. Each month as a bar split by method, and a VARIANCE table of this month against the average month before. The SALES PAID BY bar on this tab, PROFIT AND LOSS, 12-MONTH CASH FLOW, SALES TRENDS and RECEIPTS shows only the methods you pick (costs stay whole). Taxes always count every sale.
 - **GUESSES**: The figures the app guessed (age bands, how much power grows with bags, and so on) for you to check.
@@ -996,7 +996,7 @@ Anything overdue or due within 21 days shows in REMINDERS (1.2) and on the BURSA
 This is a savings plan, not tax depreciation, so it needs no invoices.
 
 1. Open REPLACEMENT FUND (6.11).
-2. Type what each item would cost to replace today, and the years it should last.
+2. Check what each item would cost to replace today (the sheet figures to start), and the years it should last.
 3. Press USE THIS AS WEAR IN THE COST OF A BLOCK.
 4. Move the monthly amount into its own account after each month-end.
 
