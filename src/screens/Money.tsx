@@ -17,6 +17,7 @@ import { useFxSync } from '../store/useFx'
 import { useRates } from '../store/useRates'
 import { useRecords } from '../store/useRecords'
 import { useBatchDb, useTraceDb } from '../store/useTrace'
+import { roomName } from '../lib/roomMoves'
 import { CHANNELS, FRESH_SPECIES } from '../data/ledger'
 import { STATION } from '../data/farm'
 import { averageSplit, usePlan } from '../data/cropplan'
@@ -1214,7 +1215,7 @@ function TraceTab({ d, x, set, say }: { d: MoneyData; x: MoneyState; set: SetMon
           {traced.map((t) => (
             <div key={t.lot.id} className="mn-chain">
               <Step k="LOT">{t.lot.lot_code} // {sp(t.lot.species_key)} // {t.lot.bag_count} BLOCKS // KNOCKED {t.lot.knock_date} // {t.lot.status.toUpperCase()}</Step>
-              <Step k="ROOM">{t.room ? t.room.toUpperCase() : 'NOT RECORDED'}{t.lot.cart ? ` // CART ${t.lot.cart}` : ''}{t.lot.knocked_by ? ` // KNOCKED BY ${t.lot.knocked_by}` : ''}</Step>
+              <Step k="ROOMS">{t.trail.map((x) => `${roomName(x.room)} FROM ${x.from}`).join(' > ')}{t.lot.cart ? ` // CART ${t.lot.cart}` : ''}{t.lot.knocked_by ? ` // KNOCKED BY ${t.lot.knocked_by}` : ''}</Step>
               <Step k="COOK">{t.cook ? `${(t.cook.unit_label ?? t.cook.kind).toUpperCase()} // ${(t.cook.started_at ?? '').slice(0, 10) || 'NO START'} // ${t.cook.result.toUpperCase()}${t.cook.max_temp_f ? ` // MAX ${t.cook.max_temp_f}°F` : ''}` : 'NOT LINKED'}</Step>
               <Step k="SPAWN">{t.grain ? `${t.grain.generation} ${t.grain.label ?? ''} // ${t.grain.inoculated_on} // ${t.grain.status.toUpperCase()}` : sourceLabel(t.lot.spawn_source) ? `${isBoughtSource(t.lot.spawn_source) ? 'BOUGHT' : 'MADE HERE'} // ${sourceLabel(t.lot.spawn_source)}` : 'NOT LINKED'}</Step>
               {t.master && <Step k="MASTER">{`G1 ${t.master.label ?? ''} // ${t.master.inoculated_on}`}</Step>}

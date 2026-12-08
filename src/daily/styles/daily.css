@@ -4067,3 +4067,104 @@ html.glove .dly .d-row {
 @media (max-width: 1180px) {
   .dly:not(.phone) .d-grid.kpi { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 }
+
+/* Rooms plan: carts and lots drawn in their rooms; drag one to another room to move it. */
+.dly .d-plan .tok {
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.dly .d-plan .tok rect {
+  fill: var(--d-surface);
+  stroke: #15803d;
+  stroke-width: 1.4;
+}
+.dly .d-plan .tok text {
+  font-family: var(--d-num);
+  font-size: 10px;
+  font-weight: 600;
+  fill: #14532d;
+  pointer-events: none;
+}
+.dly .d-plan .tok:hover rect,
+.dly .d-plan .tok:focus-visible rect {
+  fill: #dcfce7;
+}
+.dly .d-plan .tok:focus-visible rect {
+  stroke-width: 2.4;
+}
+.dly .d-plan .tok.armed rect,
+.dly .d-plan .tok.ghost rect {
+  fill: #15803d;
+}
+.dly .d-plan .tok.armed text,
+.dly .d-plan .tok.ghost text {
+  fill: #fff;
+}
+.dly .d-plan .tok.more rect {
+  stroke-dasharray: 3 2;
+}
+.dly .d-plan .tok.ghost {
+  pointer-events: none;
+  opacity: 0.9;
+}
+.dly .d-plan.dragging,
+.dly .d-plan.dragging .tok {
+  cursor: grabbing;
+}
+.dly .d-plan .room.drop .wall {
+  fill: #dcfce7;
+  fill-opacity: 0.8;
+  stroke: #15803d;
+  stroke-width: 3;
+  stroke-dasharray: 8 4;
+}
+.dly .d-plan .room.nodrop .wall {
+  stroke: var(--d-alarm);
+  stroke-width: 3;
+}
+@media (max-width: 700px) {
+  .dly .d-plan .tok text {
+    font-size: 13px;
+  }
+}
+.dly .d-movegrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+}
+.dly .d-moveroom {
+  display: grid;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--d-line-strong);
+  border-radius: 10px;
+  background: var(--d-surface);
+  color: var(--d-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.dly .d-moveroom small {
+  font-weight: 400;
+  color: var(--d-muted);
+  font-size: 12px;
+}
+.dly .d-moveroom:hover:not(:disabled) {
+  border-color: var(--d-sec);
+}
+.dly .d-moveroom.on {
+  background: var(--d-sec);
+  border-color: var(--d-sec);
+  color: #fff;
+}
+.dly .d-moveroom:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dly .d-plan {
+  -webkit-user-select: none;
+  user-select: none;
+}

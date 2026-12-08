@@ -1,12 +1,18 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { usePower } from '../../power/PowerContext'
 import { allCircuits, OUTLET_ROOM, type RoomId } from '../../data/power'
 import { ROOMS, roomAlarms, roomById, type Room } from '../../data/rooms'
 import { GLYPHS } from '../../data/planGlyphs'
 import { itemWatts } from '../../lib/power'
 import { PLACES } from '../../lib/sensors'
-import { useCargo } from '../../store/useCargo'
 import { fmtQty } from '../../lib/cargo'
+import { useMover, useMoverData, subjectKey, type Mover, type MoverData, type Subject } from '../../store/useMover'
+import { cartsInRoom, LOT_ROOMS, planTokens, roomLog, roomName, stockInRoom, TOKEN_H, type PlanToken } from '../../lib/roomMoves'
+import { usePlanDrag } from '../../components/usePlanDrag'
+import { useToast } from '../ui/toast'
+import { sectionById } from '../nav/dailyMap'
+import { FormFrame, getInitials } from '../forms/frame'
+import { TextField, Toggle, dayShort } from '../ui/kit'
 import type { Farm } from '../data'
 import { useNav } from '../nav/route'
 import { Attn, Btn, Card, FilterChips, usePhone } from '../ui/kit'
@@ -39,6 +45,8 @@ export function RoomsPlan({ f }: { f: Farm }) {
   const room = roomById(sel) ?? ROOMS[0]
   const gen = p.state.source === 'generator'
   const dark = ROOMS.filter((r) => roomAlarms(r, p.on).length > 0)
+  const d = useMoverData()
+  const mover = useMover(d)
   return (
     <Page title="Rooms plan" sub="The farm drawn to scale, with each machine lit when its breaker is on. Tap a room for its set points, climate, machines and stock." actions={<Btn kind="outline" onClick={() => nav.go('grid')}>Power</Btn>}>
       {dark.map((r) => (
@@ -54,24 +62,40 @@ export function RoomsPlan({ f }: { f: Farm }) {
       )}
       <div className="d-planwrap">
         <Card flush>
-          <Plan sel={sel} onPick={pick} warnsOf={warnsOf} />
+          <Plan sel={sel} onPick={pick} warnsOf={warnsOf} d={d} mover={mover} />
           <p className="small muted" style={{ padding: '0 16px 12px', margin: 0 }}>
-            {gen ? 'On the generator. ' : ''}Fruiting sits on top of incubation; it is drawn beside it so both show. Filled shapes are machines that are on. North is to the right.
+            {gen ? 'On the generator. ' : ''}Fruiting sits on top of incubation; it is drawn beside it so both show. Filled shapes are machines that are on. North is to the right. The small labels are carts and lots: drag one to another room to move it, or tap it. They are symbols, not to scale.
           </p>
         </Card>
-        <RoomPanel room={room} f={f} warns={warnsOf(room)} onStock={() => nav.go('manifest')} />
+        <RoomPanel room={room} f={f} warns={warnsOf(room)} onStock={() => nav.go('manifest')} d={d} mover={mover} />
       </div>
+      {mover.info && <MoveSheet mover={mover} onClose={mover.cancel} />}
     </Page>
   )
 }
 
-function Plan({ sel, onPick, warnsOf }: { sel: RoomId; onPick: (r: RoomId) => void; warnsOf: (r: Room) => string[] }) {
+const subjectOf = (t: PlanToken): Subject => (t.kind === 'cart' ? { kind: 'cart', cart: t.ref, from: t.room } : { kind: 'lot', lotId: t.ref })
+const where = (id: string | null) => (id === 'outside' ? 'Outside' : plain(roomName(id)))
+
+function Plan({ sel, onPick, warnsOf, d, mover }: { sel: RoomId; onPick: (r: RoomId) => void; warnsOf: (r: Room) => string[]; d: MoverData; mover: Mover }) {
   const { reading, on, config } = usePower()
+  const svg = useRef<SVGSVGElement | null>(null)
+  const tokens = planTokens(d.live)
+  const armed = mover.subject ? subjectKey(mover.subject) : null
+  const tap = (t: PlanToken) => {
+    onPick(t.room as RoomId)
+    if (!t.more) mover.arm(subjectOf(t))
+  }
+  const { drag, down, svgProps } = usePlanDrag(svg, tap, (t, room) => {
+    if (t.more) return
+    onPick(t.room as RoomId)
+    mover.arm(subjectOf(t), room)
+  })
   const owner = new Map<string, string>()
   for (const c of allCircuits(config.heater)) for (const i of c.items) owner.set(i.id, c.id)
   const lit = (item: string) => on.has(owner.get(item) ?? '')
   return (
-    <svg viewBox="40 20 760 650" className="d-plan" role="img" aria-label="Plan of the farm, with the load in each room">
+    <svg ref={svg} viewBox="40 20 760 650" className={`d-plan${drag ? ' dragging' : ''}`} role="img" aria-label="Plan of the farm, with the load in each room. Carts and lots are drawn in their rooms; drag one to another room to move it." {...svgProps}>
       <g className="detail">
         <rect x={64} y={48} width={64} height={64} className="rack" />
         <rect x={132} y={140} width={36} height={38} className="rack" />
@@ -123,8 +147,9 @@ function Plan({ sel, onPick, warnsOf }: { sel: RoomId; onPick: (r: RoomId) => vo
       {ROOMS.map((r) => {
         const { x, y, w, h } = r.rect
         const bad = warnsOf(r).length > 0
+        const drop = drag ? (drag.over === r.id ? (LOT_ROOMS.includes(r.id) && r.id !== drag.token.room ? ' drop' : ' nodrop') : '') : ''
         return (
-          <g key={r.id} className={`room${r.id === 'outside' ? ' open' : ''}${sel === r.id ? ' sel' : ''}${bad ? ' bad' : ''}`} onClick={() => onPick(r.id)} role="button" tabIndex={0} aria-label={`${roomWord(r)}, ${kW(reading.rooms[r.id])}`} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick(r.id))}>
+          <g key={r.id} className={`room${r.id === 'outside' ? ' open' : ''}${sel === r.id ? ' sel' : ''}${bad ? ' bad' : ''}${drop}`} onClick={() => onPick(r.id)} role="button" tabIndex={0} aria-label={`${roomWord(r)}, ${kW(reading.rooms[r.id])}`} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick(r.id))}>
             <rect x={x} y={y} width={w} height={h} className="wall" />
           </g>
         )
@@ -166,6 +191,22 @@ function Plan({ sel, onPick, warnsOf }: { sel: RoomId; onPick: (r: RoomId) => vo
           )
         })}
       </g>
+      <g className="tokens">
+        {tokens.map((t) => (
+          <g key={t.key} className={`tok${!t.more && armed === subjectKey(subjectOf(t)) ? ' armed' : ''}${t.more ? ' more' : ''}`} onPointerDown={down(t)} role="button" tabIndex={0} aria-label={t.more ? `${t.more} more in ${where(t.room)}` : `${t.kind === 'cart' ? 'Cart' : 'Lot'} ${t.text}, ${t.blocks} blocks, in ${where(t.room)}. Drag it to a room, or press Enter to move it.`} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), tap(t))}>
+            <rect x={t.x} y={t.y} width={t.w} height={t.h} rx={4} />
+            <text x={t.x + t.w / 2} y={t.y + TOKEN_H / 2 + 3.5} textLength={t.text.length > 6 ? t.w - 6 : undefined} lengthAdjust="spacingAndGlyphs">
+              {t.text}
+            </text>
+          </g>
+        ))}
+        {drag && (
+          <g className="tok ghost" aria-hidden>
+            <rect x={drag.x - drag.token.w / 2} y={drag.y - drag.token.h / 2} width={drag.token.w} height={drag.token.h} rx={4} />
+            <text x={drag.x} y={drag.y + 3.5}>{drag.token.text}</text>
+          </g>
+        )}
+      </g>
       <text x={790} y={330} className="tag end">
         N ›
       </text>
@@ -173,16 +214,13 @@ function Plan({ sel, onPick, warnsOf }: { sel: RoomId; onPick: (r: RoomId) => vo
   )
 }
 
-function RoomPanel({ room, f, warns, onStock }: { room: Room; f: Farm; warns: string[]; onStock: () => void }) {
+function RoomPanel({ room, f, warns, onStock, d, mover }: { room: Room; f: Farm; warns: string[]; onStock: () => void; d: MoverData; mover: Mover }) {
   const { config, on, reading } = usePower()
-  const { rows } = useCargo()
   const circuits = allCircuits(config.heater)
   const items = circuits.flatMap((c) => c.items.filter((i) => i.room === room.id).map((i) => ({ i, c })))
   const feeds = circuits.filter((c) => c.items.some((i) => i.room === room.id) || OUTLET_ROOM[c.id] === room.id)
   const places = PLACES.filter((x) => x.room === room.id && x.id !== 'outside')
   const now = f.sens.board.filter((b) => places.some((x) => x.id === b.place) && b.last !== null)
-  const stock = rows.filter((r) => r.item.room === room.id)
-  const low = stock.filter((r) => r.state === 'LOW' || r.state === 'OUT')
   return (
     <div className="d-roompanel">
       <Card title={roomWord(room)} right={<b className="num">{W(reading.rooms[room.id])}</b>}>
@@ -237,17 +275,157 @@ function RoomPanel({ room, f, warns, onStock }: { room: Room; f: Farm; warns: st
         </div>
         {feeds.some((c) => c.items.some((i) => i.room !== room.id)) && <p className="small muted">Some breakers also feed other rooms. Switching one here switches the whole breaker.</p>}
       </Card>
+      <RoomThings room={room.id} d={d} mover={mover} onStock={onStock} />
+    </div>
+  )
+}
+
+const n1 = (n: number) => fmtQty(Math.round(n * 1000) / 1000)
+
+/** Carts and lots in the room, the stock kept here (and where else it sits), and what moved in or out lately. */
+function RoomThings({ room, d, mover, onStock }: { room: RoomId; d: MoverData; mover: Mover; onStock: () => void }) {
+  const [more, setMore] = useState(false)
+  const carts = LOT_ROOMS.includes(room) ? cartsInRoom(d.live, room) : []
+  const stock = stockInRoom(d.items, d.moves, room)
+  const counted = new Set(d.moves.map((m) => m.item_id))
+  const all = roomLog(d.log, room, 999)
+  const log = all.slice(0, more ? 40 : 5)
+  const blocks = carts.reduce((n, c) => n + c.blocks, 0)
+  const arm = (s: Subject) => mover.arm(s)
+  return (
+    <>
+      {LOT_ROOMS.includes(room) && (
+        <Card title={`Carts and lots (${blocks} blocks)`}>
+          {carts.length === 0 ? (
+            <p className="small muted">No live blocks in this room.</p>
+          ) : (
+            <div className="d-brkitems">
+              {carts.flatMap((c) =>
+                c.cart
+                  ? [
+                      <div key={`c${c.cart}`} className="it">
+                        <span>
+                          <b>Cart {c.cart}</b>
+                          <small>
+                            {c.lots.map((l) => l.lot.lot_code).join(', ')} · {c.blocks} blocks
+                            {c.rooms.length > 1 ? ` · rest of the cart in ${c.rooms.filter((r) => r !== room).map(where).join(', ').toLowerCase()}` : ''}
+                          </small>
+                        </span>
+                        <Btn sm kind="outline" onClick={() => arm({ kind: 'cart', cart: c.cart!, from: room })}>Move</Btn>
+                      </div>,
+                    ]
+                  : c.lots.map((l) => (
+                      <div key={l.lot.id} className="it">
+                        <span>
+                          <b>{l.lot.lot_code}</b>
+                          <small>No cart · {l.blocks} blocks · {l.lot.status === 'incubating' ? 'incubating' : 'fruiting'}</small>
+                        </span>
+                        <Btn sm kind="outline" onClick={() => arm({ kind: 'lot', lotId: l.lot.id })}>Move</Btn>
+                      </div>
+                    )),
+              )}
+            </div>
+          )}
+        </Card>
+      )}
       <Card title="Stock kept here" right={<Btn sm kind="quiet" onClick={onStock}>Supplies</Btn>}>
         {stock.length === 0 ? (
-          <p className="small muted">No supplies are set to this room. Pick a room on each item in Supplies.</p>
+          <p className="small muted">No supplies are kept here. Move some here from another room, or pick a room on an item in Supplies.</p>
         ) : (
-          <div className="d-kv">
+          <div className="d-brkitems">
             {stock.map((r) => (
-              <Kv key={r.item.id} k={r.item.name} v={<span style={{ color: low.includes(r) ? '#B4530A' : undefined }}>{r.counted ? `${fmtQty(r.onHand)} ${r.item.unit}` : 'Not counted'}{low.includes(r) ? `, ${r.state === 'OUT' ? 'out' : 'low'}` : ''}</span>} />
+              <div key={r.item.id} className="it">
+                <span>
+                  <b>{r.item.name}</b>
+                  <small>
+                    {counted.has(r.item.id) ? `${n1(r.qty)} ${r.item.unit} here` : 'Not counted'}
+                    {r.home ? '' : ' · kept elsewhere, some moved here'}
+                    {r.elsewhere.length > 0 ? ` · also ${r.elsewhere.map((e) => `${n1(e.qty)} in ${where(e.room).toLowerCase()}`).join(', ')}` : ''}
+                  </small>
+                </span>
+                <Btn sm kind="outline" disabled={!(r.qty > 0)} onClick={() => arm({ kind: 'stock', itemId: r.item.id, from: room })}>Move</Btn>
+              </div>
             ))}
           </div>
         )}
       </Card>
-    </div>
+      <Card title="Moved in and out">
+        {log.length === 0 ? (
+          <p className="small muted">Nothing has moved in or out yet.</p>
+        ) : (
+          <div className="d-kv">
+            {log.map((l) => (
+              <Kv
+                key={l.id}
+                k={`${dayShort(l.day)} · ${l.to_room === room ? 'in from' : 'out to'} ${where(l.to_room === room ? l.from_room : l.to_room).toLowerCase()}`}
+                v={`${l.kind === 'cart' ? `Cart ${l.cart}, ` : ''}${l.kind === 'stock' ? l.label : l.label}${l.qty === null ? '' : ` · ${n1(Number(l.qty))} ${l.unit ?? ''}`}`}
+              />
+            ))}
+          </div>
+        )}
+        {all.length > 5 && (
+          <Btn sm kind="quiet" onClick={() => setMore(!more)}>
+            {more ? 'Show fewer' : `Show all ${all.length}`}
+          </Btn>
+        )}
+      </Card>
+    </>
+  )
+}
+
+/** The move: what, where to (one button per room), how much for stock, a note, then Move. One undo step. */
+function MoveSheet({ mover, onClose }: { mover: Mover; onClose: () => void }) {
+  const toast = useToast()
+  const i = mover.info!
+  const sec = sectionById('farm')
+  const go = async () => {
+    const msg = await mover.run(getInitials() || null)
+    if (msg) toast.saved(plain(msg))
+  }
+  return (
+    <FormFrame
+      title={`Move ${plain(i.title)}`}
+      section={sec}
+      onClose={onClose}
+      foot={
+        <Btn kind="primary" big block disabled={!mover.to || mover.busy} onClick={() => void go()}>
+          {mover.to ? `Move to ${where(mover.to).toLowerCase()}` : 'Pick a room'}
+        </Btn>
+      }
+    >
+      <div style={{ display: 'grid', gap: 14 }}>
+        <p className="small" style={{ margin: 0 }}>
+          {plain(i.what)}. Now in <b>{where(i.from).toLowerCase()}</b>.
+        </p>
+        <div>
+          <p className="small muted" style={{ margin: '0 0 6px' }}>Move to</p>
+          <div className="d-movegrid" role="radiogroup" aria-label="Move to">
+            {i.rooms.map((r) => (
+              <button key={r} type="button" role="radio" aria-checked={mover.to === r} disabled={r === i.from} className={`d-moveroom${mover.to === r ? ' on' : ''}`} onClick={() => mover.target(r)}>
+                {where(r)}
+                {r === i.from && <small>here now</small>}
+              </button>
+            ))}
+          </div>
+        </div>
+        {i.stock && (
+          <>
+            <Toggle on={mover.all} onChange={mover.setAll} label={`All of it (${n1(i.stock.total)} ${i.stock.item.unit})`} sub={mover.to ? `Keep it in ${where(mover.to).toLowerCase()} from now on: deliveries go there too.` : 'And keep it in the new room from now on.'} />
+            {!mover.all && <TextField label={`How much (${i.stock.item.unit}, up to ${n1(i.stock.here)})`} value={mover.qty} onChange={mover.setQty} decimal />}
+          </>
+        )}
+        <TextField label="Note (optional)" value={mover.notes} onChange={mover.setNotes} placeholder="Why it moved" />
+        {mover.warnings.map((w) => (
+          <p key={w} className="small" style={{ margin: 0, color: 'var(--d-soon)', fontWeight: 600 }}>
+            {plain(w)}
+          </p>
+        ))}
+        {mover.error && (
+          <p className="small" role="alert" style={{ margin: 0, color: 'var(--d-alarm)', fontWeight: 600 }}>
+            {plain(mover.error)}
+          </p>
+        )}
+      </div>
+    </FormFrame>
   )
 }

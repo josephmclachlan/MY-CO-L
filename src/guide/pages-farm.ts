@@ -476,7 +476,25 @@ export const FARM: GSection[] = [
     blocks: [
       {
         h: 'HOW TO USE IT',
-        steps: ['Tap a room on the plan, or in the list.', 'Under the plan you see that room\'s SET POINTS, EQUIPMENT, CIRCUITS and INVENTORY.', 'OPEN VITALS or OPEN CARGO jump to the power board or the stock list.'],
+        steps: ['Tap a room on the plan, or in the list.', 'Under the plan you see that room\'s SET POINTS, EQUIPMENT, CIRCUITS, CARTS AND LOTS, INVENTORY and MOVES IN AND OUT.', 'OPEN VITALS or OPEN CARGO jump to the power board or the stock list.'],
+      },
+      {
+        h: 'MOVE A CART, A LOT OR STOCK',
+        steps: [
+          'Carts (and lots on no cart) are drawn as small labels in their rooms. Drag one onto another room. Or tap it, then tap the room it goes to.',
+          'For stock, press MOVE beside the item in the room\'s INVENTORY, pick the room, and type how much. Tick ALL OF IT to move everything and keep it in the new room from now on.',
+          'Check the MOVE box under the plan: what, from, to, and any warning (a room over its spaces, a lot that starts fruiting). Press CONFIRM MOVE.',
+          'UNDO reverses the whole move in one step.',
+        ],
+      },
+      {
+        h: 'WHAT FOLLOWS A MOVE',
+        text: [
+          'A lot still incubating that goes into FRUITING starts fruiting that day: MISSION CONTROL shows its move as done and its harvest dates carry on. A fruiting lot taken out of the fruiting room keeps its stage.',
+          'Stock that moves keeps its count, weekly use and cost. Only where it sits changes. CARGO shows where each item sits. Deliveries, uses and counts land in the item\'s own room (HOME ROOM in CARGO); a use first comes out of that room, then from other rooms if it runs short.',
+          'Every move is written in the move log: each room lists what came in and went out, and TRACE shows every room a lot has been in. Moves made in MISSION CONTROL, by a first pick or by pins are written there too.',
+          'Cart labels are symbols, not to scale: the real cart size is not in your files.',
+        ],
       },
       { h: 'GOOD TO KNOW', text: ['Each room also shows its live climate and any alarm (from LIFE SUPPORT, 7.4). The plan is drawn from the real floor plan. Room names and some equipment placements are guesses until confirmed.'] },
     ],

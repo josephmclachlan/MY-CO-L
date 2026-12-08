@@ -9,15 +9,17 @@ import type { CookRun } from '../lib/cook'
 import type { LotLoss } from '../lib/hazard'
 import type { SubstrateMix } from '../lib/runs'
 import type { Item, Move } from '../lib/cargo'
+import { ROOM_MOVES, type RoomMove } from '../lib/roomMoves'
 
 export function useTraceDb(): TraceDb {
   const r = useRecords()
   const grains = useTable<GrainRun>('grain_runs')
   const cultures = useTable<Culture>('cultures')
   const losses = useTable<LotLoss>('lot_losses')
+  const roomMoves = useTable<RoomMove>(ROOM_MOVES)
   return useMemo(
-    () => ({ lots: r.lots as BlockLot[], cooks: r.cooks as CookRun[], grains, cultures, strains: r.strains as Strain[], harvests: r.harvests, losses }),
-    [r.lots, r.cooks, grains, cultures, r.strains, r.harvests, losses],
+    () => ({ lots: r.lots as BlockLot[], cooks: r.cooks as CookRun[], grains, cultures, strains: r.strains as Strain[], harvests: r.harvests, losses, roomMoves }),
+    [r.lots, r.cooks, grains, cultures, r.strains, r.harvests, losses, roomMoves],
   )
 }
 

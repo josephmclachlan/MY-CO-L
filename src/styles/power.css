@@ -765,3 +765,151 @@ rect.glyph.lit {
     font-size: 0.8em;
   }
 }
+
+/* ---------- moving carts, lots and stock between rooms (DECK PLAN) ---------- */
+.deck-token {
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.deck-token rect {
+  fill: var(--bg);
+  stroke: var(--fg);
+  stroke-width: 1.2;
+}
+.deck-token text {
+  fill: var(--fg);
+  font-size: 10px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.deck-token:hover rect,
+.deck-token:focus-visible rect {
+  fill: var(--fg-faint);
+}
+.deck-token.armed rect {
+  fill: var(--fg);
+}
+.deck-token.armed text {
+  fill: var(--bg);
+}
+.deck-token.more rect {
+  stroke-dasharray: 3 2;
+}
+.deck-token.ghost {
+  pointer-events: none;
+  opacity: 0.85;
+}
+.deck-token.ghost rect {
+  fill: var(--fg);
+}
+.deck-token.ghost text {
+  fill: var(--bg);
+}
+.deck-svg.dragging,
+.deck-svg.dragging .deck-token {
+  cursor: grabbing;
+}
+.deck-room.drop-ok .deck-hit {
+  fill: var(--fg-faint);
+  fill-opacity: 0.7;
+}
+.deck-room.drop-ok .deck-wall {
+  stroke-width: 4;
+  stroke-dasharray: 10 5;
+  animation: alarm-march 1s linear infinite;
+}
+.deck-room.drop-no .deck-wall {
+  stroke: var(--hazard);
+}
+@media (max-width: 700px) {
+  .deck-token text {
+    font-size: 13px;
+  }
+  .deck-token rect {
+    stroke-width: 2;
+  }
+}
+.mv-panel {
+  border: 1px solid var(--fg);
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  display: grid;
+  gap: 6px;
+}
+.mv-panel.done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mv-to {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.mv-to .btn.on {
+  background: var(--fg);
+  color: var(--bg);
+}
+.mv-to .btn:disabled {
+  opacity: 0.35;
+}
+.mv-qty {
+  display: grid;
+  gap: 6px;
+}
+.mv-n {
+  display: grid;
+  gap: 2px;
+  max-width: 260px;
+}
+.mv-note {
+  max-width: 100%;
+}
+.mv-inv {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+}
+.mv-list td,
+.mv-log td {
+  vertical-align: top;
+}
+.mv-list .btn {
+  padding: 2px 8px;
+}
+.deck-svg,
+.deck-token text {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mv-panel input:not([type='checkbox']) {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg-hi);
+  border: 1px solid var(--fg-dim);
+  padding: 5px 8px;
+  min-height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.mv-panel input:focus-visible {
+  outline: none;
+  border-color: var(--fg);
+  box-shadow: 0 0 0 1px var(--fg);
+}
+.mv-panel input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--fg);
+}
+@media (max-width: 700px) {
+  .mv-panel input:not([type='checkbox']) {
+    font-size: 16px;
+  }
+}

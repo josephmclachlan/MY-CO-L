@@ -10,6 +10,7 @@ import { suggestCode } from './mission'
 import { RATIO } from './xeno'
 import { planSplit, survivors, type FlushLog, type StrainTrial } from './records'
 import { todayIso, type BlockLot, type GrainRun, type LotStatus, type Strain } from './xeno'
+import { logLotRoom } from './roomMoves'
 
 const nowIso = () => new Date().toISOString()
 const cleanInitials = (s: string | null | undefined) => (s ?? '').trim().toUpperCase().slice(0, 4) || null
@@ -92,7 +93,10 @@ export async function harvestSession(store: Store, o: SessionIn): Promise<Harves
     if (r.lot.status === 'incubating') moved.push({ ...r.lot, status: 'fruiting', to_fruiting_on: r.lot.to_fruiting_on ?? o.day, room: 'fruiting' })
     out.push({ id: uuid(), block_lot_id: r.lot.id, harvested_on: o.day, flush: r.flush, kg: Math.round(r.kg * 1000) / 1000, grade: r.grade, initials: who, notes: null, created_at: nowIso() })
   }
-  if (moved.length) await store.put('block_lots', moved)
+  if (moved.length) {
+    await logLotRoom(store, rows.filter((r) => r.lot.status === 'incubating').map((r) => r.lot), 'fruiting', o.day, 'MOVED BY ITS FIRST PICK')
+    await store.put('block_lots', moved)
+  }
   await store.put('harvests', out)
   return out
 }
@@ -195,6 +199,9 @@ export async function bulkLots(store: Store, lots: BlockLot[], ch: BulkChange, l
     if (ch.trialId !== undefined) r.trial_id = ch.trialId || null
     return r
   })
+  // A change that puts lots in another room goes in the move log too (one line per lot that changed room).
+  const to = rows[0]?.room
+  if (to && rows.every((r) => r.room === to)) await logLotRoom(store, lots, to, day, 'CHANGED WITH OTHER LOTS')
   await store.put('block_lots', rows)
   return rows.length
 }
@@ -221,6 +228,7 @@ export async function setLotPlace(
     next.knock_core_c = p.knock_core_c === null ? null : Math.round(p.knock_core_c * 10) / 10
   }
   if (p.bag_batch !== undefined) next.bag_batch = cleanBatch(p.bag_batch)
+  if (p.room !== undefined && next.room && (lot.room ?? null) !== next.room) await logLotRoom(store, [lot], next.room, todayIso(), 'ROOM CHANGED ON THE LOT')
   await store.put('block_lots', next)
 }
 
@@ -232,7 +240,10 @@ export async function logPins(store: Store, lot: BlockLot, flush: number, day: s
     ? { ...have, pinned_on: day, notes: notes ?? have.notes }
     : { id: uuid(), block_lot_id: lot.id, flush, pinned_on: day, notes: notes ?? null, created_at: nowIso(), updated_at: nowIso() }
   await store.put('flush_log', row)
-  if (lot.status === 'incubating') await store.put('block_lots', { ...lot, status: 'fruiting', to_fruiting_on: lot.to_fruiting_on ?? day, room: 'fruiting' })
+  if (lot.status === 'incubating') {
+    await logLotRoom(store, [lot], 'fruiting', day, 'MOVED WHEN PINS SHOWED')
+    await store.put('block_lots', { ...lot, status: 'fruiting', to_fruiting_on: lot.to_fruiting_on ?? day, room: 'fruiting' })
+  }
   return row
 }
 
@@ -273,6 +284,7 @@ export async function dropExtras(store: Store, table: 'cultures' | 'grain_runs' 
 /** Move an incubating lot to the fruiting room on `day`. The day it first moved is kept if it already has one. */
 export async function moveToFruiting(store: Store, lot: BlockLot, day: string = todayIso()): Promise<BlockLot> {
   const next: BlockLot = { ...lot, status: 'fruiting', to_fruiting_on: lot.to_fruiting_on ?? day, room: 'fruiting' }
+  await logLotRoom(store, [lot], 'fruiting', day, 'MOVE TO FRUITING')
   await store.put('block_lots', next)
   return next
 }

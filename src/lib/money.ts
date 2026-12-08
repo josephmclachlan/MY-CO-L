@@ -10,6 +10,7 @@
 //     it shows as OWED, and that buyer is ON HOLD (no more deliveries) until it is paid;
 //   - mark any buyer whose share of sales passes the cap (Practice buyerCapPct, 30%: Joseph confirmed 6 Nov 2026).
 
+import { lotTrail, type RoomMove, type TrailStep } from './roomMoves'
 import type { Row } from './store'
 import type { Sale } from './trade'
 import type { EnergyBill, LabourEntry } from './ledger'
@@ -450,6 +451,8 @@ export interface TraceLot {
   culture: Culture | null
   strain: Strain | null
   room: string | null
+  /** Rooms the lot has been in, oldest first (from the room move log, 0023). */
+  trail: TrailStep[]
   harvests: { day: string; kg: number; flush: number }[]
   losses: number
 }
@@ -462,6 +465,8 @@ export interface TraceDb {
   strains: Strain[]
   harvests: { block_lot_id: string; harvested_on: string; kg: number; flush: number }[]
   losses: { block_lot_id: string; bag_count: number }[]
+  /** The room move log; empty when not loaded. */
+  roomMoves?: RoomMove[]
 }
 
 /** One lot's whole chain: cook run, grain bag, master, plate, strain, room, harvests. */
@@ -475,7 +480,7 @@ export function traceLot(lot: BlockLot, db: TraceDb): TraceLot {
   const strain = sid ? db.strains.find((s) => s.id === sid) ?? null : null
   const harvests = db.harvests.filter((h) => h.block_lot_id === lot.id).map((h) => ({ day: h.harvested_on, kg: n(h.kg), flush: n(h.flush) })).sort((a, b) => a.day.localeCompare(b.day))
   const losses = db.losses.filter((l) => l.block_lot_id === lot.id).reduce((t, l) => t + n(l.bag_count), 0)
-  return { lot, cook, grain, master, culture, strain, room: lot.room ?? null, harvests, losses }
+  return { lot, cook, grain, master, culture, strain, room: lot.room ?? null, trail: lotTrail(lot, db.roomMoves ?? []), harvests, losses }
 }
 
 /** Lots whose code matches (ignoring case). A split child (B1020-S1) matches its own code only. */

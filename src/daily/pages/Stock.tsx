@@ -6,6 +6,7 @@ import { billFor, fmtQty, fmtWeeks, meterShape, priceHistory, type Item, type Mo
 import { addPrice, newItem, newMove, receive, removeItem, seedStarter, setCount, undoRun } from '../../lib/cargoActions'
 import { CATEGORIES } from '../../data/cargo'
 import { ROOMS } from '../../data/rooms'
+import { deleteStockMove, isTransfer, itemRooms, roomName } from '../../lib/roomMoves'
 import { WASTE_ROUTES, wasteSummary, wasteWeeks, type WasteRoute } from '../../lib/money'
 import { addWaste, deleteWaste } from '../../lib/moneyActions'
 import { salePrice } from '../../lib/rates'
@@ -132,7 +133,7 @@ function ItemSheet({ r, moves, f, onClose, start = null }: { r: CargoRow; moves:
         { key: 'use', label: `Used a week (${unit})`, kind: 'number', unit, optional: true, hint: r.plan ? 'Empty = worked out from the run plan.' : 'Empty = worked out from past use.' },
         { key: 'supplier', label: 'Supplier', kind: 'text', optional: true },
         { key: 'backup', label: 'Backup supplier, if the first fails', kind: 'text', optional: true },
-        { key: 'room', label: 'Room it is kept in', kind: 'pick', optional: true, options: [{ id: 'none', label: 'None' }, ...ROOMS.map((x) => ({ id: x.id as string, label: plain(x.name) }))] },
+        { key: 'room', label: 'Room it is kept in (deliveries and uses land here)', kind: 'pick', optional: true, options: [{ id: 'none', label: 'None' }, ...ROOMS.map((x) => ({ id: x.id as string, label: plain(x.name) }))] },
         { key: 'category', label: 'Category', kind: 'pick', optional: true, options: [...CATEGORIES.map((c) => ({ id: c as string, label: plain(c) })), { id: 'OTHER', label: 'Other' }] },
         { key: 'notes', label: 'Notes', kind: 'note', optional: true },
       ],
@@ -164,6 +165,11 @@ function ItemSheet({ r, moves, f, onClose, start = null }: { r: CargoRow; moves:
               {item.lead_time_days !== null ? ` A delivery takes ${item.lead_time_days} days.` : ''}
               {item.reorder_point !== null ? ` Reorder at ${fmtQty(item.reorder_point)} ${unit}.` : ' No reorder point set.'}
             </p>
+            {r.counted && itemRooms(item, moves).length > 0 && (
+              <p className="small muted" data-testid="stock-rooms">
+                Where it sits: {itemRooms(item, moves).map((p) => `${fmtQty(p.qty)} ${unit} in ${p.room === 'outside' ? 'outside' : plain(roomName(p.room)).toLowerCase()}${p.room === (item.room ?? 'none') ? ' (its room)' : ''}`).join(', ')}. Move it between rooms on Farm, Rooms plan.
+              </p>
+            )}
             {r.plan && <p className="small muted">How the weekly use is worked out: {plain(r.plan.basis)}.</p>}
             {item.notes && <p className="small muted">Note: {plain(item.notes)}</p>}
           </div>
@@ -213,12 +219,12 @@ function ItemSheet({ r, moves, f, onClose, start = null }: { r: CargoRow; moves:
                         {fmtQty(Number(m.qty))} {unit}
                       </b>
                       <small>
-                        {dayShort(m.moved_at.slice(0, 10))} · {plain(m.reason ?? '')}
-                        {m.run_ref ? ` ${m.run_ref}` : ''}
+                        {dayShort(m.moved_at.slice(0, 10))} · {isTransfer(m) ? `moved ${Number(m.qty) < 0 ? 'out of' : 'into'} ${plain(roomName(m.room ?? item.room)).toLowerCase()}` : plain(m.reason ?? '')}
+                        {m.run_ref && !isTransfer(m) ? ` ${m.run_ref}` : ''}
                         {m.batch_no ? ` · batch ${m.batch_no}` : ''}
                       </small>
                     </span>
-                    <Btn sm kind="quiet" disabled={s.busy} onClick={() => void s.run('MOVE DELETED', () => store.del('stock_moves', m.id).then(() => true), () => 'Move deleted.')}>
+                    <Btn sm kind="quiet" disabled={s.busy} onClick={() => void s.run('MOVE DELETED', () => deleteStockMove(store, m, moves).then(() => true), () => (isTransfer(m) ? 'Room move deleted (both halves).' : 'Move deleted.'))}>
                       Delete
                     </Btn>
                   </div>

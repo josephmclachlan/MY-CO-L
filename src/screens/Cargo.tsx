@@ -10,6 +10,7 @@ import { RefText } from '../manual/ManualLinks'
 import { TypeText } from '../components/TypeText'
 import { CATEGORIES } from '../data/cargo'
 import { ROOMS } from '../data/rooms'
+import { deleteStockMove, isTransfer, itemRooms, roomName } from '../lib/roomMoves'
 import { usePlan, weekSplit } from '../data/cropplan'
 import { nextKnockDay, todayIso } from '../lib/xeno'
 import {
@@ -177,6 +178,15 @@ function ItemPanel({ r, moves, onClose, say, onOpenBill }: { r: CargoRow; moves:
         {r.use ? ` // USE ${fmtQty(r.use.perWeek)} ${item.unit} A WEEK (${r.use.source})` : ' // NO WEEKLY USE YET'}
         {r.weeks !== null ? ` // ${fmtWeeks(r.weeks)} WEEKS LEFT` : ''}
       </div>
+      {(() => {
+        const parts = itemRooms(item, moves)
+        if (!r.counted || !parts.length) return null
+        return (
+          <div className="dim tiny" data-testid="cargo-rooms">
+            WHERE IT SITS: {parts.map((p) => `${roomName(p.room)} ${fmtQty(p.qty)}${p.room === (item.room ?? 'none') ? ' (HOME)' : ''}`).join(' // ')}. MOVE IT BETWEEN ROOMS ON THE DECK PLAN.
+          </div>
+        )
+      })()}
       {r.plan && <div className="dim tiny">PLAN BASIS: <RefText text={r.plan.basis} />.</div>}
       {item.notes && <div className="dim tiny">NOTE: <RefText text={item.notes} /></div>}
 
@@ -226,7 +236,7 @@ function ItemPanel({ r, moves, onClose, say, onOpenBill }: { r: CargoRow; moves:
         <Field label="SUPPLIER" value={item.supplier ?? ''} wide placeholder="NOT SET" onSave={(v) => void patch({ supplier: v || null })} />
         <Field label="BACKUP SUPPLIER (IF THE FIRST FAILS)" value={item.backup_supplier ?? ''} wide placeholder="NOT SET" onSave={(v) => void patch({ backup_supplier: v || null })} />
         <label className="cg-field">
-          <span>ROOM</span>
+          <span title="Deliveries, uses and counts land in this room. Stock moved elsewhere on the DECK PLAN stays where it was moved.">HOME ROOM</span>
           <Select value={item.room ?? ''} onChange={(e) => void patch({ room: (e.target.value || null) as RoomId | null })}>
             <option value="">NONE</option>
             {ROOMS.map((room) => (
@@ -282,8 +292,8 @@ function ItemPanel({ r, moves, onClose, say, onOpenBill }: { r: CargoRow; moves:
               <tr key={m.id}>
                 <td>{m.moved_at.slice(0, 16).replace('T', ' ')}</td>
                 <td className={Number(m.qty) < 0 ? 'warn' : ''}>{Number(m.qty) > 0 ? '+' : ''}{fmtQty(Number(m.qty))}</td>
-                <td>{(m.reason ?? '').toUpperCase()}{m.run_ref ? ` ${m.run_ref}` : ''}{m.batch_no ? ` // BATCH ${m.batch_no}` : ''}</td>
-                <td><Confirm label="DELETE" onYes={() => void run(() => store.del('stock_moves', m.id), 'MOVE DELETED')} /></td>
+                <td>{isTransfer(m) ? `MOVED ${Number(m.qty) < 0 ? 'OUT OF' : 'INTO'} ${roomName(m.room ?? item.room)} ${m.run_ref ?? ''}` : `${(m.reason ?? '').toUpperCase()}${m.run_ref ? ` ${m.run_ref}` : ''}`}{m.batch_no ? ` // BATCH ${m.batch_no}` : ''}</td>
+                <td><Confirm label={isTransfer(m) ? 'DELETE BOTH HALVES' : 'DELETE'} onYes={() => void run(async () => void (await deleteStockMove(store, m, moves)), 'MOVE DELETED')} /></td>
               </tr>
             ))}
           </tbody>
