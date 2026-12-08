@@ -303,3 +303,52 @@ export function rampLines(week: number): PlanLine[] {
 
 /** The usual split once the ramp is done: the full cart. */
 export const fullCartLines = (): PlanLine[] => rampLines(RAMP_STEPS[RAMP_STEPS.length - 1].from + 1)
+
+// ---------- own spawn, as the guide phases it in ----------
+
+export interface RampLine {
+  species: string
+  blocks: number
+  own: boolean
+  /** The check that has to pass before this own-spawn line is used (null = part of the plan as it stands). */
+  ifCheck: 'B' | 'C' | null
+  /** Grey oyster is its own line (Biosmatter), always bought. */
+  grey?: true
+}
+
+/** Blocks in the white oyster test lot, weeks 5 to 7 (guide). */
+export const WHITE_TEST_BLOCKS = 6
+
+/**
+ * The plan for one ramp week with own spawn phased in as the guide sets it out (assuming each check passes):
+ * weeks 5-7 a 6-block white oyster test lot on own spawn; from week 8 (check B) all white oyster on own spawn;
+ * lion's mane masters start after check B and are tested as spawn for 4 weeks, so from week 12 (check C) all
+ * lion's mane is on own spawn. Grey, golden and pink stay bought. Weeks past the ramp run as the full cart.
+ */
+export function rampPlan(week: number): RampLine[] {
+  const w = Math.max(1, Math.round(week))
+  const s = stepOfWeek(Math.min(w, RAMP_WEEKS))
+  let [white, grey] = s.split
+  const [, , lm, golden, pink] = s.split
+  if (w === 1) {
+    white += grey
+    grey = 0
+  }
+  const out: RampLine[] = []
+  const BO = 'blue-oyster'
+  const LM = 'lions-mane'
+  if (w >= 8) out.push({ species: BO, blocks: white, own: true, ifCheck: 'B' })
+  else if (w >= 5) out.push({ species: BO, blocks: white - WHITE_TEST_BLOCKS, own: false, ifCheck: null }, { species: BO, blocks: WHITE_TEST_BLOCKS, own: true, ifCheck: null })
+  else out.push({ species: BO, blocks: white, own: false, ifCheck: null })
+  if (grey) out.push({ species: BO, blocks: grey, own: false, ifCheck: null, grey: true })
+  if (w >= 12) out.push({ species: LM, blocks: lm, own: true, ifCheck: 'C' })
+  else out.push({ species: LM, blocks: lm, own: false, ifCheck: null })
+  out.push({ species: 'golden-oyster', blocks: golden, own: false, ifCheck: null }, { species: 'pink-oyster', blocks: pink, own: false, ifCheck: null })
+  return out.filter((l) => l.blocks > 0)
+}
+
+/** The ramp week (1-based) a knock day falls in, counted from the first knock; 0 = before the ramp. */
+export const rampWeekOf = (start: string, knock: string): number => {
+  const d = Math.round((Date.parse(`${knock}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86400000)
+  return d < 0 ? 0 : Math.floor(d / 7) + 1
+}
