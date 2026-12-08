@@ -8,8 +8,8 @@ import { fillBudget, saveHousehold, seedBudget, setBudget } from '../../lib/mone
 import { budgetSeed, incomeGoals, profitCurve } from '../../lib/goals'
 import { figuresFor } from '../../lib/orders'
 import { estimateMid, salePrice } from '../../lib/rates'
-import { bandsFor, incomeTax } from '../../lib/crtax'
-import { HOUSE_CHECKS, SCENARIOS, drawPerMonth, newLine, perMonth, takeHomeFrom, type HouseLine } from '../../lib/household'
+import { IVA_RATES, TAX_ASSUMPTIONS, bandsFor, ccssMonth, inHandFrom, taxPlan } from '../../lib/crtax'
+import { HOUSE_CHECKS, SCENARIOS, drawPerMonth, newLine, perMonth, type HouseLine } from '../../lib/household'
 import { DEFAULT_IVA_PCT } from '../../lib/iva'
 import type { Farm } from '../data'
 import { useNav } from '../nav/route'
@@ -133,7 +133,7 @@ export function Budget({ f }: { f: Farm }) {
 
 // ---------- What-if ----------
 
-type Typed = { bags: string; lost: string; sell: string; cpb: string; fixed: string; varPct: string; shares: Record<string, string>; prices: Record<string, string> }
+type Typed = { bags: string; lost: string; sell: string; cpb: string; fixed: string; varPct: string; supIva: string; shares: Record<string, string>; prices: Record<string, string> }
 
 export function WhatIf({ f }: { f: Farm }) {
   const nav = useNav()
@@ -146,6 +146,7 @@ export function WhatIf({ f }: { f: Farm }) {
     cpb: '',
     fixed: house.farmFixed ? String(house.farmFixed) : '',
     varPct: '60',
+    supIva: String(IVA_RATES.suppliesPct),
     shares: Object.fromEntries(base.input.species.map((s) => [s.key, String(Math.round(s.sharePct * 10) / 10)])),
     prices: {},
   })
@@ -173,12 +174,13 @@ export function WhatIf({ f }: { f: Farm }) {
   const [table, setTable] = useState(false)
   const year = Number(f.today.slice(0, 4))
   const goals = incomeGoals(house, input, year)
+  const tax = taxPlan({ profitMonth: out.profitMonth, salesMonth: out.salesMonth, suppliesMonth: out.suppliesWeek * (52 / 12), powerMonth: out.powerMonth, fixedMonth: input.fixedPerMonth, year, ccssPct: house.ccssPct, iva: { suppliesPct: n(t.supIva) ?? IVA_RATES.suppliesPct } })
   const fx = f.money.fx.today.rate
   const changed = JSON.stringify(t) !== JSON.stringify(start())
   return (
     <Page title="What-if" sub="Change a number and the result follows. Nothing here is saved." actions={changed ? <Btn kind="outline" onClick={() => setT(start())}>Back to the plan</Btn> : undefined}>
       <div className="d-grid kpi">
-        <Kpi label="Profit a month" value={crcShort(out.profitMonth)} color={out.profitMonth < 0 ? RED : MONEY.color} sentence={`Before CCSS and income tax. About ${out.profitMonth < 0 ? 'minus ' : ''}US$${Math.round(Math.abs(out.profitMonth) / fx).toLocaleString('en-US')}.`} />
+        <Kpi label="Profit a month" value={crcShort(out.profitMonth)} color={out.profitMonth < 0 ? RED : MONEY.color} sentence={`Before CCSS and income tax: about ${crc(tax.inHandMonth)} in hand after them. About ${out.profitMonth < 0 ? 'minus ' : ''}US$${Math.round(Math.abs(out.profitMonth) / fx).toLocaleString('en-US')}.`} />
         <Kpi label="Sales a month" value={crcShort(out.salesMonth)} color={MONEY.color} sentence={`${kgf(out.soldKgWeek)} sold a week of ${kgf(out.kgWeek)} picked.`} />
         <Kpi label="Costs a month" value={crcShort(out.costMonth)} color={MONEY.color} sentence={`Blocks ${crcShort(out.suppliesWeek * (52 / 12))}, power ${crcShort(out.powerMonth)}, other ${crcShort(input.fixedPerMonth)}.`} />
         <Kpi label="Break-even" value={out.breakEvenBags === null ? 'Never' : `${Math.ceil(out.breakEvenBags)} bags`} color={out.breakEvenBags === null ? RED : MONEY.color} sentence={out.breakEvenBags === null ? 'Each bag costs more than it sells for at these numbers.' : 'a week, at this mix and these prices.'} />
@@ -244,18 +246,55 @@ export function WhatIf({ f }: { f: Farm }) {
         {Math.abs(out.sharesPct - 100) > 0.5 && <p className="small muted">The mix adds to {out.sharesPct.toFixed(1)}%, so it is scaled to 100%.</p>}
         <p className="small muted">The price is what you keep after IVA. A business pays the IVA on top; at the feria it is inside the final price, so for feria kilos use the final price divided by {(1 + DEFAULT_IVA_PCT / 100).toFixed(2)}.</p>
       </Card>
+      <Card title="Your taxes at these numbers" right={<Btn sm kind="quiet" onClick={() => nav.go('tax')}>Tax calendar</Btn>}>
+        <div className="d-facts wide">
+          <div>
+            <b>{crc(tax.ccss.month)}</b>
+            <span>your CCSS a month, {tax.ccss.auto ? `${tax.ccss.pct}% from the CCSS scale${tax.ccss.base > Math.max(0, out.profitMonth) ? ' on the minimum income' : ''}` : `your ${tax.ccss.pct}%`}</span>
+          </div>
+          <div>
+            <b>{crc(tax.incomeTaxYear)}</b>
+            <span>income tax a year (form D-101, due 15 March): {crc(tax.incomeTaxMonth)} a month to put aside</span>
+          </div>
+          <div>
+            <b>{crc(Math.abs(tax.iva.perReturn))}</b>
+            <span>IVA {tax.iva.perReturn < 0 ? 'in your favour' : 'to pay'} each four months (form 151): {crc(tax.iva.charged)} charged a month less {crc(tax.iva.credit)} paid on purchases</span>
+          </div>
+          <div>
+            <b>{crc(tax.setAsideMonth)}</b>
+            <span>to put aside each month for CCSS, income tax and IVA</span>
+          </div>
+          <div>
+            <b style={{ color: tax.inHandMonth < 0 ? RED : undefined }}>{crc(tax.inHandMonth)}</b>
+            <span>in hand a month after CCSS and income tax{tax.effectivePct === null ? '' : ` (${tax.effectivePct.toFixed(1)}% of the profit goes to them)`}</span>
+          </div>
+        </div>
+        <div className="d-formgrid" style={{ marginTop: 12 }}>
+          <NumField label="IVA paid on supplies, %" value={t.supIva} onChange={(v) => set({ supIva: v })} step={1} hint="1% for inputs on the PYMPA lists, 13% if not, 0 with no e-invoice. A guess." />
+        </div>
+        <p className="small muted" style={{ marginTop: 10 }}>For your accountant to confirm:</p>
+        <ul className="d-bullets small muted">
+          {TAX_ASSUMPTIONS.map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+        <p className="small muted">
+          A plan, not tax advice. Your CCSS percentage lives on Household goal; blank uses the CCSS scale.
+          {tax.bandsExact ? '' : ` No income tax bands for ${year} yet, so ${tax.bandsYear} stands in.`}
+        </p>
+      </Card>
       <Card title="Income goal: bags a week that pay the household" right={<Btn sm kind="quiet" onClick={() => nav.go('household')}>Household goal</Btn>}>
         {goals.every((g) => !g.tax) ? (
           <Empty text="Type what home needs each month on Household goal, and this shows the bags a week that pay for it at the numbers above." action="Household goal" onAction={() => nav.go('household')} />
         ) : (
-          <GoalTable goals={goals} ccss={!!house.ccssPct} />
+          <GoalTable goals={goals} />
         )}
       </Card>
     </Page>
   )
 }
 
-function GoalTable({ goals, ccss }: { goals: ReturnType<typeof incomeGoals>; ccss: boolean }) {
+function GoalTable({ goals }: { goals: ReturnType<typeof incomeGoals> }) {
   return (
     <div className="d-goals">
       {goals.map((g) => (
@@ -268,7 +307,7 @@ function GoalTable({ goals, ccss }: { goals: ReturnType<typeof incomeGoals>; ccs
               <b className="big num" style={{ color: g.need ? undefined : RED }}>{g.need ? `${g.need.bags} bags` : 'Never'}</b>
               <span className="small">{g.need ? `a week, ${kgf(g.need.out.soldKgWeek)} to sell, ${g.need.carts} steam ${g.need.carts === 1 ? 'cart' : 'carts'}` : 'at these numbers'}</span>
               <span className="small muted">
-                {crc(g.home)} in hand a month. The farm must clear {crc(g.tax.beforeAllYear / 12)} ({g.tax.effectivePct.toFixed(0)}% to income tax{ccss ? ' and CCSS' : ''}).
+                {crc(g.home)} in hand a month. The farm must clear {crc(g.tax.beforeAllYear / 12)} ({g.tax.effectivePct.toFixed(0)}% to income tax and CCSS at {g.tax.ccssPct}%{g.tax.ccssAuto ? ', the CCSS scale' : ', your figure'}).
               </span>
             </>
           )}
@@ -294,7 +333,7 @@ export function HouseholdGoal({ f }: { f: Farm }) {
   const bands = bandsFor(year)
   const input = { ...base.input, fixedPerMonth: h.farmFixed }
   const planOut = whatIf(input)
-  const planInHand = takeHomeFrom(planOut.profitMonth, h.ccssPct ?? 0, (p) => incomeTax(p, year))
+  const planInHand = inHandFrom(planOut.profitMonth, year, h.ccssPct)
   const goals = incomeGoals(h, input, year)
   const moves = useTable<{ id: string; day: string; line: string; amount_crc: number }>('cash_moves')
   const draw = drawPerMonth(moves, f.today)
@@ -302,23 +341,11 @@ export function HouseholdGoal({ f }: { f: Farm }) {
   const yearly = h.lines.filter((l) => l.per === 'year' && l.amounts[k] > 0)
   return (
     <Page title="Household goal" sub="What home needs in hand each month, and the bags a week that pay for it after CCSS and income tax." actions={<Btn kind="primary" onClick={() => setEdit('new')}>Add a line</Btn>}>
-      {!h.ccssPct && (
-        <div className="d-attn" role="status">
-          <span className="body">
-            <span className="kind">Not set</span>
-            <span className="what">Your CCSS percentage is missing, so it is left out. It is a large line.</span>
-            <span className="small muted">Ask your accountant, then type it here.</span>
-          </span>
-          <Btn sm kind="outline" onClick={() => setSetup(true)}>
-            Set it
-          </Btn>
-        </div>
-      )}
-      {goals.some((g) => g.tax) ? <GoalTable goals={goals} ccss={!!h.ccssPct} /> : <p className="muted">Type what each line costs below. The bags a week that pay for each scenario show here.</p>}
+      {goals.some((g) => g.tax) ? <GoalTable goals={goals} /> : <p className="muted">Type what each line costs below. The bags a week that pay for each scenario show here.</p>}
       <div className="d-grid kpi">
         <Kpi label="Today's plan clears" value={crcShort(planOut.profitMonth)} color={planOut.profitMonth < 0 ? RED : MONEY.color} sentence={`a month at ${base.planBags} bags a week: about ${crc(planInHand)} in hand after CCSS and tax.`} onClick={() => nav.go('whatif')} />
         <Kpi label="Taken out for home" value={draw ? crcShort(draw.avg) : '-'} color={MONEY.color} sentence={draw ? `a month over the last ${draw.months} full ${draw.months > 1 ? 'months' : 'month'}${goals[k].home > 0 ? `, against ${crc(goals[k].home)} needed` : ''}.` : 'Log money taken for home as owner’s pay under Spending.'} />
-        <Kpi label="CCSS and overheads" value={h.ccssPct ? `${h.ccssPct}%` : 'Not set'} color={MONEY.color} sentence={`Farm overheads ${crc(h.farmFixed)} a month.`} onClick={() => setSetup(true)} />
+        <Kpi label="Your CCSS" value={`${ccssMonth(planOut.profitMonth, year, h.ccssPct).pct}%`} color={MONEY.color} sentence={`${h.ccssPct ? 'Your figure' : 'From the CCSS scale for independent workers'}, at today's plan. Farm overheads ${crc(h.farmFixed)} a month.`} onClick={() => setSetup(true)} />
       </div>
       <Card
         title="Lines"
@@ -363,7 +390,7 @@ export function HouseholdGoal({ f }: { f: Farm }) {
         </ul>
         <p className="small muted">
           Income tax: persona física bands for {bands.year}
-          {bands.exact ? '' : ` (no table for ${year} yet, so the newest is used)`}, on a full year of profit; CCSS comes off first. A plan, not tax advice: your accountant files the real figures.
+          {bands.exact ? '' : ` (no table for ${year} yet, so the newest is used)`}, on a full year of profit; your own CCSS (the CCSS scale unless you typed a figure) comes off first. A plan, not tax advice: your accountant files the real figures.
         </p>
       </Card>
       {(sel || edit === 'new') && (
@@ -407,7 +434,7 @@ export function HouseholdGoal({ f }: { f: Farm }) {
           section={MONEY}
           today={f.today}
           fields={[
-            { key: 'ccss', label: 'Your CCSS, % of income', kind: 'number', unit: '%', step: 0.5, optional: true, hint: 'Ask your accountant. Blank leaves it out.' },
+            { key: 'ccss', label: 'Your CCSS, % of income (only if CCSS set you one)', kind: 'number', unit: '%', step: 0.5, optional: true, hint: 'Blank works it out from the CCSS scale for independent workers: 7.05% to 19.11% by income, never less than the minimum. Type a figure only if CCSS gave you a different one.' },
             { key: 'fixed', label: 'Farm overheads a month', kind: 'number', money: true, decimal: false, step: 10000, optional: true, hint: 'Accountant, permits, insurance, paid help, farm phone and internet.' },
           ]}
           initial={{ ccss: h.ccssPct ? String(h.ccssPct) : '', fixed: h.farmFixed ? String(h.farmFixed) : '' }}
