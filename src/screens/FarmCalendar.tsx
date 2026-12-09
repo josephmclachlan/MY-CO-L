@@ -41,7 +41,7 @@ export function FarmCalendar({ onGo, onSchedule }: { onGo: (station: string) => 
   }
   const mondays = Array.from({ length: weeks }, (_, k) => addDays(from, k * 7))
   return (
-    <div className="lg-stack">
+    <div className="lg-stack cook">
       <div className="ck-box">
         <div className="section-title">FARM CALENDAR // EVERY JOB BY DAY, DONE AND PLANNED</div>
         <div className="seg" role="group" aria-label="How far">
@@ -68,9 +68,9 @@ export function FarmCalendar({ onGo, onSchedule }: { onGo: (station: string) => 
           [X] DONE (FROM THE RECORDS) // [ ] PLANNED // [!] LATE. {late ? `${late} LATE IN THIS VIEW. ` : ''}KNOCKS AND STEAM COOKS COME FROM THE KNOCK SCHEDULE IN THE RUN PLANNER; THE LAB JOBS ARE WORKED BACK FROM EACH KNOCK ON OWN SPAWN.
         </div>
         <div className="seq-go">
-          <button type="button" onClick={onSchedule}>KNOCK SCHEDULE (RUN PLANNER)</button>
-          <button type="button" onClick={() => onGo('ramp')}>RAMP PLAN</button>
-          <button type="button" onClick={toPhone}>PHONE CALENDAR FILE (60 DAYS)</button>
+          <button type="button" className="btn" onClick={onSchedule}>KNOCK SCHEDULE (RUN PLANNER)</button>
+          <button type="button" className="btn" onClick={() => onGo('ramp')}>RAMP PLAN</button>
+          <button type="button" className="btn" onClick={toPhone}>PHONE CALENDAR FILE (60 DAYS)</button>
         </div>
       </div>
       {mondays.map((mon) => (

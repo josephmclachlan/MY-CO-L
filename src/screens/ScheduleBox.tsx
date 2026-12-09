@@ -45,7 +45,7 @@ export function ScheduleBox({ today, onCalendar, onRamp }: { today: string; onCa
   const steps = [...new Set(rampSteps(s.steps).map((x) => x.bags))]
   const setBags = (mon: string, v: number | null) => void save((x) => withWeekBags(x, mon, v), v === null ? 'WEEK BAGS CLEARED' : `WEEK BAGS ${v}`).then(() => setTyped((t) => ({ ...t, [mon]: '' })))
   return (
-    <div className="ck-box">
+    <div className="ck-box cook">
       <div className="section-title">KNOCK SCHEDULE // WEEK BY WEEK, SHARED WITH EVERY DEVICE</div>
       <div className="tiny dim">
         THE RAMP SETS EACH WEEK. TYPE A NUMBER FOR A WEEK TO CHANGE IT (0 = NO KNOCK, NO STEAM, NO SPAWN WORK THAT WEEK). ADD A KNOCK ON ANY DAY, AS MANY AS YOU WANT. THE CALENDAR, TODAY, REMINDERS, SPAWN PLANNER, SUPPLIES AND COSTS ALL FOLLOW.
@@ -67,12 +67,13 @@ export function ScheduleBox({ today, onCalendar, onRamp }: { today: string; onCa
                 <tr key={mon}>
                   <td>{tday(mon)}</td>
                   <td>{rw > 0 ? `WK ${rw}` : '--'}</td>
-                  <td>
+                  <td style={{ whiteSpace: 'normal', minWidth: '18em' }}>
                     {mine.length
                       ? mine.map((k) => (
                           <div key={k.id}>
                             {k.extra ? 'EXTRA ' : ''}
-                            {tday(k.day)}: {total(k.lines)} BLOCKS{k.steam ? ` (STEAM ${tday(k.steam)})` : ''} <span className="dim">{mix(k.lines)}</span>
+                            {tday(k.day)}: {total(k.lines)} BLOCKS{k.steam ? ` (STEAM ${tday(k.steam)})` : ''}
+                            <div className="dim tiny" style={{ whiteSpace: 'normal' }}>{mix(k.lines)}</div>
                             {k.extra && (
                               <>
                                 {' '}
@@ -110,9 +111,9 @@ export function ScheduleBox({ today, onCalendar, onRamp }: { today: string; onCa
         </table>
       </div>
       <div className="seq-go">
-        <button type="button" onClick={() => setCount(count + 8)}>SHOW 8 MORE WEEKS</button>
-        <button type="button" onClick={onCalendar}>FARM CALENDAR</button>
-        <button type="button" onClick={onRamp}>RAMP PLAN</button>
+        <button type="button" className="btn" onClick={() => setCount(count + 8)}>SHOW 8 MORE WEEKS</button>
+        <button type="button" className="btn" onClick={onCalendar}>FARM CALENDAR</button>
+        <button type="button" className="btn" onClick={onRamp}>RAMP PLAN</button>
       </div>
       <div className="tiny dim">QUICK NUMBERS: {[0, ...steps].join(', ')} BAGS. A SET WEEK KEEPS ITS SPLIT'S SHAPE.</div>
       {adding && (
@@ -178,9 +179,9 @@ function ExtraForm({ today, run, day, lead, onClose, onSave, onDelete }: { today
       {n > 0 && <div className="tiny">{mix(lines)}</div>}
       {err && <div className="tiny lg-warn-text">{err.toUpperCase()}</div>}
       <div className="seq-go">
-        <button type="button" className="hz" disabled={!!err} onClick={() => onSave(r)}>{run ? 'SAVE THE CHANGE' : `KNOCK ${n} BLOCKS ${tday(knock)}`}</button>
-        {onDelete && <button type="button" onClick={onDelete}>REMOVE THIS KNOCK</button>}
-        <button type="button" onClick={onClose}>CANCEL</button>
+        <button type="button" className="btn hz" disabled={!!err} onClick={() => onSave(r)}>{run ? 'SAVE THE CHANGE' : `KNOCK ${n} BLOCKS ${tday(knock)}`}</button>
+        {onDelete && <button type="button" className="btn" onClick={onDelete}>REMOVE THIS KNOCK</button>}
+        <button type="button" className="btn" onClick={onClose}>CANCEL</button>
       </div>
     </div>
   )
@@ -265,8 +266,8 @@ function StepsBox({ s, save }: { s: FarmSchedule; save: Save }) {
         </table>
       </div>
       <div className="seq-go">
-        <button type="button" onClick={() => open(s.steps.length)}>ADD A STEP</button>
-        {!guide && <button type="button" onClick={() => void save((x) => ({ ...x, steps: DEFAULT_STEPS }), 'RAMP STEPS BACK TO THE GUIDE')}>BACK TO THE GUIDE</button>}
+        <button type="button" className="btn" onClick={() => open(s.steps.length)}>ADD A STEP</button>
+        {!guide && <button type="button" className="btn" onClick={() => void save((x) => ({ ...x, steps: DEFAULT_STEPS }), 'RAMP STEPS BACK TO THE GUIDE')}>BACK TO THE GUIDE</button>}
       </div>
       {edit !== null && draft && (
         <div className="ck-box">
@@ -281,9 +282,9 @@ function StepsBox({ s, save }: { s: FarmSchedule; save: Save }) {
             ))}
           </div>
           <div className="seq-go">
-            <button type="button" className="hz" disabled={sum < 1} onClick={put}>SAVE STEP ({sum} BAGS)</button>
-            {edit < s.steps.length && s.steps.length > 1 && <button type="button" onClick={drop}>REMOVE THIS STEP</button>}
-            <button type="button" onClick={() => setEdit(null)}>CANCEL</button>
+            <button type="button" className="btn hz" disabled={sum < 1} onClick={put}>SAVE STEP ({sum} BAGS)</button>
+            {edit < s.steps.length && s.steps.length > 1 && <button type="button" className="btn" onClick={drop}>REMOVE THIS STEP</button>}
+            <button type="button" className="btn" onClick={() => setEdit(null)}>CANCEL</button>
           </div>
         </div>
       )}
@@ -303,7 +304,7 @@ export function WeekBagsInput({ mon }: { mon: string }) {
   const n = weekPlanned(mon, (d) => weekLines(d, plan, s, practice.rampStart), s, practice.rampStart)
   const put = (bags: number | null) => void save((x) => withWeekBags(x, mon, bags), bags === null ? 'WEEK BAGS CLEARED' : `WEEK BAGS ${bags}`).then(() => (setV(''), sound.chirp()))
   return (
-    <span className="sc-weekset">
+    <span className="sc-weekset cook">
       <b>{n} BAGS</b>
       {set !== null ? ' (SET)' : ''}{' '}
       <input inputMode="numeric" aria-label={`Bags the week of ${tday(mon)}`} value={v} placeholder={String(n)} onChange={(e) => setV(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))} style={{ width: '4.5em' }} />

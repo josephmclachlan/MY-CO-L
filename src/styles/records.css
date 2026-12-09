@@ -81,3 +81,8 @@
   .as-cards td .btn, .as-cards td button { margin: 2px 6px 2px 0; }
   .as-cards tr.sel td::before { color: inherit; }
 }
+
+/* One week's bags (KNOCK SCHEDULE, FARM CALENDAR): number, box and buttons on one line. */
+.sc-weekset { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.sc-weekset input { width: 5em !important; flex: 0 0 auto; }
+.sc-weekset .btn { width: auto; flex: 0 0 auto; }

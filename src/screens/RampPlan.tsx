@@ -51,7 +51,7 @@ export function RampPlan({ onSchedule, onCalendar, onGo }: { onSchedule: () => v
         ? 'THE RAMP IS DONE. THE FARM IS ON THE FULL CART.'
         : `WEEK ${now.week?.week ?? '-'} OF ${weeks.length}: STEP ${now.step.n}, ${now.step.name.toUpperCase()}.`
   return (
-    <div className="lg-stack">
+    <div className="lg-stack cook">
       <div className="ck-box">
         <div className="section-title">RAMP PLAN // 30 BAGS A WEEK TO THE FULL CART, ONE CHECKED STEP AT A TIME</div>
         <div className="lg-big">
@@ -65,10 +65,10 @@ export function RampPlan({ onSchedule, onCalendar, onGo }: { onSchedule: () => v
           <div className="tiny lg-warn-text">BEHIND THE PLAN: {now.behind.knocked} BLOCKS KNOCKED IN {now.behind.weeks} WEEKS, THE PLAN HAD {now.behind.plan}. A FAILED CHECK HOLDS THE STEP. MOVE THE START IF THE WHOLE PLAN SLIPPED.</div>
         )}
         <div className="seq-go">
-          <button type="button" onClick={onSchedule}>CHANGE STEPS OR A WEEK (KNOCK SCHEDULE)</button>
-          <button type="button" onClick={onCalendar}>FARM CALENDAR</button>
-          <button type="button" onClick={() => onGo('margins')}>MARGINS</button>
-          <button type="button" onClick={() => onGo('household')}>HOUSEHOLD BUDGET</button>
+          <button type="button" className="btn" onClick={onSchedule}>CHANGE STEPS OR A WEEK (KNOCK SCHEDULE)</button>
+          <button type="button" className="btn" onClick={onCalendar}>FARM CALENDAR</button>
+          <button type="button" className="btn" onClick={() => onGo('margins')}>MARGINS</button>
+          <button type="button" className="btn" onClick={() => onGo('household')}>HOUSEHOLD BUDGET</button>
         </div>
       </div>
 
@@ -163,7 +163,7 @@ export function RampPlan({ onSchedule, onCalendar, onGo }: { onSchedule: () => v
         </div>
         <div className="tiny">THE GUIDE'S FIRST KNOCK IS {tday(RAMP_START)}. {weeksLate(pick) === 0 ? "THE GUIDE'S DATES." : `${Math.abs(weeksLate(pick))} WEEK(S) ${weeksLate(pick) > 0 ? 'LATER' : 'EARLIER'}.`}</div>
         <div className="seq-go">
-          <button type="button" className="hz" disabled={pick === start} onClick={() => void savePractice({ rampStart: pick }, 'RAMP START MOVED').then(() => (setMoveTo(null), sound.granted()))}>
+          <button type="button" className="btn hz" disabled={pick === start} onClick={() => void savePractice({ rampStart: pick }, 'RAMP START MOVED').then(() => (setMoveTo(null), sound.granted()))}>
             START THE RAMP THE WEEK OF {tday(pick)}
           </button>
         </div>

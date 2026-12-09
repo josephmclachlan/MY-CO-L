@@ -188,15 +188,14 @@ function PlanTab({ weeks, start, steps, f }: { weeks: RampWeek[]; start: string;
             { key: 'name', label: 'Step', card: false, cell: (s) => `${s.n}. ${s.name}`, val: (s) => s.n },
             { key: 'knocks', label: 'Knocks', cell: (s) => (s.to === null ? `from ${dayShort(weekKnock(start, s.from))}` : span(weekKnock(start, s.from), weekKnock(start, s.to))) },
             { key: 'bags', label: 'Bags a week', right: true, cell: (s) => s.bags, val: (s) => s.bags },
-            { key: 'split', label: `Split (${SPLIT_NAMES.map((n) => n.split(' ')[0].toLowerCase()).join(' / ')})`, cell: (s) => splitText(s.split) },
+            { key: 'split', label: 'Split', cell: (s) => splitText(s.split) },
             { key: 'kg', label: 'Picked a week', right: true, cell: (s) => kgf(s.harvestKg), val: (s) => s.harvestKg },
-            { key: 'sold', label: 'Sold at 75%', right: true, cell: (s) => kgf(s.soldKg), val: (s) => s.soldKg },
             { key: 'crc', label: 'Sales a week', right: true, cell: (s) => crc(s.salesCrc), val: (s) => s.salesCrc },
             { key: 'clr', label: 'Clears a month', right: true, cell: (s) => <span style={clears[s.n - 1] < 0 ? { color: LATE, fontWeight: 600 } : undefined}>{crc(clears[s.n - 1])}</span>, val: (s) => clears[s.n - 1] },
           ]}
         />
         <p className="small muted">
-          Clears a month counts every cost: supplies at your batch sheet prices, the ICE bill, the equipment fund and your farm overheads (the same sum as What-if and Household goal). Dates are the earliest. A step that fails a check is held, not skipped. Yields are Catawba's per block (blue 2.03 lb, lion's mane 1.63, golden 1.28, pink 1.44), from air-conditioned rooms and an experienced crew, so the first weeks will likely come in lower.
+          Split is {SPLIT_NAMES.join(' / ').toLowerCase()}. Sales are 75% of the picked kilos sold. Clears a month counts every cost: supplies at your batch sheet prices, the ICE bill, the equipment fund and your farm overheads (the same sum as What-if and Household goal). Dates are the earliest. A step that fails a check is held, not skipped. Yields are Catawba's per block (blue 2.03 lb, lion's mane 1.63, golden 1.28, pink 1.44), from air-conditioned rooms and an experienced crew, so the first weeks will likely come in lower.
         </p>
         <div className="d-actions">
           <Btn sm kind="primary" onClick={() => nav.go('runplan', 'tab:schedule')}>Change the steps or a week's bags</Btn>
