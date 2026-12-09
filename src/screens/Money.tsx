@@ -21,7 +21,11 @@ import { useBatchDb, useTraceDb } from '../store/useTrace'
 import { roomName } from '../lib/roomMoves'
 import { CHANNELS, FRESH_SPECIES } from '../data/ledger'
 import { STATION } from '../data/farm'
-import { averageSplit, usePlan } from '../data/cropplan'
+import { averageSplit, usePlan, weekLines } from '../data/cropplan'
+import { mondayOfDay, weekPlanned } from '../lib/schedule'
+import { rampSteps } from '../lib/ramp'
+import { todayIso } from '../lib/xeno'
+import { useFarmSchedule } from '../store/useFarmSchedule'
 import { fmtCrc as crcBase, fmtUsd } from '../lib/cargo'
 import { batchKey, knownBatches, lotBatches, lotsOfBatch } from '../lib/batchtrace'
 import { estimateMid, salePrice } from '../lib/rates'
@@ -1302,6 +1306,10 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
   const planPerBlock = goalBase.planPerBlock
   const gc = goalBase.costs
   const [bags, setBags] = useState(String(planBags))
+  // The farm schedule's numbers as quick picks: this week's bags and each ramp step.
+  const sched = useFarmSchedule()
+  const weekNow = weekPlanned(mondayOfDay(todayIso()), (x) => weekLines(x, plan, sched), sched)
+  const bagPicks = [...new Set([weekNow, ...rampSteps(sched.steps).map((s) => s.bags)].filter((b) => b > 0))].sort((a, b) => a - b)
   const [sellPct, setSellPct] = useState(String(100 - d.settings.wasteLinePct))
   const [cpb, setCpb] = useState('')
   const [fixed, setFixed] = useState('')
@@ -1337,7 +1345,7 @@ function WhatIfTab({ d, set }: { d: MoneyData; set: SetMoney }) {
       <div className="ck-box">
         <div className="section-title">WHAT IF // CHANGE A NUMBER, THE RESULT UPDATES</div>
         <div className="ck-fields ck-quick">
-          <label className="ck-field"><span>BAGS A WEEK</span><input inputMode="numeric" value={bags} onChange={(e) => setBags(e.target.value)} /></label>
+          <label className="ck-field"><span>BAGS A WEEK</span><input inputMode="numeric" value={bags} onChange={(e) => setBags(e.target.value)} /><em>THIS WEEK {weekNow} // RAMP {bagPicks.map((b) => (<button key={b} type="button" className="ck-link" onClick={(e) => (e.preventDefault(), setBags(String(b)))}>{b}</button>))}</em></label>
           <label className="ck-field"><span>BLOCKS LOST % <Guess /></span><input inputMode="decimal" value={lost} onChange={(e) => setLost(e.target.value)} /><em>CONTAMINATION TARGET {d.practice.contamTargetPct}%</em></label>
           <label className="ck-field"><span>% OF CROP SOLD <Guess /></span><input inputMode="decimal" value={sellPct} onChange={(e) => setSellPct(e.target.value)} /><em>{d.settings.wasteLinePct}% WASTE LINE = {100 - d.settings.wasteLinePct}%</em></label>
           <label className="ck-field"><span>SUPPLIES ₡ A BLOCK</span><input inputMode="decimal" value={cpb} placeholder={String(Math.round(planPerBlock))} onChange={(e) => setCpb(e.target.value)} /><em>{cpb ? 'YOUR FIGURE' : `LEDGER PLAN WEEK ${fmtCrc(planPerBlock)}`}{goalBase.noCargoPrices ? ' (CARGO HAS NO PRICES, SO TOO LOW)' : ''}</em></label>

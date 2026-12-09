@@ -13,7 +13,6 @@ import { PestsTab } from './FacilityPests'
 import { useRole } from '../settings/RoleContext'
 import { useFacility, useFacilityEditor, useReminders, type FacilityData } from '../store/useFacility'
 import {
-  ROUTINE,
   cutStats,
   fmtHours,
   fmtMin,
@@ -41,7 +40,7 @@ export interface FacState {
 export const FAC_START: FacState = { tab: 'STATUS', check: null }
 type SetFac = (p: Partial<FacState>) => void
 
-export type GoScreen = 'FACILITY' | 'MONEY' | 'MISSION' | 'XENO' | 'CARGO' | 'TRADE' | 'ATMOS'
+export type GoScreen = 'FACILITY' | 'MONEY' | 'MISSION' | 'XENO' | 'CARGO' | 'TRADE' | 'ATMOS' | 'PROPULSION' | 'ORDERS' | 'SEQUENCE' | 'SCHEDULE'
 
 export const FACILITY_GUESSES = [
   'Times are the farm clock (Costa Rica, UTC-6, no daylight saving). A day or month is always the farm\'s day or month, whatever the phone clock says.',
@@ -52,7 +51,7 @@ export const FACILITY_GUESSES = [
   'NOT IN YOUR FILES: STARTING POINT. Test frequency: RO feed and humidifier tank weekly, filtered every 2 weeks, raw and mix water monthly. A point you have never tested only nags for the RO feed and the humidifier tank.',
   'The maintenance schedule (22 jobs) was checked against your sources and approved on 6 Nov 2026; each job\'s note gives its source. Jobs with no source (HEPA pressure, CO2 calibration, filter cartridges, generator) keep working numbers. Generator oil: every 100 run hours or a year.',
   'Cleaning targets per room (approved 6 Nov 2026): lab 2 days, packing 2, fruiting every day plus a weekly full clean checklist, incubation 7, boiling room 7.',
-  'Checklists follow the farm\'s routine (Monday steam run, Tuesday knock, steam hold 4 h from the coldest core at 93 C). Knock below 32 C core, never above 38 C. The hot cart is unloaded within 3 hours and cools in the lab in front of the HEPA (approved 6 Nov 2026).',
+  'Checklists follow the farm schedule (a steam run before each planned knock; days set in RUN PLANNER > SCHEDULE; steam hold 4 h from the coldest core at 93 C). Knock below 32 C core, never above 38 C. The hot cart is unloaded within 3 hours and cools in the lab in front of the HEPA (approved 6 Nov 2026).',
   'Reminders appear in the app and as a count on the main menu. A web page cannot ring a phone that is closed: for that, download the calendar file and open it on the phone (alerts at 08:00 on the day). Phone alerts while the app is open need permission.',
   'Weekly routine reminders follow the week as noted: Mon steam run, Tue knock, Wed grain, Thu cultures, Fri pick and sell, Sat sales, Sun rest.',
   'Reminders show 2 days before they are due. SNOOZE hides one for 1 or 7 days.',
@@ -278,9 +277,9 @@ function RemindersTab({ d, reminders, say, onGo, set }: { d: FacilityData; remin
           <div>FROM XENOGENETICS: BANK TUBES DUE, NO OFF-SITE COPY, NO T/E TEST.</div>
           <div>FROM CARGO: LOW STOCK. FROM MONEY: BUYERS WHO OWE.</div>
           <div>FROM HERE: UPKEEP JOBS, FILTERS, WATER TESTS, CLEANING, CHECKLISTS, POWER OUT, YOUR OWN REMINDERS.</div>
-          <div>EACH WEEK: {Object.values(ROUTINE).map((r) => r.text.split(':')[0]).join(', ')}.</div>
+          <div>FROM THE FARM CALENDAR: TODAY'S PLANNED STEAM COOK, KNOCK, LAB TRANSFERS, DELIVERIES AND RAMP CHECKS. A KNOCK REMINDER ONLY SHOWS ON A DAY THE PLAN HAS A KNOCK.</div>
         </div>
-        <label className="fc-check"><input type="checkbox" checked={settings.routineOn} onChange={(e) => void run('ROUTINE REMINDERS', () => save({ routineOn: e.target.checked }, e.target.checked ? 'ROUTINE REMINDERS ON' : 'ROUTINE REMINDERS OFF'))} /> SHOW THE WEEKLY ROUTINE (MON STEAM, TUE KNOCK ...)</label>
+        <label className="fc-check"><input type="checkbox" checked={settings.routineOn} onChange={(e) => void run('ROUTINE REMINDERS', () => save({ routineOn: e.target.checked }, e.target.checked ? 'ROUTINE REMINDERS ON' : 'ROUTINE REMINDERS OFF'))} /> SHOW TODAY'S PLANNED JOBS FROM THE CALENDAR (STEAM, KNOCK, LAB, DELIVERIES)</label>
         <div className="ck-fields ck-quick">
           <label className="ck-field"><span>SHOW THIS MANY DAYS AHEAD</span>
             <Buttons label="Days ahead" value={String(settings.leadDays)} options={['0', '1', '2', '3', '7'].map((v) => ({ id: v, label: v }))} onPick={(v) => { sound.chirp(); void run(`SHOW ${v} DAYS AHEAD`, () => save({ leadDays: Number(v) }, `REMINDER LEAD ${v} D`)) }} />

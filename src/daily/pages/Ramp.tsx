@@ -1,14 +1,19 @@
 import { useMemo, useState } from 'react'
 import { useOrders } from '../../store/useOrders'
 import { usePracticeEditor } from '../../store/usePractice'
-import { setLines, setWeekLines, usePlan, weekIsCustom } from '../../data/cropplan'
+import { useGoalBase } from '../../store/useGoalBase'
+import { useHousehold } from '../../store/useHousehold'
+import { incomeGoals } from '../../lib/goals'
+import { whatIf } from '../../lib/money'
+import { DOW_LONG } from '../../lib/schedule'
 import { blockLosses, freshFate } from '../../lib/flow'
 import {
-  CHECK_LINES, CHECK_NEEDS, OWN_SPAWN, OWN_SPAWN_LIMIT, RAMP_CASH, RAMP_CHECKS, RAMP_LABOUR, RAMP_LIMITS, RAMP_OPEN, RAMP_RULES, RAMP_START, RAMP_STEPS, SPLIT_NAMES,
-  checkDay, fullCartLines, knockOf, rampLines, rampNow, rampWeeks, weeksLate, type RampCheck, type RampStep, type RampWeek,
+  CHECK_LINES, OWN_SPAWN, OWN_SPAWN_LIMIT, RAMP_CASH, RAMP_LABOUR, RAMP_LIMITS, RAMP_OPEN, RAMP_RULES, RAMP_START, SPLIT_NAMES,
+  checkDay, checkNeeds, weekKnock, rampChecks, rampNow, rampSteps, rampWeeks, weeksLate, type RampCheck, type RampStep, type RampWeek,
 } from '../../lib/ramp'
 import { addDays } from '../../lib/xeno'
 import type { Farm } from '../data'
+import { plain } from '../plain'
 import { useNav } from '../nav/route'
 import { sectionById } from '../nav/dailyMap'
 import { Attn, Btn, Card, FilterChips, Kpi, Overlay, Segmented, Tabs, crc, dayLong, dayShort, kgf } from '../ui/kit'
@@ -34,18 +39,17 @@ export function Ramp({ f }: { f: Farm }) {
   const nav = useNav()
   const toast = useToast()
   const o = useOrders(null)
-  const plan = usePlan()
   const [practice, savePractice] = usePracticeEditor()
   const start = practice.rampStart
   const [tab, setTab] = useState<Tab>('plan')
   const [moving, setMoving] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const weeks = useMemo(() => rampWeeks(start, f.rec.lots, f.rec.harvests, f.today), [start, f.rec.lots, f.rec.harvests, f.today])
+  // f.sched is in the deps: the steps are edited in Run planner > Schedule and every figure here follows them.
+  const weeks = useMemo(() => rampWeeks(start, f.rec.lots, f.rec.harvests, f.today), [start, f.rec.lots, f.rec.harvests, f.today, f.sched])
   const now = useMemo(() => rampNow(start, weeks, f.today), [start, weeks, f.today])
+  const steps = useMemo(() => rampSteps(f.sched.steps), [f.sched])
   const [pick, setPick] = useState<RampCheck['id']>(now.next?.check.id ?? 'D')
   const late = weeksLate(start)
   const short = now.behind.weeks > 0 && now.behind.knocked < now.behind.plan * 0.9
-  const loaded = weeks.every((w) => weekIsCustom(w.knock, plan))
 
   const live = useMemo(() => {
     const loss = blockLosses(f.rec.lots, f.rec.losses, f.today, 28)
@@ -58,16 +62,9 @@ export function Ramp({ f }: { f: Farm }) {
     }
   }, [f, o.plan])
 
-  const loadPlanner = () => {
-    for (const w of weeks) setWeekLines(w.knock, rampLines(w.week))
-    setLines(fullCartLines())
-    setLoading(false)
-    toast.note(`The run planner now follows the ramp: ${weeks.length} weeks from ${dayShort(start)}, then 150 a week.`)
-  }
-
   const statusLine =
     now.phase === 'before'
-      ? `The first knock is ${dayLong(knockOf(start, 1))}, in ${now.daysToStart} days.`
+      ? `The first knock is ${dayLong(weekKnock(start, 1))}, in ${now.daysToStart} days.`
       : now.phase === 'after'
         ? 'The ramp is done. The farm is on the full cart.'
         : `Week ${now.week?.week ?? '-'} of ${weeks.length}: step ${now.step.n}, ${now.step.name.toLowerCase()}.`
@@ -137,9 +134,9 @@ export function Ramp({ f }: { f: Farm }) {
           { id: 'why', label: 'Why this pace' },
         ]}
       />
-      {tab === 'plan' && <PlanTab weeks={weeks} start={start} loaded={loaded} onLoad={() => setLoading(true)} />}
-      {tab === 'weeks' && <WeeksTab weeks={weeks} />}
-      {tab === 'checks' && <ChecksTab start={start} pick={pick} onPick={setPick} live={live} incPlaces={practice.roomIncBlocks} onRacks={() => nav.go('runplan')} />}
+      {tab === 'plan' && <PlanTab weeks={weeks} start={start} steps={steps} f={f} />}
+      {tab === 'weeks' && <WeeksTab weeks={weeks} f={f} />}
+      {tab === 'checks' && <ChecksTab start={start} steps={steps} pick={pick} onPick={setPick} live={live} incPlaces={practice.roomIncBlocks} onRacks={() => nav.go('runplan')} />}
       {tab === 'spawn' && <SpawnTab start={start} today={f.today} onPlanner={() => nav.go('spawnplan')} />}
       {tab === 'limits' && <LimitsTab />}
       {tab === 'why' && <WhyTab />}
@@ -155,34 +152,22 @@ export function Ramp({ f }: { f: Farm }) {
           }
         />
       )}
-      {loading && (
-        <Overlay
-          title="Put the ramp in the run planner"
-          onClose={() => setLoading(false)}
-          narrow
-          foot={
-            <Btn kind="primary" big block onClick={loadPlanner}>
-              Put the ramp in the run planner
-            </Btn>
-          }
-        >
-          <div className="d-stack">
-            <p>
-              Each of the {weeks.length} ramp weeks gets its own split in the run planner, from {dayShort(weeks[0].knock)} to {dayShort(weeks[weeks.length - 1].knock)}. After that the usual split becomes the full cart, 150 a week.
-            </p>
-            <p className="small muted">
-              Week 1 is all white oyster (no grey yet). Weeks 5 to 7 put 6 white oyster blocks on your own spawn, the test lot. Later own-spawn takeovers wait for their check, so they stay bought: change those lines in the run planner when a check passes.
-            </p>
-            <p className="small muted">The run planner is kept on this device. Do this on each phone that plans knocks.</p>
-          </div>
-        </Overlay>
-      )}
     </Page>
   )
 }
 
-function PlanTab({ weeks, start, loaded, onLoad }: { weeks: RampWeek[]; start: string; loaded: boolean; onLoad: () => void }) {
+function PlanTab({ weeks, start, steps, f }: { weeks: RampWeek[]; start: string; steps: RampStep[]; f: Farm }) {
   const nav = useNav()
+  const base = useGoalBase()
+  const h = useHousehold()
+  const year = Number(f.today.slice(0, 4))
+  // Every cost counted (cost sheets, fund, ICE, household farm overheads): what each step clears a month, and
+  // which step first pays what home needs (the Household goal's first scenario).
+  const input = { ...base.input, fixedPerMonth: h.farmFixed }
+  const clears = steps.map((s) => whatIf({ ...input, bagsPerWeek: s.bags }).profitMonth)
+  const goal = incomeGoals(h, input, year)[0]
+  const need = goal.need?.bags ?? null
+  const meets = need === null ? null : steps.find((s) => s.bags >= need) ?? null
   const bars = weeks.map((w) => ({
     key: String(w.week),
     label: dayShort(w.knock),
@@ -195,23 +180,41 @@ function PlanTab({ weeks, start, loaded, onLoad }: { weeks: RampWeek[]; start: s
     <>
       <Card title="The five steps" right={<span className="small muted">Sales at ₡13,000/kg, before IVA</span>}>
         <RecordTable
-          rows={RAMP_STEPS}
+          rows={steps}
           rowKey={(s) => String(s.n)}
           title={(s) => `${s.n}. ${s.name}`}
           noun="steps"
           cols={[
             { key: 'name', label: 'Step', card: false, cell: (s) => `${s.n}. ${s.name}`, val: (s) => s.n },
-            { key: 'knocks', label: 'Knocks', cell: (s) => (s.to === null ? `from ${dayShort(knockOf(start, s.from))}` : span(knockOf(start, s.from), knockOf(start, s.to))) },
+            { key: 'knocks', label: 'Knocks', cell: (s) => (s.to === null ? `from ${dayShort(weekKnock(start, s.from))}` : span(weekKnock(start, s.from), weekKnock(start, s.to))) },
             { key: 'bags', label: 'Bags a week', right: true, cell: (s) => s.bags, val: (s) => s.bags },
-            { key: 'split', label: `Split (${SPLIT_NAMES.map((n) => n.split(' ')[0].toLowerCase()).join(' / ')})`, cell: (s) => splitText(s.split) },
+            { key: 'split', label: 'Split', cell: (s) => splitText(s.split) },
             { key: 'kg', label: 'Picked a week', right: true, cell: (s) => kgf(s.harvestKg), val: (s) => s.harvestKg },
-            { key: 'sold', label: 'Sold at 75%', right: true, cell: (s) => kgf(s.soldKg), val: (s) => s.soldKg },
             { key: 'crc', label: 'Sales a week', right: true, cell: (s) => crc(s.salesCrc), val: (s) => s.salesCrc },
+            { key: 'clr', label: 'Clears a month', right: true, cell: (s) => <span style={clears[s.n - 1] < 0 ? { color: LATE, fontWeight: 600 } : undefined}>{crc(clears[s.n - 1])}</span>, val: (s) => clears[s.n - 1] },
           ]}
         />
         <p className="small muted">
-          Dates are the earliest. A step that fails a check is held, not skipped. Yields are Catawba's per block (blue 2.03 lb, lion's mane 1.63, golden 1.28, pink 1.44), from air-conditioned rooms and an experienced crew, so the first weeks will likely come in lower.
+          Split is {SPLIT_NAMES.join(' / ').toLowerCase()}. Sales are 75% of the picked kilos sold. Clears a month counts every cost: supplies at your batch sheet prices, the ICE bill, the equipment fund and your farm overheads (the same sum as What-if and Household goal). Dates are the earliest. A step that fails a check is held, not skipped. Yields are Catawba's per block (blue 2.03 lb, lion's mane 1.63, golden 1.28, pink 1.44), from air-conditioned rooms and an experienced crew, so the first weeks will likely come in lower.
         </p>
+        <div className="d-actions">
+          <Btn sm kind="primary" onClick={() => nav.go('runplan', 'tab:schedule')}>Change the steps or a week's bags</Btn>
+          <Btn sm onClick={() => nav.go('calendar')}>See it on the calendar</Btn>
+          <Btn sm onClick={() => nav.go('margins')}>Margins a bag</Btn>
+        </div>
+      </Card>
+      <Card title="When the farm pays for home" right={<Btn sm onClick={() => nav.go('household')}>Household goal</Btn>}>
+        {need === null ? (
+          <p className="muted">Type what home needs each month in Household goal, and this shows which step pays for it.</p>
+        ) : meets ? (
+          <p>
+            {plain(goal.name)} needs <b>{need} bags a week</b> after CCSS and income tax. Step {meets.n} ({meets.bags} bags) gets there, from <b>{dayLong(weekKnock(start, meets.from))}</b> if every check passes. Its sales show in the pick weeks about 4 weeks after that.
+          </p>
+        ) : (
+          <p>
+            {plain(goal.name)} needs <b>{need} bags a week</b>, more than the last step ({steps[steps.length - 1].bags}). Raise prices, cut a cost (see Margins) or add a step in Run planner &gt; Schedule.
+          </p>
+        )}
       </Card>
       <Card title="Bags a week: plan and knocked">
         <BarChart bars={bars} color={GROW.color} label="Blocks a week, plan and knocked" />
@@ -222,10 +225,8 @@ function PlanTab({ weeks, start, loaded, onLoad }: { weeks: RampWeek[]; start: s
           <ul className="d-steps">
             <li>
               <span className="tick">1</span>
-              <span>Run planner: the split for each knock. Put the whole ramp in it at once, or set each step's cart load by hand.</span>
-              <Btn sm kind={loaded ? 'outline' : 'primary'} onClick={onLoad}>
-                {loaded ? 'Put it in again' : 'Put the ramp in'}
-              </Btn>
+              <span>Run planner &gt; Schedule follows the ramp by itself: every week's bags and split, steam and knock days, and the calendar. Type a different number for one week (60, 0, 150) or add an extra knock there.</span>
+              <Btn sm kind="primary" onClick={() => nav.go('runplan', 'tab:schedule')}>Schedule</Btn>
             </li>
             <li>
               <span className="tick">2</span>
@@ -262,9 +263,10 @@ function PlanTab({ weeks, start, loaded, onLoad }: { weeks: RampWeek[]; start: s
   )
 }
 
-function WeeksTab({ weeks }: { weeks: RampWeek[] }) {
+function WeeksTab({ weeks, f }: { weeks: RampWeek[]; f: Farm }) {
+  const days = f.sched.knockDays.map((d) => DOW_LONG[d]).join(' and ')
   return (
-    <Card title="Week by week" right={<span className="small muted">Monday steam, Tuesday knock</span>}>
+    <Card title="Week by week" right={<span className="small muted">Knock {days}, steam {f.sched.steamLead === 1 ? 'the day before' : `${f.sched.steamLead} days before`}</span>}>
       <RecordTable
         rows={weeks}
         rowKey={(w) => String(w.week)}
@@ -306,10 +308,11 @@ function WeeksTab({ weeks }: { weeks: RampWeek[] }) {
   )
 }
 
-function ChecksTab({ start, pick, onPick, live, incPlaces, onRacks }: { start: string; pick: RampCheck['id']; onPick: (id: RampCheck['id']) => void; live: { lossPct: number | null; lossN: number; soldPct: number | null; ordersKg: number }; incPlaces: number; onRacks: () => void }) {
-  const i = RAMP_CHECKS.findIndex((c) => c.id === pick)
-  const c = RAMP_CHECKS[i]
-  const need = CHECK_NEEDS[c.id]
+function ChecksTab({ start, steps, pick, onPick, live, incPlaces, onRacks }: { start: string; steps: RampStep[]; pick: RampCheck['id']; onPick: (id: RampCheck['id']) => void; live: { lossPct: number | null; lossN: number; soldPct: number | null; ordersKg: number }; incPlaces: number; onRacks: () => void }) {
+  const checks = rampChecks(steps)
+  const i = Math.max(0, checks.findIndex((c) => c.id === pick))
+  const c = checks[i]
+  const need = checkNeeds(c, steps)
   const nowOf = (line: string): { text: string; ok: boolean | null } | null => {
     if (line.startsWith('Blocks contaminated')) return live.lossN ? { text: `${pct(live.lossPct)} of ${live.lossN} blocks in 4 weeks`, ok: (live.lossPct ?? 0) < 5 } : { text: 'No blocks knocked in 4 weeks', ok: null }
     if (line.startsWith('Sold at')) return live.soldPct === null ? { text: 'Nothing picked in 30 days', ok: null } : { text: `${live.soldPct.toFixed(0)}% of 30 days' picks sold`, ok: c.id === 'A' ? null : live.soldPct >= 75 }
@@ -320,7 +323,7 @@ function ChecksTab({ start, pick, onPick, live, incPlaces, onRacks }: { start: s
   return (
     <Card
       title={`Check ${c.id}: ${dayLong(checkDay(start, c))}`}
-      right={<Segmented label="Which check" value={pick} onPick={onPick} options={RAMP_CHECKS.map((x) => ({ id: x.id, label: x.id }))} />}
+      right={<Segmented label="Which check" value={pick} onPick={onPick} options={checks.map((x) => ({ id: x.id, label: x.id }))} />}
     >
       <p>
         Go up to {c.to} bags a week only if every line passes. If one fails, keep knocking the same number of bags, fix one thing, and check again the next Friday. If any stage is above 5% contamination over 4 weeks, drop back one step until it is fixed.
@@ -332,7 +335,7 @@ function ChecksTab({ start, pick, onPick, live, incPlaces, onRacks }: { start: s
         noun="lines"
         cols={[
           { key: 'line', label: 'Line', card: false, cell: (l) => l.line },
-          { key: 'need', label: `Needs at check ${c.id}`, cell: (l) => l.at[i] },
+          { key: 'need', label: `Needs at check ${c.id}`, cell: (l) => l.at[Math.min(i, l.at.length - 1)] },
           {
             key: 'now',
             label: 'Now',
@@ -431,7 +434,7 @@ function WhyTab() {
   )
 }
 
-/** Pick the first knock. Only Tuesdays: the week stays Monday steam, Tuesday knock. */
+/** Pick the first knock week. Knock and steam days inside each week come from the farm schedule. */
 function MoveStart({ start, onClose, onSave }: { start: string; onClose: () => void; onSave: (d: string) => void }) {
   const [d, setD] = useState(start)
   const options = useMemo(() => {
@@ -454,7 +457,7 @@ function MoveStart({ start, onClose, onSave }: { start: string; onClose: () => v
       <div className="d-stack">
         <p className="small muted">Every step, check and own-spawn date moves by the same number of weeks. The guide's first knock is {dayLong(RAMP_START)}.</p>
         <FilterChips label="First knock" value={d} options={options} onPick={setD} />
-        <p>{late === 0 ? "The guide's dates." : `${Math.abs(late)} week${Math.abs(late) === 1 ? '' : 's'} ${late > 0 ? 'later' : 'earlier'} than the guide. Full cart from ${dayShort(addDays(d, 15 * 7))}.`}</p>
+        <p>{late === 0 ? "The guide's dates." : `${Math.abs(late)} week${Math.abs(late) === 1 ? '' : 's'} ${late > 0 ? 'later' : 'earlier'} than the guide. Full cart from ${dayShort(addDays(d, (rampSteps()[rampSteps().length - 1].from - 1) * 7))}.`}</p>
       </div>
     </Overlay>
   )

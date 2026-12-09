@@ -17,6 +17,8 @@
 
 import { useSyncExternalStore } from 'react'
 import { SOURCES, type PlanLine } from './spawnsources'
+import { liveRampStart, liveSchedule, mondayOfDay, nextPlannedKnock, onScheduleChange, setPlannedKnockResolver, rampWeekOfDay, scaleLines, withWeekLines, type FarmSchedule } from '../lib/schedule'
+import { rampLines } from '../lib/ramp'
 
 export type { PlanLine } from './spawnsources'
 
@@ -103,14 +105,38 @@ const copy = (ls: PlanLine[]) => ls.map((x) => ({ ...x }))
 export function setLines(lines: PlanLine[]) {
   save({ ...current, lines: copy(lines) })
 }
-/** A different split for one week only; null clears it (that week goes back to the usual split). */
+/**
+ * Where one week's own split is saved: the shared farm schedule (every device sees it) once the app has started
+ * and registered its saver (ScheduleSync); this device only before that, as it always was.
+ */
+let saveShared: ((next: (s: FarmSchedule) => FarmSchedule, label: string) => void) | null = null
+export function registerScheduleSaver(f: typeof saveShared) {
+  saveShared = f
+}
+/** A different split for one week only; null clears it (that week goes back to the ramp or the usual split). */
 export function setWeekLines(iso: string, lines: PlanLine[] | null) {
   const weeks = { ...current.weeks }
   const w = String(weekIndex(iso))
+  if (saveShared) {
+    // The shared copy is the one that counts; drop any old copy kept on this device only.
+    if (weeks[w]) {
+      delete weeks[w]
+      save({ ...current, weeks })
+    }
+    saveShared((s) => withWeekLines(s, mondayOfDay(iso), lines && lines.length ? copy(lines) : null), lines && lines.length ? 'WEEK SPLIT SET' : 'WEEK SPLIT CLEARED')
+    return
+  }
   if (!lines || !lines.length) delete weeks[w]
   else weeks[w] = copy(lines)
   save({ ...current, weeks })
 }
+// "The next knock" everywhere (xeno.nextKnockDay) is the next one with blocks in it.
+setPlannedKnockResolver((from) => nextPlannedKnock(from, (d) => weekLines(d))?.day ?? null)
+// When the shared schedule changes, every screen that reads the plan draws again.
+onScheduleChange(() => {
+  current = { ...current }
+  listeners.forEach((l) => l())
+})
 /** Back to the decided split, no single-week changes. */
 export function resetPlan() {
   save({ lines: copy(DEFAULT_LINES), weeks: {} })
@@ -133,12 +159,31 @@ export function weekIndex(iso: string): number {
   return Math.floor((Date.UTC(y, m - 1, d) - ANCHOR) / (7 * 86400000))
 }
 
-/** The spawn lines for the week holding this date. */
-export function weekLines(iso: string, plan: CropPlan = current): PlanLine[] {
-  return plan.weeks[String(weekIndex(iso))] ?? plan.lines
+/**
+ * The spawn lines for the week holding this date: what the farm knocks that week, in all (Joseph 8 Dec 2026: the
+ * ramp drives every planner). In order: the week's own split (run planner) or the ramp step for that week (nothing
+ * before the ramp starts), then scaled to the week's bags when a number is set for it (60, 0, 150).
+ */
+export function weekLines(iso: string, plan: CropPlan = current, sched: FarmSchedule = liveSchedule(), rampStart: string = liveRampStart()): PlanLine[] {
+  const mon = mondayOfDay(iso)
+  const own = sched.weekLines[mon] ?? plan.weeks[String(weekIndex(iso))]
+  const rw = rampWeekOfDay(rampStart, iso)
+  const bags = sched.weekBags[mon]
+  // Before the ramp's first knock nothing is knocked, unless a split or a number was set for that week by hand.
+  const base = own ?? (rw > 0 ? rampLines(rw) : bags !== undefined ? plan.lines : [])
+  return bags === undefined ? base : scaleLines(base, bags)
 }
-/** True when that week has its own split. */
-export const weekIsCustom = (iso: string, plan: CropPlan = current) => !!plan.weeks[String(weekIndex(iso))]
+/** True when that week has its own split (set in the run planner). */
+export const weekIsCustom = (iso: string, plan: CropPlan = current, sched: FarmSchedule = liveSchedule()) => !!(sched.weekLines[mondayOfDay(iso)] ?? plan.weeks[String(weekIndex(iso))])
+/** The bags typed for that week (null = none: the ramp or the week's own split decides). */
+export const weekBagsSet = (iso: string, sched: FarmSchedule = liveSchedule()): number | null => sched.weekBags[mondayOfDay(iso)] ?? null
+/** Where a week's blocks come from, in words. */
+export function weekSource(iso: string, plan: CropPlan = current, sched: FarmSchedule = liveSchedule(), rampStart: string = liveRampStart()): string {
+  const b = weekBagsSet(iso, sched)
+  const rw = rampWeekOfDay(rampStart, iso)
+  const what = weekIsCustom(iso, plan, sched) ? 'its own split' : rw > 0 ? `ramp week ${rw}` : 'the usual split (before the ramp starts)'
+  return b === null ? `From ${what}.` : b === 0 ? 'No knock this week (set to 0).' : `${b} bags set for this week, shared like ${what}.`
+}
 
 /** Lines merged by species, in first-seen order, zero-block species left out. */
 export function bySpecies(lines: PlanLine[]): { key: string; bags: number }[] {

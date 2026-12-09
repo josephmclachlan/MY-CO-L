@@ -12,33 +12,13 @@ import { speciesLook, bySpeciesOrder } from '../species'
 import { ColdBar, JobRow, RoomsNow, splitText } from './parts'
 import type { Reminder } from '../../lib/facility'
 import { reminderHome } from '../data'
+import { useSchedule } from '../../store/useSchedule'
+import type { CalEvent } from '../../lib/calendar'
+import { Chip, DayList, EventSheet } from '../ui/schedule'
+import { WeekBagsButton } from './Schedule'
+import { plain } from '../plain'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-interface WeekItem {
-  key: string
-  day: string
-  text: string
-  color: string
-  page: string
-}
-
-function weekItems(f: Farm): WeekItem[] {
-  const start = weekOf(f.today)
-  const end = addDays(start, 6)
-  const grow = sectionById('grow').color
-  const out: WeekItem[] = []
-  for (const r of f.rows) {
-    if (r.move !== 'DONE' && r.moveOn >= start && r.moveOn <= end) out.push({ key: `m${r.lot.id}`, day: r.moveOn, text: `Move ${r.lot.lot_code}`, color: grow, page: 'lots' })
-    if (r.harvestOn && r.harvestFlag !== 'PICKING' && r.harvestOn >= start && r.harvestOn <= end) out.push({ key: `h${r.lot.id}`, day: r.harvestOn, text: `Pick ${r.lot.lot_code}`, color: grow, page: 'lots' })
-  }
-  for (const r of [...f.due.today, ...f.due.week]) {
-    if (!r.due || r.due < start || r.due > end || r.kind === 'MOVE' || r.kind === 'HARVEST') continue
-    const h = reminderHome(r)
-    out.push({ key: r.key, day: r.due, text: splitText(r.text).title, color: sectionById(h.section).color, page: h.page })
-  }
-  return out
-}
 
 /** Late and alarm items, worst first. Shown once: the work list below leaves out the ones shown here. */
 function needsYou(f: Farm) {
@@ -90,7 +70,10 @@ function Kpis({ f }: { f: Farm }) {
   const chg = (p: number | null, what: string) => (p === null ? undefined : `${p >= 0 ? '+' : ''}${p}% on ${n.upTo}${what}`)
   return (
     <div className="d-grid kpi">
-      <Kpi label="Picked this week so far" value={kgf(n.thisKg)} color={grow} sentence={f.plan ? `Plan about ${kgf(f.plan, 0)} a week.` : 'No crop plan set.'} change={chg(n.kgChg, '')} up={n.kgChg === null ? null : n.kgChg >= 0} spark={<Spark values={f.kgWeeks.slice(-9, -1).map((w) => w.kg)} color={grow} label="Kilos picked, last 8 full weeks" />} onClick={() => nav.go('harvest')} delay={0} />
+      <Kpi label="Picked this week so far" value={kgf(n.thisKg)} color={grow} sentence={(() => {
+        const p = f.planKg(weekOf(f.today))
+        return p ? `The ramp plans about ${kgf(p, 0)} this week.` : 'No picks planned yet this week (the ramp has not reached its first harvest).'
+      })()} change={chg(n.kgChg, '')} up={n.kgChg === null ? null : n.kgChg >= 0} spark={<Spark values={f.kgWeeks.slice(-9, -1).map((w) => w.kg)} color={grow} label="Kilos picked, last 8 full weeks" />} onClick={() => nav.go('harvest')} delay={0} />
       <Kpi label="In the cold store" value={kgf(f.cold.onHand)} color={stock} sentence={f.cold.oldest === null ? 'Nothing on hand.' : `Oldest picked ${f.cold.oldest} day${f.cold.oldest === 1 ? '' : 's'} ago.`} change={f.cold.stale > 0 ? `${kgf(f.cold.stale)} went off in 30 days, not logged` : undefined} up={f.cold.stale > 0 ? false : null} onClick={() => nav.go('cold')} delay={60} />
       <Kpi label="Sold this week so far" value={crcShort(n.thisCrc)} color={sell} sentence="Before IVA." change={chg(n.crcChg, '')} up={n.crcChg === null ? null : n.crcChg >= 0} spark={<Spark values={f.salesWeeks.slice(-9, -1).map((w) => w.crc)} color={sell} label="Sales, last 8 full weeks" />} onClick={() => nav.go('saleslog')} delay={120} />
       <Kpi label="Owed to you" value={crcShort(f.money.owed.total)} color={money} sentence={f.money.owed.buyers.length ? `${f.money.owed.buyers.length} buyer${f.money.owed.buyers.length === 1 ? '' : 's'}, oldest ${Math.max(...f.money.owed.buyers.map((b) => b.days))} days.` : 'Nobody owes anything.'} onClick={() => nav.go('owed')} delay={180} />
@@ -131,7 +114,10 @@ function PickedSold({ f }: { f: Farm }) {
         bySp ? (
           <StackChart stacks={stacks} label="Kilos picked by week and species" fmt={(v) => `${v}`} />
         ) : (
-          <BarChart color={sectionById('grow').color} label="Kilos picked by week, with the plan as a tick" bars={kg.map((w) => ({ key: w.week, label: lab(w.week), value: Math.round(w.kg * 10) / 10, mark: f.plan, read: `Week of ${dayShort(w.week)}: ${kgf(w.kg)} picked${f.plan ? `, plan ${kgf(f.plan, 0)}` : ''}` }))} />
+          <BarChart color={sectionById('grow').color} label="Kilos picked by week, with the plan as a tick" bars={kg.map((w) => {
+              const p = f.planKg(w.week) || null
+              return { key: w.week, label: lab(w.week), value: Math.round(w.kg * 10) / 10, mark: p ?? undefined, read: `Week of ${dayShort(w.week)}: ${kgf(w.kg)} picked${p ? `, plan ${kgf(p, 0)}` : ''}` }
+            })} />
         )
       ) : (
         <BarChart color={sectionById('sell').color} label="Sales by week, before IVA" fmt={crcShort} bars={sales.map((w) => ({ key: w.week, label: lab(w.week), value: Math.round(w.crc), read: `Week of ${dayShort(w.week)}: ${crc(w.crc)} before IVA` }))} />
@@ -140,28 +126,63 @@ function PickedSold({ f }: { f: Farm }) {
   )
 }
 
+const speciesNameOf = (k: string) => speciesLook(k).name
+
+/** The week on the farm calendar (the one schedule): every job Monday to Sunday, in the calendar's colours. */
+function useWeek(f: Farm) {
+  const start = weekOf(f.today)
+  return { start, ...useSchedule(start, addDays(start, 6), speciesNameOf, plain) }
+}
+
 function WeekStrip({ f }: { f: Farm }) {
   const nav = useNav()
-  const items = useMemo(() => weekItems(f), [f])
-  const start = weekOf(f.today)
+  const { start, events } = useWeek(f)
+  const [open, setOpen] = useState<CalEvent | null>(null)
+  const MAX = 4
   return (
-    <div className="d-week" role="list" aria-label="This week">
-      {DOW.map((d, i) => {
-        const day = addDays(start, i)
-        const mine = items.filter((x) => x.day === day)
-        return (
-          <div key={day} role="listitem" className={`d-day${day === f.today ? ' now' : ''}`}>
-            <span className="dn">
-              {d} {Number(day.slice(8))}
-            </span>
-            {mine.map((x) => (
-              <button key={x.key} type="button" className="it" style={{ background: x.color, color: '#fff', border: 0, textAlign: 'left' }} onClick={() => nav.go(x.page)} title={x.text}>
-                {x.text}
+    <>
+      <div className="d-week" role="list" aria-label="This week">
+        {DOW.map((d, i) => {
+          const day = addDays(start, i)
+          // Routine cleaning repeats every day; the strip shows it only when it is late (the calendar has it all).
+          const mine = events.filter((x) => x.day === day && !(x.kind === 'clean' && x.state === 'planned'))
+          return (
+            <div key={day} role="listitem" className={`d-day${day === f.today ? ' now' : ''}${day < f.today ? ' past' : ''}`}>
+              <button type="button" className="dn" onClick={() => nav.go('calendar', `day:${day}`)} aria-label={`${dayLong(day)} on the calendar`}>
+                {d} {Number(day.slice(8))}
               </button>
-            ))}
-          </div>
-        )
-      })}
+              {mine.slice(0, MAX).map((x) => (
+                <Chip key={x.id} e={x} onEvent={setOpen} />
+              ))}
+              {mine.length > MAX && (
+                <button type="button" className="d-cal-plus" onClick={() => nav.go('calendar', `day:${day}`)}>
+                  +{mine.length - MAX} more
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {open && <EventSheet e={open} today={f.today} onClose={() => setOpen(null)} onCalendar />}
+    </>
+  )
+}
+
+/** The phone's week: the calendar's jobs day by day. */
+function WeekList({ f }: { f: Farm }) {
+  const { start, events } = useWeek(f)
+  const [open, setOpen] = useState<CalEvent | null>(null)
+  const days = DOW.map((_, i) => addDays(start, i)).filter((d) => d >= f.today && events.some((e) => e.day === d))
+  if (!days.length) return <Empty text="Nothing planned for the rest of this week." />
+  return (
+    <div className="d-stack" style={{ padding: '8px 0' }}>
+      {days.map((d) => (
+        <section key={d}>
+          <h3 style={{ fontSize: 14, margin: '4px 0 6px' }}>{d === f.today ? 'Today' : dayLong(d)}</h3>
+          <DayList list={events.filter((e) => e.day === d)} onEvent={setOpen} />
+        </section>
+      ))}
+      {open && <EventSheet e={open} today={f.today} onClose={() => setOpen(null)} onCalendar />}
     </div>
   )
 }
@@ -192,7 +213,15 @@ function DesktopToday({ f }: { f: Farm }) {
           <Card title="Today's work" right={<Btn sm kind="quiet" onClick={() => nav.go('reminders')}>All reminders</Btn>}>
             <Jobs f={f} list={rest} />
           </Card>
-          <Card title="This week">
+          <Card
+            title="This week"
+            right={
+              <div className="d-actions">
+                <WeekBagsButton week={f.today} label="Bags" />
+                <Btn sm kind="quiet" onClick={() => nav.go('calendar')}>Open calendar</Btn>
+              </div>
+            }
+          >
             <WeekStrip f={f} />
           </Card>
         </div>
@@ -215,7 +244,7 @@ function PhoneToday({ f }: { f: Farm }) {
   const [when, setWhen] = useState<'today' | 'week'>('today')
   const grow = sectionById('grow')
   const alarm = f.rem.reminders.find((r) => r.kind === 'CLIMATE' || r.kind === 'POWER')
-  const jobs = when === 'today' ? [...f.due.overdue, ...f.due.today] : f.due.week
+  const jobs = [...f.due.overdue, ...f.due.today]
   const tiles = [
     { label: 'Log harvest', color: grow.color, run: () => nav.open('harvest') },
     { label: 'New sale', color: sectionById('sell').color, run: () => nav.open('sale') },
@@ -245,10 +274,14 @@ function PhoneToday({ f }: { f: Farm }) {
         <Segmented label="When" value={when} options={[{ id: 'today', label: 'Today' }, { id: 'week', label: 'This week' }]} onPick={setWhen} />
       </div>
       <Card flush>
-        <div style={{ padding: '4px 10px' }}>
-          <Jobs f={f} list={jobs} />
-        </div>
+        <div style={{ padding: '4px 10px' }}>{when === 'today' ? <Jobs f={f} list={jobs} /> : <WeekList f={f} />}</div>
       </Card>
+      {when === 'week' && (
+        <div className="d-actions">
+          <WeekBagsButton week={f.today} label="Bags this week" />
+          <Btn onClick={() => nav.go('calendar')}>Open the calendar</Btn>
+        </div>
+      )}
       <h2 style={{ fontSize: 18 }}>At a glance</h2>
       <div className="d-grid kpi">
         <Kpi label="To pick" value={String(pick)} sentence={pick === 1 ? 'lot ready or picking' : 'lots ready or picking'} color={grow.color} onClick={() => nav.go('lots')} />

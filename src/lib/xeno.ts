@@ -7,6 +7,7 @@
 import { SPECIES } from '../data/species'
 import type { Species } from '../data/species/types'
 import type { Row } from './store'
+import { nextKnockOn } from './schedule'
 
 // ---------- rows (same names as the database columns, see supabase/migrations) ----------
 
@@ -157,12 +158,12 @@ export function daysBetween(from: string, to: string): number {
 }
 /** MMDD, as in lot codes (B1020). */
 export const mmdd = (s: string) => s.slice(5, 7) + s.slice(8, 10)
-/** The next Tuesday (knock day) on or after a date. */
+/**
+ * The next knock on or after a date, from the farm schedule (Joseph 8 Dec 2026): the first planned knock with
+ * blocks, on whatever weekday the schedule knocks. It used to be a fixed "next Tuesday".
+ */
 export function nextKnockDay(from: string): string {
-  const d = parseDay(from)
-  const add = (2 - d.getDay() + 7) % 7
-  d.setDate(d.getDate() + add)
-  return isoDay(d)
+  return nextKnockOn(from)
 }
 
 // ---------- species codes ----------

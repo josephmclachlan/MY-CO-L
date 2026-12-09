@@ -67,6 +67,8 @@ import type { ManualLoc } from './manual/types'
 import { DeckView, type GoTo } from './screens/Decks'
 import { ColdStore } from './screens/ColdStore'
 import { Runs, RunsIndex, RUNS_START, RUNS_TABS, type RunsState } from './screens/Runs'
+import { FarmCalendar } from './screens/FarmCalendar'
+import { RampPlan } from './screens/RampPlan'
 import { DeckNav, RelatedFoot, StationBar, StationDirectory } from './nav/DeckNav'
 import { StationTabsContext } from './nav/StationContext'
 import { DeckPulseProvider } from './nav/useDeckPulse'
@@ -101,6 +103,8 @@ const ASK_IDX = MODULES.findIndex((m) => m.key === 'ASK')
 const GUIDE_IDX = MODULES.findIndex((m) => m.key === 'GUIDE')
 const COLD_IDX = MODULES.findIndex((m) => m.key === 'COLD')
 const RUNS_IDX = MODULES.findIndex((m) => m.key === 'RUNS')
+const CAL_IDX = MODULES.findIndex((m) => m.key === 'CALENDAR')
+const RAMP_IDX = MODULES.findIndex((m) => m.key === 'RAMP')
 
 /** Words that start a question or a command for the farm assistant (ASK), when more words follow. */
 const ASK_WORDS = new Set(['ASK', 'HOW', 'WHAT', 'WHATS', "WHAT'S", 'WHO', 'WHOS', "WHO'S", 'WHICH', 'WHEN', 'IS', 'ARE', 'WAS', 'DID', 'DO', 'DOES', 'HAS', 'HAVE', 'ANY', 'TELL', 'SHOW', 'OPEN', 'LIST', 'GIVE', 'LOG', 'ADD', 'RECORD', 'PICKED', 'HARVESTED', 'RECEIVED', 'USED', 'MARK', 'MOVE', 'SET', 'POWER', 'GENERATOR', 'GRID', 'CUANTOS', 'CUANTAS', 'CUANTO', 'QUIEN', 'QUE', 'CUAL'])
@@ -459,6 +463,8 @@ export default function App() {
     if (screen === 'FACILITY') return openFacility({ tab: (FAC_TABS.find((t) => t === tab) ?? 'STATUS') })
     if (screen === 'ATMOS') return openAtmos({ tab: (AT_TABS.find((t) => t === tab) ?? 'NOW') })
     if (screen === 'MONEY') return openMoney({ tab: (MONEY_TABS.find((t) => t === tab) ?? 'OWED') })
+    // A planned job from the farm calendar (ramp checks and the like) opens the calendar.
+    if (screen === 'SCHEDULE') return openModuleKey('CALENDAR')
     return openModuleKey(screen === 'XENO' ? 'XENO' : screen)
   }
   /** Open the record a search hit points at. */
@@ -1192,8 +1198,12 @@ export default function App() {
               setSelected(CARGO_IDX)
               go({ name: 'module', idx: CARGO_IDX })
             }}
+            onOpenCalendar={() => openStationId('calendar')}
+            onOpenRamp={() => openStationId('ramp')}
           />
         )
+      else if (view.idx === CAL_IDX) content = <FarmCalendar onGo={openStationId} onSchedule={() => openStationId('runplan')} />
+      else if (view.idx === RAMP_IDX) content = <RampPlan onGo={openStationId} onSchedule={() => openStationId('runplan')} onCalendar={() => openStationId('calendar')} />
       else if (view.idx === CARGO_IDX)
         content = (
           <Cargo
@@ -1257,7 +1267,7 @@ export default function App() {
   if (view.name === 'module' && view.idx === SPEC_IDX)
     hints.module = 'TAP A SPECIES IN THE LIST // LEFT/RIGHT ARROWS OR TYPE A TAB (CLIMATE) // WHY? SHOWS THE SOURCE // F2 MENU'
   if (view.name === 'module' && view.idx === SEQ_IDX)
-    hints.module = 'SET CART LOAD AND SPECIES, SAVE THE PLAN, THEN INITIATE OR COMMIT RUN TO CARGO // F2 MENU'
+    hints.module = 'KNOCK SCHEDULE: SET A WEEK\'S BAGS, ADD A KNOCK ANY DAY, CHANGE THE RULES // THEN THE USUAL SPLIT, INITIATE OR COMMIT RUN TO CARGO // F2 MENU'
   if (view.name === 'module' && view.idx === CARGO_IDX)
     hints.module = 'TAP AN ITEM TO RECEIVE, USE OR COUNT IT // TYPE REORDER OR CARGO // F2 MENU'
 
@@ -1299,6 +1309,10 @@ export default function App() {
     hints.module = 'PICK A CHAPTER OR SECTION FROM THE CONTENTS // TAP A LINK TO JUMP // BACK RETURNS TO WHERE YOU WERE // F2 MENU'
   if (view.name === 'module' && view.idx === RUNS_IDX)
     hints.module = 'ONE RUN = ONE BLOCK LOT // TAP A RUN TO OPEN IT // TRENDS, COMPARE AND PROJECT USE FINISHED RUNS ONLY // F2 MENU'
+  if (view.name === 'module' && view.idx === CAL_IDX)
+    hints.module = 'EVERY JOB BY DAY // SET A WEEK\'S BAGS ON ITS WEEK // OPEN GOES TO THE SCREEN THAT DOES THE JOB // F2 MENU'
+  if (view.name === 'module' && view.idx === RAMP_IDX)
+    hints.module = 'STEPS, CHECKS AND DATES // CHANGE STEPS IN THE RUN PLANNER\'S KNOCK SCHEDULE // F2 MENU'
   if (view.name === 'module' && view.idx === COLD_IDX)
     hints.module = 'ON HAND = PICKED MINUS SOLD FRESH MINUS WRITTEN OFF, OLDEST PICKS FIRST // SHELF LIFE IS IN THE PRICE BOOK // F2 MENU'
 
@@ -1430,7 +1444,7 @@ export default function App() {
             }
             undo={<UndoButton say={say} />}
             tips={<TipsButton />}
-            bodyClass={`view-${view.name}${view.name === 'module' && view.idx === MANUAL_IDX ? ' view-manual' : ''}${view.name === 'module' && (view.idx === VITALS_IDX || view.idx === DECK_IDX) ? ' view-power' : ''}${view.name === 'module' && view.idx === XENO_IDX ? ' view-strip' : ''}${view.name === 'module' && view.idx === SPEC_IDX ? ' view-fullindex' : ''}${view.name === 'module' && view.idx === HAZARD_IDX ? ' view-hazard' : ''}${view.name === 'module' && view.idx === COOK_IDX ? ' view-cook' : ''}${view.name === 'module' && (view.idx === LEDGER_IDX || view.idx === TRADE_IDX || view.idx === MISSION_IDX || view.idx === HISTORY_IDX || view.idx === YIELD_IDX || view.idx === ORDERS_IDX || view.idx === MONEY_IDX || view.idx === FACILITY_IDX || view.idx === ATMOS_IDX || view.idx === SEARCH_IDX || view.idx === DATA_IDX || view.idx === STAFF_IDX || view.idx === ASK_IDX || view.idx === GUIDE_IDX || view.idx === COLD_IDX || view.idx === RUNS_IDX) ? ' view-ledger' : ''}`}
+            bodyClass={`view-${view.name}${view.name === 'module' && view.idx === MANUAL_IDX ? ' view-manual' : ''}${view.name === 'module' && (view.idx === VITALS_IDX || view.idx === DECK_IDX) ? ' view-power' : ''}${view.name === 'module' && view.idx === XENO_IDX ? ' view-strip' : ''}${view.name === 'module' && view.idx === SPEC_IDX ? ' view-fullindex' : ''}${view.name === 'module' && view.idx === HAZARD_IDX ? ' view-hazard' : ''}${view.name === 'module' && view.idx === COOK_IDX ? ' view-cook' : ''}${view.name === 'module' && (view.idx === LEDGER_IDX || view.idx === TRADE_IDX || view.idx === MISSION_IDX || view.idx === HISTORY_IDX || view.idx === YIELD_IDX || view.idx === ORDERS_IDX || view.idx === MONEY_IDX || view.idx === FACILITY_IDX || view.idx === ATMOS_IDX || view.idx === SEARCH_IDX || view.idx === DATA_IDX || view.idx === STAFF_IDX || view.idx === ASK_IDX || view.idx === GUIDE_IDX || view.idx === COLD_IDX || view.idx === RUNS_IDX || view.idx === CAL_IDX || view.idx === RAMP_IDX) ? ' view-ledger' : ''}`}
           >
             <div key={`${view.name}-${'idx' in view ? view.idx : ''}`}>{content}</div>
           </Shell>

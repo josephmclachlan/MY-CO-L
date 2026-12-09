@@ -123,9 +123,10 @@ describe('expansion planner', () => {
     expect(shortfall(p, { plates: 1, g1: 0, g2: 0 }).next).toMatch(/INOCULATE/)
     expect(shortfall(p, { plates: 0, g1: 0, g2: 2 }).level).toBe('short')
   })
-  it('knock day is the next Tuesday', () => {
-    expect(nextKnockDay('2026-11-05')).toBe('2026-11-10') // Thursday -> Tuesday
-    expect(nextKnockDay('2026-11-10')).toBe('2026-11-10')
+  it('knock day is the next planned knock from the farm schedule (Tuesdays by default, from the ramp start)', () => {
+    expect(nextKnockDay('2026-11-05')).toBe('2027-01-05') // before the ramp: its first knock, not "next Tuesday"
+    expect(nextKnockDay('2027-01-07')).toBe('2027-01-12') // Thursday -> Tuesday
+    expect(nextKnockDay('2027-01-12')).toBe('2027-01-12')
   })
 })
 

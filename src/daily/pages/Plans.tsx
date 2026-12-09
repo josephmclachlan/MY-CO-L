@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { useStore, useTable } from '../../store/StoreContext'
 import { useGoalBase } from '../../store/useGoalBase'
 import { useHousehold } from '../../store/useHousehold'
-import { averageSplit, usePlan } from '../../data/cropplan'
+import { averageSplit, getPlan, usePlan, weekLines } from '../../data/cropplan'
+import { mondayOfDay, weekPlanned } from '../../lib/schedule'
+import { rampSteps } from '../../lib/ramp'
 import { LINES, addMonths, bookGet, bookMonth, lineLabel, monthOf, planWeekSales, whatIf, type WhatIfIn } from '../../lib/money'
 import { fillBudget, saveHousehold, seedBudget, setBudget } from '../../lib/moneyActions'
 import { budgetSeed, incomeGoals, profitCurve } from '../../lib/goals'
@@ -158,6 +160,9 @@ export function WhatIf({ f }: { f: Farm }) {
     return s.trim() && Number.isFinite(v) ? v : null
   }
   const finished = useMemo(() => f.rec.recs.filter((x) => x.complete), [f.rec.recs])
+  // The farm schedule's numbers as quick picks: this week's bags and every ramp step (Joseph 8 Dec 2026).
+  const weekNow = weekPlanned(mondayOfDay(f.today), (d) => weekLines(d, getPlan(), f.sched), f.sched)
+  const bagPicks = [...new Set([weekNow, ...rampSteps(f.sched.steps).map((s) => s.bags)].filter((b) => b > 0))].sort((a, b) => a - b)
   const input: WhatIfIn = {
     ...base.input,
     bagsPerWeek: n(t.bags) ?? 0,
@@ -190,7 +195,7 @@ export function WhatIf({ f }: { f: Farm }) {
       <div className="d-grid halves">
         <Card title="Your numbers">
           <div className="d-formgrid">
-            <NumField label="Bags a week" value={t.bags} onChange={(v) => set({ bags: v })} decimal={false} step={10} hint={`The plan: ${base.planBags}.`} />
+            <NumField label="Bags a week" value={t.bags} onChange={(v) => set({ bags: v })} decimal={false} step={10} quick={bagPicks} hint={`The usual split: ${base.planBags}. This week: ${weekNow}. Quick picks are the ramp steps.`} />
             <NumField label="Blocks lost, %" value={t.lost} onChange={(v) => set({ lost: v })} step={1} hint={`Contamination target ${base.input.lostPct}%. A guess.`} />
             <NumField label="Crop sold, %" value={t.sell} onChange={(v) => set({ sell: v })} step={5} hint={`The waste line leaves ${base.input.sellPct}%. A guess.`} />
             <NumField label="Cost a block (supplies, hours, wear)" value={t.cpb} onChange={(v) => set({ cpb: v })} money decimal={false} step={100} hint={t.cpb ? 'Your figure.' : `Plan week: ${crc(base.planPerBlock)}${base.noCargoPrices ? '. Supplies have no prices yet, so this is too low.' : '.'}`} />

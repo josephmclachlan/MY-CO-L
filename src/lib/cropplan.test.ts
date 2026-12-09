@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bySpecies,
   DEFAULT_LINES,
   averageSplit,
   frequencyText,
@@ -36,7 +37,7 @@ describe('crop plan (decided split, 3 Dec 2026)', () => {
       { key: 'golden-oyster', bags: 16 },
       { key: 'pink-oyster', bags: 16 },
     ])
-    expect(weekSplit('2026-12-08', std).reduce((n, x) => n + x.bags, 0)).toBe(130)
+    expect(bySpecies(std.lines).reduce((n, x) => n + x.bags, 0)).toBe(130)
   })
   it('coral tooth and phoenix are out of the default but can be added', () => {
     expect(planBagsFor('comb-tooth', std)).toBeNull()
@@ -51,7 +52,9 @@ describe('crop plan (decided split, 3 Dec 2026)', () => {
     setWeekLines('2027-01-12', own)
     expect(weekIsCustom('2027-01-14')).toBe(true) // same week
     expect(weekSplit('2027-01-12')).toEqual([{ key: 'lions-mane', bags: 60 }])
-    expect(weekLines('2027-01-19')).toEqual(getPlan().lines)
+    // Other weeks: nothing before the ramp starts (5 Jan 2027), the ramp step once it runs (Joseph 8 Dec 2026).
+    expect(weekLines('2026-12-15')).toEqual([])
+    expect(weekLines('2027-01-19').reduce((t, l) => t + l.blocks, 0)).toBe(30)
     setWeekLines('2027-01-12', null)
     expect(weekIsCustom('2027-01-12')).toBe(false)
   })

@@ -12,11 +12,19 @@ import { coldStore, dueGroups, pipeline, planKgPerWeek, weeklyKg, weeklySales } 
 import { averageSplit, usePlan } from '../data/cropplan'
 import type { Reminder } from '../lib/facility'
 import { useTable } from '../store/StoreContext'
+import { usePractice } from '../store/usePractice'
+import { useFarmSchedule } from '../store/useFarmSchedule'
+import { rampWeeks } from '../lib/ramp'
 import { IMPROVE_KEY, IMPROVE_TABLE, improveReminders, type Improvement } from '../lib/improve'
-import type { SectionId } from './nav/dailyMap'
+import { pageByStation, type SectionId } from './nav/dailyMap'
 
 /** Which Daily section a reminder belongs to, and the page that fixes it. */
-export function reminderHome(r: Pick<Reminder, 'kind' | 'go' | 'key'>): { section: SectionId; page: string; intent?: string } {
+export function reminderHome(r: Pick<Reminder, 'kind' | 'go' | 'key' | 'page'>): { section: SectionId; page: string; intent?: string } {
+  // The calendar's jobs carry their own page (src/lib/calendar.ts routineFor).
+  if (r.page) {
+    const p = pageByStation(r.page.page)
+    if (p) return { section: p.section, page: r.page.page, intent: r.page.intent }
+  }
   if (r.key.startsWith(IMPROVE_KEY)) return { section: 'today', page: 'improve', intent: `open:${r.key.slice(IMPROVE_KEY.length)}` }
   if (r.go?.tab === 'PESTS') return { section: 'farm', page: 'safety', intent: 'tab:pests' }
   if (r.go?.tab === 'INCIDENTS') return { section: 'farm', page: 'safety', intent: 'tab:incidents' }
@@ -66,6 +74,8 @@ export function useFarm() {
   const sens = useSensors()
   const crop = usePlan()
   const improvements = useTable<Improvement>(IMPROVE_TABLE)
+  const practice = usePractice()
+  const sched = useFarmSchedule()
   const today = money.today
   return useMemo(() => {
     const rows = board(rec.lots, rec.losses, rec.harvests, today)
@@ -77,6 +87,11 @@ export function useFarm() {
     // Daily's own reminders: a change being tried comes due on its check day (Today > Improvements).
     const due = dueGroups([...rem.reminders, ...improveReminders(improvements, today)], today)
     const plan = planKgPerWeek(averageSplit(crop))
+    // Kilos the ramp plans to pick each week (the guide's column, moved with the start and the steps).
+    const ramp = rampWeeks(practice.rampStart, rec.lots, rec.harvests, today)
+    const rampMon = new Map(ramp.map((w) => [w.mon, w.kgPlanPicked]))
+    const lastRamp = ramp[ramp.length - 1]
+    const planKg = (week: string): number | null => (rampMon.has(week) ? rampMon.get(week)! : lastRamp && week > lastRamp.mon ? lastRamp.kgPlanPicked : week < (ramp[0]?.mon ?? week) ? 0 : plan)
     const pipe = pipeline(rec.lots, lostByLot, today, 90)
     // Jobs waiting per section, for the rail badges: overdue and today only (never a plain total).
     // The same jobs per page, so the section menu marks the exact page that needs you.
@@ -94,7 +109,7 @@ export function useFarm() {
       bump(badges, home.section, alarm)
       bump(pageBadges, home.page, alarm)
     }
-    return { today, rec, money, rt, rem, sens, rows, cold, kgWeeks, salesWeeks, due, plan, pipe, badges, pageBadges, lostByLot, crop, improvements }
-  }, [rec, money, rt, rem, sens, crop, improvements, today])
+    return { today, rec, money, rt, rem, sens, rows, cold, kgWeeks, salesWeeks, due, plan, planKg, pipe, badges, pageBadges, lostByLot, crop, improvements, sched }
+  }, [rec, money, rt, rem, sens, crop, improvements, today, practice.rampStart, sched])
 }
 export type Farm = ReturnType<typeof useFarm>

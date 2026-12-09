@@ -1,17 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { useTable } from '../../store/StoreContext'
-import { useLab } from '../../store/useLab'
-import { useRole } from '../../settings/RoleContext'
-import { lineSpecies, weekIsCustom, weekLines } from '../../data/cropplan'
-import { rampPlan, rampWeekOf } from '../../lib/ramp'
-import { isOwnSource } from '../../data/spawnsources'
-import { bankAge, isBankTube } from '../../lib/bank'
-import { calendar as taxCalendar, type ComplianceItem, type Filing } from '../../lib/compliance'
-import { CAL_KINDS, CAL_TOPICS, calendarEvents, daysIn, lotSpans, rackLoad, mondayOf, monthGrid, type CalEvent, type CalInput, type CalKind, type CalSpan, type CalTopic } from '../../lib/calendar'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSchedule } from '../../store/useSchedule'
+import { CAL_KINDS, CAL_TOPICS, calendarIcs, daysIn, rackLoad, mondayOf, monthGrid, type CalEvent, type CalKind, type CalSpan, type CalTopic } from '../../lib/calendar'
 import { addDays } from '../../lib/xeno'
-import type { CookRun } from '../../lib/cook'
 import type { Farm } from '../data'
-import { useNav } from '../nav/route'
+import { useIntent, useNav } from '../nav/route'
+import { WeekBagsButton } from './Schedule'
+import { downloadFile } from '../../lib/download'
+import { useToast } from '../ui/toast'
+import { Chip, DayList, EventSheet } from '../ui/schedule'
 import { sectionById } from '../nav/dailyMap'
 import { Btn, Card, CheckRow, IconBtn, Overlay, Segmented, dayLong, dayShort, monthLong, usePhone } from '../ui/kit'
 import { Icon } from '../ui/icons'
@@ -24,7 +20,6 @@ import { plain } from '../plain'
 // first view). Colour is the topic, the same colours as the menu. Solid = done, outlined = planned, orange edge = late.
 // Every date comes from src/lib/calendar.ts; this page only lays them out.
 
-const LATE = '#B4530A'
 type View = 'ribbon' | 'month' | 'list'
 interface Prefs {
   view: View | null
@@ -58,82 +53,45 @@ const topicColor = (t: CalTopic) => sectionById(t)
 const WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const dow = (d: string) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7
 
-/** Everything the calendar reads, gathered from the same hooks the other pages use. */
-function useCalendarInput(f: Farm, from: string, to: string): CalInput {
-  const lab = useLab()
-  const role = useRole()
-  const filings = useTable<Filing>('tax_filings')
-  const items = useTable<ComplianceItem>('compliance_items')
-  return useMemo(() => {
-    const tax = role.money
-      ? taxCalendar({ today: f.today, filings, items, aheadDays: Math.max(60, Math.ceil((Date.parse(to) - Date.parse(f.today)) / 86400000) + 7) })
-          .filter((r) => !r.filing && !r.habit)
-          .map((r) => ({ key: r.key, day: r.due, text: plain(`${r.name}${r.item ? '' : ` ${r.label}`}`) }))
-      : []
-    const bank = lab.cultures.filter(isBankTube).map((c) => ({ culture: c, due: bankAge(c, lab.cultures, lab.checks, lab.tests, lab.practice, f.today).due }))
-    return {
-      today: f.today,
-      from,
-      to,
-      speciesName: (k: string) => speciesLook(k).name,
-      strains: lab.strains,
-      cultures: lab.cultures,
-      grain: lab.runs,
-      cooks: f.rec.cooks as CookRun[],
-      lots: f.rec.lots,
-      rows: f.rows,
-      harvests: f.rec.harvests,
-      sales: f.money.sales,
-      cleanLog: f.rem.cleanLog,
-      cleanDue: f.rem.cleanDue,
-      maintLog: f.rem.maintLog,
-      maintNames: new Map(f.rem.maint.map((m) => [m.id, plain(m.name)])),
-      maintDue: f.rem.board.map((m) => ({ ...m, item: { ...m.item, name: plain(m.item.name) } })),
-      water: f.rem.water,
-      waterDue: f.rem.waterDue,
-      waterEvery: f.rem.settings.waterEvery,
-      tax,
-      bank,
-      // A week set by hand in the run planner wins; otherwise the ramp guide's plan, own spawn phased in.
-      weekPlan: (day: string) => {
-        if (weekIsCustom(day, f.crop))
-          return weekLines(day, f.crop).map((l) => ({ species: lineSpecies(l), blocks: l.blocks, own: isOwnSource(l.source), grey: l.source === 'bm-grey' }))
-        const w = rampWeekOf(lab.practice.rampStart, day)
-        return w > 0 ? rampPlan(w) : []
-      },
-      firstKnock: lab.practice.rampStart,
-      route: lab.practice.smallLineRoute,
-      rampStart: lab.practice.rampStart,
-      improve: f.improvements.filter((x) => x.status === 'trying' && x.check_on).map((x) => ({ id: x.id, day: x.check_on as string, title: x.title })),
-    }
-  }, [f, lab, role.money, filings, items, from, to])
-}
+const nameOf = (k: string) => speciesLook(k).name
 
 export function Calendar({ f }: { f: Farm }) {
   const phone = usePhone()
-  const nav = useNav()
   const [prefs, setPrefsState] = useState<Prefs>(loadPrefs)
   const setPrefs = (p: Partial<Prefs>) => setPrefsState((was) => {
     const next = { ...was, ...p }
     savePrefs(next)
     return next
   })
+  const nav = useNav()
   const view: View = prefs.view ?? (phone ? 'list' : 'ribbon')
   const ribbonDays = phone ? 7 : 21
+  // 'day:YYYY-MM-DD' (a "See on calendar" link from another page) opens the calendar on that day.
+  const intent = useIntent()
+  const goDay = intent?.startsWith('day:') && /^\d{4}-\d{2}-\d{2}$/.test(intent.slice(4)) ? intent.slice(4) : null
+  const start = goDay ?? f.today
   // The anchor: the ribbon's first Monday, the month in view, or the list's first day.
-  const [anchor, setAnchor] = useState(() => addDays(mondayOf(f.today), phone ? 0 : -7))
-  const [month, setMonth] = useState(f.today.slice(0, 7))
-  const [listFrom, setListFrom] = useState(f.today)
-  const [openDay, setOpenDay] = useState<string | null>(null)
+  const [anchor, setAnchor] = useState(() => addDays(mondayOf(start), phone || goDay ? 0 : -7))
+  const [month, setMonth] = useState(start.slice(0, 7))
+  const [listFrom, setListFrom] = useState(goDay ? mondayOf(goDay) : f.today)
+  const [openDay, setOpenDay] = useState<string | null>(goDay)
   const [openEv, setOpenEv] = useState<CalEvent | null>(null)
-  const [pickDay, setPickDay] = useState(f.today)
+  const [pickDay, setPickDay] = useState(start)
   const [showKinds, setShowKinds] = useState(false)
 
   const grid = useMemo(() => monthGrid(month), [month])
   const range = view === 'ribbon' ? { from: anchor, to: addDays(anchor, ribbonDays - 1) } : view === 'month' ? { from: grid[0], to: grid[grid.length - 1] } : { from: listFrom, to: addDays(listFrom, 27) }
-  const input = useCalendarInput(f, range.from, range.to)
-  const all = useMemo(() => calendarEvents(input), [input])
-  const spans = useMemo(() => lotSpans(input), [input])
+  // The one schedule every dated thing in the app reads (src/store/useSchedule.ts).
+  const { events: all, spans } = useSchedule(range.from, range.to, nameOf, plain)
+  // The phone calendar file: the next 60 days of planned jobs, whatever range is on screen.
+  const ahead = useSchedule(f.today, addDays(f.today, 60), nameOf, plain)
+  const toast = useToast()
+  const exportIcs = () => {
+    const hide = (e: CalEvent) => prefs.hideTopics.includes(e.topic) || prefs.hideKinds.includes(e.kind)
+    const list = ahead.events.filter((e) => e.state !== 'done' && !hide(e))
+    downloadFile(`mycol-calendar-${f.today}.ics`, calendarIcs(list, Date.now()), 'text/calendar')
+    toast.note(`${list.length} jobs saved for your phone calendar. Open the file on the phone to add them. Each rings at 8 AM.`)
+  }
   const hideT = new Set(prefs.hideTopics)
   const hideK = new Set(prefs.hideKinds)
   const shown = all.filter((e) => !hideT.has(e.topic) && !hideK.has(e.kind))
@@ -168,7 +126,14 @@ export function Calendar({ f }: { f: Farm }) {
     <Page
       title="Calendar"
       sub="Every farm job by day, done and planned: lab transfers, steam and cooling, knocks, moves, picks, cleaning, upkeep, water, tax and the ramp."
-      actions={<Segmented label="View" value={view} onPick={(v) => setPrefs({ view: v })} options={[{ id: 'ribbon', label: 'Ribbon' }, { id: 'month', label: 'Month' }, { id: 'list', label: 'List' }]} />}
+      actions={
+        <>
+          <Btn sm kind="quiet" onClick={exportIcs}>
+            Add to phone calendar
+          </Btn>
+          <Segmented label="View" value={view} onPick={(v) => setPrefs({ view: v })} options={[{ id: 'ribbon', label: 'Ribbon' }, { id: 'month', label: 'Month' }, { id: 'list', label: 'List' }]} />
+        </>
+      }
     >
       <Card flush>
         <div className="d-cal-bar">
@@ -178,6 +143,11 @@ export function Calendar({ f }: { f: Farm }) {
             <IconBtn name="next" label="Later" onClick={() => step(1)} />
             <b className="d-cal-range">{label}</b>
             {lateN > 0 && <span className="d-cal-late">{lateN} late</span>}
+            <span style={{ flex: 1 }} />
+            <WeekBagsButton week={view === 'month' ? (month === f.today.slice(0, 7) ? f.today : `${month}-01`) : view === 'ribbon' ? (anchor < f.today && addDays(anchor, ribbonDays - 1) >= f.today ? f.today : anchor) : listFrom} label="Bags that week" />
+            <Btn sm kind="quiet" onClick={() => nav.go('runplan', 'tab:schedule')}>
+              Plan knocks
+            </Btn>
           </div>
           <div className="d-cal-filters" role="group" aria-label="Topics">
             {CAL_TOPICS.map((t) => {
@@ -235,55 +205,8 @@ export function Calendar({ f }: { f: Farm }) {
           <DayList list={byDay.get(openDay) ?? []} onEvent={(e) => (setOpenDay(null), setOpenEv(e))} />
         </Overlay>
       )}
-      {openEv && (
-        <Overlay
-          title={openEv.title}
-          onClose={() => setOpenEv(null)}
-          narrow
-          foot={
-            <Btn kind="primary" big block onClick={() => (setOpenEv(null), nav.go(openEv.go.page, openEv.go.intent))}>
-              Open {pageName(openEv.go.page)}
-            </Btn>
-          }
-        >
-          <div className="d-stack">
-            <p>
-              <b>{dayLong(openEv.day)}</b>
-              {openEv.day === f.today ? ' (today)' : ''}
-            </p>
-            <p>
-              <EvTag e={openEv} /> {CAL_KINDS.find((k) => k.id === openEv.kind)?.label}
-            </p>
-            {openEv.detail && <p className="small muted">{openEv.detail}</p>}
-            {openEv.state === 'late' && <p className="small" style={{ color: LATE }}>This was due before today and is not logged yet.</p>}
-          </div>
-        </Overlay>
-      )}
+      {openEv && <EventSheet e={openEv} today={f.today} onClose={() => setOpenEv(null)} />}
     </Page>
-  )
-}
-
-const PAGE_NAMES: Record<string, string> = {
-  bank: 'Culture bank', stock: 'Culture stock', spawnplan: 'Spawn planner', cooks: 'Steam cooks', lots: 'Lots', harvest: 'Harvests', runplan: 'Run planner',
-  saleslog: 'Sales', upkeep: 'Upkeep and cleaning', water: 'Water tests', tax: 'Tax calendar', ramp: 'Ramp plan', improve: 'Improvements',
-}
-const pageName = (p: string) => PAGE_NAMES[p] ?? 'the page'
-
-function evStyle(e: CalEvent): CSSProperties {
-  const s = topicColor(e.topic)
-  return { ['--c' as string]: s.color, ['--t' as string]: s.tint, ['--k' as string]: s.deep }
-}
-function EvTag({ e }: { e: CalEvent }) {
-  return <span className={`d-cal-tag ${e.state}`} style={evStyle(e)}>{e.state === 'done' ? 'Done' : e.state === 'late' ? 'Late' : 'Planned'}</span>
-}
-function Chip({ e, onEvent, short = true }: { e: CalEvent; onEvent: (e: CalEvent) => void; short?: boolean }) {
-  return (
-    <button type="button" className={`d-cal-chip ${e.state}`} style={evStyle(e)} title={`${e.title}${e.detail ? ` · ${e.detail}` : ''}`} onClick={() => onEvent(e)}>
-      <span>
-        {e.state === 'late' && <b className="lt">Late: </b>}
-        {short && e.short ? e.short : e.title}
-      </span>
-    </button>
   )
 }
 
@@ -448,26 +371,6 @@ function PhoneMonth({ grid, month, today, byDay, pick, onPick, onEvent }: { grid
         <DayList list={byDay.get(pick) ?? []} onEvent={onEvent} />
       </div>
     </>
-  )
-}
-
-function DayList({ list, onEvent }: { list: CalEvent[]; onEvent: (e: CalEvent) => void }) {
-  if (!list.length) return <p className="small muted">Nothing on this day.</p>
-  return (
-    <ul className="d-cal-list">
-      {list.map((e) => (
-        <li key={e.id}>
-          <button type="button" className={`d-cal-row ${e.state}`} style={evStyle(e)} onClick={() => onEvent(e)}>
-            <i className="bar" />
-            <span className="txt">
-              <b>{e.title}</b>
-              {e.detail && <span className="small muted">{e.detail}</span>}
-            </span>
-            <EvTag e={e} />
-          </button>
-        </li>
-      ))}
-    </ul>
   )
 }
 

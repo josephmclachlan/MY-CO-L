@@ -209,12 +209,72 @@ export const FARM: GSection[] = [
     ],
   },
   {
+    key: 'CALENDAR',
+    title: 'FARM CALENDAR (1.4)',
+    group: '1 BRIDGE',
+    module: 'CALENDAR',
+    what: 'Every farm job by day, done and planned: lab transfers, grain and agar cooks, steam cooks, knocks, moves, picks, cleaning, upkeep, water, deliveries, tax and ramp checks.',
+    blocks: [
+      {
+        h: 'WHAT YOU SEE',
+        items: [
+          ['SHOW', 'This week, 4 weeks or 8 weeks. EARLIER and LATER step back and forward; TODAY comes back.'],
+          ['TOPICS', 'Lab, grow, farm, sell, money and plan. Tap one to hide it.'],
+          ['A WEEK', 'Its bags (the number the ramp or the schedule plans). Type a number and press SET to change that week everywhere; BACK TO PLAN undoes it.'],
+          ['A JOB', '[X] done (from the records), [ ] planned, [!] late. OPEN goes to the screen that does or logs the job.'],
+        ],
+      },
+      {
+        h: 'WHERE THE JOBS COME FROM',
+        text: [
+          'Knocks and steam cooks come from the KNOCK SCHEDULE in the RUN PLANNER (2.5). The lab jobs are worked back from each knock on own spawn. Moves and picks come from the lots, cleaning and upkeep from FACILITY, deliveries from STANDING ORDERS, tax from the TAX CALENDAR and checks from the RAMP PLAN (2.8).',
+          'PHONE CALENDAR FILE saves the next 60 days of planned jobs (the topics shown) as a file the phone calendar opens. Each rings at 8 AM.',
+        ],
+      },
+    ],
+  },
+  {
+    key: 'RAMP',
+    title: 'RAMP PLAN (2.8)',
+    group: '2 GROW DECK',
+    module: 'RAMP',
+    what: 'The production ramp from 30 bags a week to the full cart: steps, checks, dates, and what each step earns.',
+    blocks: [
+      {
+        h: 'WHAT YOU SEE',
+        items: [
+          ['STEP NOW, THIS WEEK, NEXT CHECK, FULL CART FROM', 'Where the ramp is today, blocks knocked this week against the plan, the next go/no-go check and the earliest full-cart knock.'],
+          ['THE STEPS', 'Each step\'s knocks, bags a week and split, picked and sold kilos, sales a week, and CLEARS A MONTH with every cost counted (the WHAT-IF sum). The line under it says which step pays what home needs (HOUSEHOLD BUDGET).'],
+          ['CHECKS', 'Each check\'s day and what it needs: standing orders, rack places and cold room. Go up only if every line passes.'],
+          ['WEEK BY WEEK', 'The plan against the records: blocks knocked and kilos picked.'],
+        ],
+      },
+      {
+        h: 'CHANGE IT',
+        text: [
+          'MOVE THE FIRST KNOCK moves every step, check and own-spawn date by the same number of weeks.',
+          'The steps themselves, the knock days and single weeks are changed in the RUN PLANNER\'s KNOCK SCHEDULE (2.5). Owner only, because it shows sales and profit.',
+        ],
+      },
+    ],
+  },
+  {
     key: 'SEQUENCE',
     title: 'RUN PLANNER (2.5)',
     group: '2 GROW DECK',
     module: 'SEQUENCE',
-    what: 'The planner for this week\'s bag run. The screen is called PRODUCTION SEQUENCE.',
+    what: 'The knock schedule, week by week, and the planner for the usual bag run. The screen is called PRODUCTION SEQUENCE.',
     blocks: [
+      {
+        h: 'KNOCK SCHEDULE',
+        text: [
+          'The top of the screen is the farm schedule, the one place knocks and steam cooks are planned. Every device shares it, and the FARM CALENDAR (1.4), TODAY\'S WORK, the reminders, the spawn planner, supplies and costs all read it.',
+          'The RAMP PLAN (2.8) sets each week. To change one week, type its bags in SET THIS WEEK and press SET (0 = no knock, no steam and no spawn work that week). BACK TO PLAN undoes it. The same number can be set on the calendar and in Daily.',
+          'ADD KNOCK puts an extra knock on any day, as many as you want: its own steam cook or cooked with another run, the week\'s mix or one spawn, and a note. CHANGE on an extra knock edits or removes it.',
+          'SCHEDULE RULES set the long-term pattern: the KNOCK DAYS (pick two to knock twice a week; the week\'s bags are shared between them), how many days before the knock the STEAM COOK runs, and how many days before a step the RAMP CHECK falls. With two knock days, SKIP drops one day for one week.',
+          'RAMP STEPS: bags a week, knocks before the next step and the split for each step. ADD A STEP or CHANGE one; BACK TO THE GUIDE restores the 7 Dec 2026 guide.',
+        ],
+      },
       {
         h: 'WHAT IT DOES',
         text: ['The SPAWN SPLIT CALCULATOR: you set the cart load and the blocks of each species. It works out the spawn to order from each supplier, the cost, the cart levels (6 levels of 25) and the expected harvest and sales. It also shows what stock the run uses.'],

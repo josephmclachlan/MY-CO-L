@@ -17,7 +17,9 @@ import { blocksForOrders } from '../../lib/orders'
 import { pipeline } from '../../lib/overview'
 import { planLoad, roomSpace, spaceWarnings } from '../../lib/roomspace'
 import { savePractice } from '../../lib/bankActions'
-import { addDays, nextKnockDay, type BlockLot } from '../../lib/xeno'
+import { addDays, type BlockLot } from '../../lib/xeno'
+import { nextPlannedKnock } from '../../lib/schedule'
+import { ScheduleTab } from './Schedule'
 import type { LotLoss } from '../../lib/hazard'
 import type { Farm } from '../data'
 import { useIntent, useNav } from '../nav/route'
@@ -36,7 +38,7 @@ import { useSave } from '../forms/frame'
 // The split is kept on this device (the same draft the Terminal edits) until it is saved as the weekly plan or for one knock.
 
 const GROW = sectionById('grow')
-type Tab = 'split' | 'order' | 'rooms' | 'supplies'
+type Tab = 'schedule' | 'split' | 'order' | 'rooms' | 'supplies'
 const RED = 'var(--d-alarm)'
 const AMBER = '#B4530A'
 
@@ -66,7 +68,9 @@ export function RunPlanner({ f }: { f: Farm }) {
   const cargo = useCargo()
   const practice = usePractice()
   const orders = useOrders(null)
-  const [tab, setTab] = useState<Tab>(intent?.startsWith('tab:') ? (intent.slice(4) as Tab) : 'split')
+  // 'week:<Monday>' (a knock on the calendar) opens the Schedule on that week.
+  const focusWeek = intent?.startsWith('week:') ? intent.slice(5) : null
+  const [tab, setTab] = useState<Tab>(intent?.startsWith('tab:') ? (intent.slice(4) as Tab) : 'schedule')
   const [calc, setCalc] = useState<CalcState>(readCalc)
   const [said, setSaid] = useState('')
   const [lineId, setLineId] = useState<string | null>(null)
@@ -90,7 +94,8 @@ export function RunPlanner({ f }: { f: Farm }) {
   const load = total(lines)
   const bpb = clampBpb(settings.blocksPerBag)
   const step = stepOf(settings)
-  const knockDay = nextKnockDay(f.today)
+  // The next knock the farm schedule plans (not "next Tuesday": any day, and nothing before the ramp starts).
+  const knockDay = nextPlannedKnock(f.today, (d) => weekLines(d, plan))?.day ?? f.today
   const weeks = [0, 1, 2, 3, 4, 5].map((k) => addDays(knockDay, 7 * k))
   const saved = sameSplit(lines, plan.lines)
   const savedFor = weeks.find((d) => weekIsCustom(d, plan) && sameSplit(lines, weekLines(d, plan)))
@@ -124,7 +129,9 @@ export function RunPlanner({ f }: { f: Farm }) {
   }
 
   return (
-    <Page title="Run planner" sub="The split for each knock: blocks of each species and where their spawn comes from. The spawn order, cart, rooms and supplies follow as you change it.">
+    <Page title="Run planner" sub="Where knocks and steam cooks are planned: the schedule week by week, extra knocks on any day, and the split for each knock. The calendar, spawn order, cart, rooms and supplies follow.">
+      {tab !== 'schedule' && (
+        <>
       {!saved && !savedFor && <Attn kind="Not saved" what={`This split (${load} blocks) is a draft.`} detail={`The rest of the app still plans on the weekly plan of ${total(plan.lines)} blocks.`} action="Save as weekly plan" onAction={() => (setLines(lines), setSaid('Saved as the weekly plan.'))} />}
       {pullShort.length > 0 && <Attn kind="Orders want more" what={pullShort.map((p) => `${speciesLook(p.species).name}: orders need ${p.need} blocks a week, the split has ${p.inSplit}`).join('. ')} detail="Blocks needed count losses at the contamination target and the spare buffer. Raise those species, or offer less." action="See orders" onAction={() => nav.go('orders', 'tab:orders')} />}
       {c.cart.over && <Attn kind="Two steam runs" what={`${load - CART_BLOCKS} blocks will not fit on one cart.`} detail={`A cart holds ${CART_BLOCKS} (${CART_LEVELS} levels of ${CART_PER_LEVEL}). Cut the load, or plan a second cook.`} />}
@@ -138,7 +145,9 @@ export function RunPlanner({ f }: { f: Farm }) {
         <Kpi label="Expected sales" value={crcShort(c.sales)} color={GROW.color} sentence={`At ${crc(settings.salePerKg)} a kilo.`} />
       </div>
 
-      <Tabs value={tab} onPick={setTab} options={[{ id: 'split', label: 'Split' }, { id: 'order', label: 'Spawn order' }, { id: 'rooms', label: 'Rooms' }, { id: 'supplies', label: 'Supplies' }]} />
+        </>
+      )}
+      <Tabs value={tab} onPick={setTab} options={[{ id: 'schedule', label: 'Schedule' }, { id: 'split', label: 'Split' }, { id: 'order', label: 'Spawn order' }, { id: 'rooms', label: 'Rooms' }, { id: 'supplies', label: 'Supplies' }]} />
 
       {tab === 'split' && (
         <div className="d-grid two">
@@ -190,6 +199,7 @@ export function RunPlanner({ f }: { f: Farm }) {
         </div>
       )}
 
+      {tab === 'schedule' && <ScheduleTab today={f.today} focus={focusWeek} />}
       {tab === 'order' && <OrderTab c={c} settings={settings} />}
       {tab === 'rooms' && <RoomsTab rooms={rooms} warns={roomWarns} today={f.today} />}
       {tab === 'supplies' && <SuppliesTab stock={stock} load={load} lines={lines} prefs={cargo.prefs} ready={cargo.ready} />}

@@ -8,17 +8,12 @@ import { SPECIES } from '../data/species'
 import { buildLedger, planWeek, type EnergyBill, type Harvest, type LabourEntry, type Ledger, type LedgerPrefs, type WeekCost } from '../lib/ledger'
 import type { Item, Move, Price } from '../lib/cargo'
 import type { CookRun } from '../lib/cook'
+import { nextKnockDay, todayIso } from '../lib/xeno'
 import type { BlockLot } from '../lib/xeno'
 import type { LotLoss } from '../lib/hazard'
 
 export const speciesName = (k: string) => SPECIES.find((s) => s.id === k)?.name ?? (k === 'unknown' ? 'NOT SET' : k.toUpperCase())
 
-/** The next Tuesday (knock day), for the plan week. */
-function nextTuesday(): string {
-  const d = new Date()
-  d.setDate(d.getDate() + ((2 - d.getDay() + 7) % 7))
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 export interface LedgerData {
   ledger: Ledger
@@ -53,6 +48,6 @@ export function useLedger(): LedgerData {
     () => buildLedger({ lots, losses, harvests, items, prices, moves, cooks, bills, labour, prefs: p }, speciesName, fx.rate),
     [lots, losses, harvests, items, prices, moves, cooks, bills, labour, p, rt, rot, fx.rows],
   )
-  const plan = useMemo(() => planWeek({ items, prices, prefs: p }, nextTuesday(), speciesName, () => fx.today.rate), [items, prices, p, rt, rot, fx.today.rate])
+  const plan = useMemo(() => planWeek({ items, prices, prefs: p }, nextKnockDay(todayIso()), speciesName, () => fx.today.rate), [items, prices, p, rt, rot, fx.today.rate])
   return { ledger, plan, bills, labour, lots, harvests, prefs: p, items, prices }
 }

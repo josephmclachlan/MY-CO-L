@@ -1308,17 +1308,33 @@ button.d-kpi:hover {
   min-width: 0;
 }
 .dly .d-day.now {
-  background: var(--d-ink);
-  border-color: var(--d-ink);
+  background: var(--d-surface);
+  border: 2px solid var(--d-ink);
+}
+.dly .d-day.past {
+  opacity: 0.72;
 }
 .dly .d-day .dn {
+  border: 0;
+  background: none;
+  width: 100%;
+  cursor: pointer;
   font-size: 12px;
   font-weight: 700;
   text-align: center;
   color: var(--d-muted);
+  border-radius: 6px;
+  padding: 2px 0;
+}
+.dly .d-day .dn:hover {
+  background: var(--d-line-soft);
 }
 .dly .d-day.now .dn {
   color: #fff;
+  background: var(--d-ink);
+}
+.dly .d-day .d-cal-chip {
+  font-size: 11px;
 }
 .dly .d-day .it {
   font-size: 11px;
@@ -4307,3 +4323,7 @@ html.glove .dly .d-row {
 .dly .d-cal-plus { background: transparent; border-radius: 6px; }
 .dly .d-cal-plus:hover { background: var(--d-sunken); }
 .dly .d-cal-dn { background: transparent; }
+
+/* farm schedule (run planner > Schedule) */
+.dly .d-link { border: 0; background: none; padding: 0; color: var(--d-sec-deep, #2B4263); font-weight: 650; text-decoration: underline; cursor: pointer; font-size: inherit; }
+.dly .d-card-head-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

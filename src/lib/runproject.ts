@@ -20,12 +20,11 @@ import { netOf } from './iva'
 import { expectFor } from './mission'
 import { OWN_MIN_LOTS, figuresFor, forecastAll, kgBetween, mondayOf, type Figures } from './orders'
 import { MIN_RUNS, mean } from './runstats'
+import { firstKnockDayOf } from './schedule'
 import type { Run } from './runs'
 
 /** Weeks of sales behind the farm's own average price and share sold. GUESS. */
 export const OWN_SALES_DAYS = 84
-/** Day of the week the plan's blocks are knocked: 2 = Tuesday (farm week). */
-export const PLAN_KNOCK_DOW = 2
 export const PROJECT_WEEKS = 12
 
 export type FigSrc = 'OWN' | 'CATAWBA' | 'NONE'
@@ -165,8 +164,8 @@ export function speciesBasis(species: string, i: Pick<ProjectInput, 'runs' | 'sa
   }
 }
 
-/** The plan's knock day in the week that starts on this Monday. */
-export const knockDayOf = (monday: string) => addDays(monday, PLAN_KNOCK_DOW - 1)
+/** The plan's (first) knock day in the week that starts on this Monday: the farm schedule's knock days. */
+export const knockDayOf = (monday: string) => firstKnockDayOf(monday)
 
 /** Kilos of an even spread over days from..to (inclusive) that fall on days a..b (inclusive). */
 export function spreadBetween(kg: number, from: string, to: string, a: string, b: string): number {

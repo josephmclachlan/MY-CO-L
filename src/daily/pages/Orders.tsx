@@ -105,7 +105,8 @@ type Tab = 'week' | 'orders' | 'forecast'
 
 export function Orders({ f }: { f: Farm }) {
   const intent = useIntent()
-  const [week, setWeek] = useState<string | null>(null)
+  // 'week:<Monday>' (from the calendar) opens This week on that week.
+  const [week, setWeek] = useState<string | null>(intent?.startsWith('week:') ? intent.slice(5) : null)
   const [tab, setTab] = useState<Tab>(intent?.startsWith('tab:') ? (intent.slice(4) as Tab) : intent === 'add' ? 'orders' : 'week')
   const [adding, setAdding] = useState(intent === 'add')
   const d = useOrders(week)

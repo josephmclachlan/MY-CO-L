@@ -1,6 +1,6 @@
 // Sign-off checklists for FACILITY (build G7). Written for this farm in plain words; the steps follow the
 // farm's own weekly routine and set points (steam hold 4 h once the coldest core is at 93 C, Monday cook,
-// Tuesday knock). They are a working draft: Joseph edits the wording in this file or tells the next build.
+// knock day). They are a working draft: Joseph edits the wording in this file or tells the next build.
 
 export interface CheckStep {
   id: string
@@ -44,7 +44,7 @@ export const CHECKLISTS: CheckTemplate[] = [
     key: 'cook',
     title: 'STEAM RUN (SUBSTRATE COOK)',
     every: 7,
-    when: 'Every Monday cook, from loading the cart to the cooled blocks leaving the steam box.',
+    when: 'Every steam cook, from loading the cart to the cooled blocks leaving the steam box.',
     steps: [
       { id: 'power', text: 'Power plan checked: heater, MegaChefs and 75X are NOT running at the same time. Not in an ICE peak window.', why: 'Heavy loads together can trip the 200 A main.' },
       { id: 'water', text: 'Steam generator water level and filter checked. Descale date not overdue.' },
@@ -68,7 +68,7 @@ export const CHECKLISTS: CheckTemplate[] = [
     key: 'knock',
     title: 'KNOCK DAY (INOCULATION)',
     every: 7,
-    when: 'Every Tuesday, when spawn goes into the cooled blocks.',
+    when: 'Every knock, when spawn goes into the cooled blocks (the knock days are set in the run planner schedule).',
     steps: [
       { id: 'cool', text: 'Block cores below 32 C, never above 38 C. Checked with the infrared thermometer and written down.', why: 'Even 27 C can be too warm for some spawn (Catawba) {F07-0144, F08-0206, F24-0043}.' },
       { id: 'clean', text: 'Room wiped down and surfaces sanitised. Only people who need to be in the room are in it.' },

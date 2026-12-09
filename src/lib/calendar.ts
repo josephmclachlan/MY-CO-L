@@ -12,7 +12,7 @@ import { addDays, daysBetween, planChain, type BlockLot, type Culture, type Grai
 import type { BoardRow } from './mission'
 import type { CookRun } from './cook'
 import type { Sale } from './trade'
-import { RAMP_CHECKS, RAMP_STEPS, checkDay, knockOf } from './ramp'
+import { checkDay, weekKnock, rampChecks, rampSteps } from './ramp'
 
 export type CalTopic = 'lab' | 'grow' | 'farm' | 'sell' | 'money' | 'plan'
 export type CalState = 'done' | 'planned' | 'late'
@@ -39,6 +39,7 @@ export const CAL_KINDS = [
   { id: 'clean', topic: 'farm', label: 'Cleaning' },
   { id: 'upkeep', topic: 'farm', label: 'Upkeep' },
   { id: 'water', topic: 'farm', label: 'Water tests' },
+  { id: 'deliver', topic: 'sell', label: 'Deliveries (weekly orders)' },
   { id: 'sale', topic: 'sell', label: 'Sales' },
   { id: 'tax', topic: 'money', label: 'Tax and permits' },
   { id: 'ramp', topic: 'plan', label: 'Ramp checks and steps' },
@@ -54,6 +55,25 @@ export const CAL_TOPICS: { id: CalTopic; label: string }[] = [
   { id: 'money', label: 'Money' },
   { id: 'plan', label: 'Plan' },
 ]
+
+export interface KnockLine {
+  species: string
+  blocks: number
+  own: boolean
+  /** The ramp check an own-spawn line waits on. */
+  ifCheck?: string | null
+  grey?: boolean
+}
+export interface CalKnock {
+  id: string
+  day: string
+  /** The steam cook for these blocks (null = cooked with another run). */
+  steam: string | null
+  lines: KnockLine[]
+  /** A one-off run added in the run planner. */
+  extra: boolean
+  note?: string
+}
 
 export interface CalEvent {
   id: string
@@ -108,13 +128,21 @@ export interface CalInput {
   /** Bank tubes and their due day (bank.bankAge). */
   bank: { culture: Culture; due: string | null }[]
   /** The spawn lines for a week's knock: species, blocks, own spawn or bought, and the ramp check an own line waits on. */
-  weekPlan: (knockDay: string) => { species: string; blocks: number; own: boolean; ifCheck?: 'B' | 'C' | null; grey?: boolean }[]
+  weekPlan: (knockDay: string) => KnockLine[]
+  /**
+   * Every planned knock, from the farm schedule (src/lib/schedule.ts knocksBetween): any weekday, more than one a
+   * week, one-off runs, each with its own steam day. When absent the calendar plans one Tuesday knock a week with
+   * a Monday steam cook from weekPlan (the old rule, kept for tests).
+   */
+  knocks?: CalKnock[]
   /** No knock is planned before this day (the ramp's first knock). */
   firstKnock: string
   /** The spawn route for small lines (practice.smallLineRoute). */
   route: 'weekly' | 'fortnight' | 'direct'
   rampStart: string
   improve: { id: string; day: string; title: string }[]
+  /** Standing-order deliveries in the range (orders.orderLines per week); skipped weeks are left out by the caller or carry kg 0. */
+  deliveries?: { id: string; day: string; buyer: string; kg: number; species: string }[]
 }
 
 const inRange = (day: string, i: Pick<CalInput, 'from' | 'to'>) => day >= i.from && day <= i.to
@@ -257,29 +285,44 @@ export function grainDay(transfer: string): string {
 export function plannedEvents(i: CalInput): CalEvent[] {
   const out: CalEvent[] = []
   const start = i.today > i.from ? i.today : i.from
-  // --- Steam, cooling and knock, each week the run planner has blocks, from the first planned knock.
-  const knocked = new Set(i.lots.filter((l) => !l.parent_lot_id).map((l) => mondayOf(l.knock_date)))
-  const steamed = new Set(i.cooks.filter((c) => c.started_at && (c.purpose === 'substrate' || c.kind === 'steam_box')).map((c) => mondayOf(dayOf(c.started_at!))))
+  // --- Steam, cooling and knock for every planned knock (the farm schedule), from the first knock.
+  const knockedDays = new Set(i.lots.filter((l) => !l.parent_lot_id).map((l) => l.knock_date))
+  const knockedWeeks = new Set([...knockedDays].map(mondayOf))
+  const steamDays = new Set(i.cooks.filter((c) => c.started_at && (c.purpose === 'substrate' || c.kind === 'steam_box')).map((c) => dayOf(c.started_at!)))
+  const steamWeeks = new Set([...steamDays].map(mondayOf))
   // Knocks up to 10 weeks past the range still pull lab jobs into it (plates come weeks before the knock).
   const lastKnock = addDays(i.to, 70)
-  let mon = mondayOf(i.firstKnock > start ? i.firstKnock : start)
+  const knocks: CalKnock[] = i.knocks
+    ? i.knocks.filter((k) => k.day >= i.firstKnock || k.extra)
+    : (() => {
+        const list: CalKnock[] = []
+        let mon = mondayOf(i.firstKnock > start ? i.firstKnock : start)
+        for (let w = 0; w < 80 && mon <= lastKnock; w++, mon = addDays(mon, 7)) {
+          const knock = addDays(mon, 1)
+          if (knock < i.firstKnock) continue
+          list.push({ id: `k:${knock}`, day: knock, steam: mon, lines: i.weekPlan(knock), extra: false })
+        }
+        return list
+      })()
+  // One planned knock in a week: any knock logged that week counts for it (a Wednesday knock replaces Tuesday's).
+  const perWeek = new Map<string, number>()
+  for (const k of knocks) perWeek.set(mondayOf(k.day), (perWeek.get(mondayOf(k.day)) ?? 0) + 1)
   const chain = new Map<string, { day: string; kind: CalKind; title: string; detail: string; n: number; unit: string }>()
-  for (let w = 0; w < 80 && mon <= lastKnock; w++, mon = addDays(mon, 7)) {
-    const knock = addDays(mon, 1)
-    if (knock < i.firstKnock) continue
-    const lines = i.weekPlan(knock).filter((l) => l.blocks > 0)
+  const steamByDay = new Map<string, number>()
+  for (const kn of knocks) {
+    const knock = kn.day
+    if (knock > lastKnock) continue
+    const lines = kn.lines.filter((l) => l.blocks > 0)
     const blocks = lines.reduce((t, l) => t + l.blocks, 0)
     if (!blocks) continue
     const split = lines.map((l) => `${l.grey ? 'Grey oyster' : i.speciesName(l.species)} ${l.blocks}${l.own ? (l.ifCheck ? ` (own spawn if check ${l.ifCheck} passes)` : ' (own spawn)') : ''}`).join(', ')
-    if (mon >= start && mon <= i.to && !steamed.has(mon)) {
-      out.push(ev({ id: `ps:${mon}`, day: mon, kind: 'steam', state: 'planned', title: `Steam cook, ${plural(blocks, 'bag')}`, short: `Steam · ${blocks}`, detail: 'Coldest core 93 °C, held 4 hours.', go: { page: 'cooks' } }))
-      out.push(ev({ id: `pc:${mon}`, day: mon, kind: 'cool', state: 'planned', title: 'Cooling overnight under the lab HEPA', short: 'Cooling', go: { page: 'cooks' } }))
-    }
-    if (knock >= start && knock <= i.to && !knocked.has(mon))
-      out.push(ev({ id: `pk:${knock}`, day: knock, kind: 'knock', state: 'planned', title: `Knock ${plural(blocks, 'block')}`, short: `Knock · ${blocks}`, detail: split, go: { page: 'runplan' } }))
+    const single = (perWeek.get(mondayOf(knock)) ?? 0) === 1 && !kn.extra
+    if (kn.steam && kn.steam >= start && kn.steam <= i.to && !steamDays.has(kn.steam) && !(single && steamWeeks.has(mondayOf(kn.steam)))) steamByDay.set(kn.steam, (steamByDay.get(kn.steam) ?? 0) + blocks)
+    if (knock >= start && knock <= i.to && !knockedDays.has(knock) && !(single && knockedWeeks.has(mondayOf(knock))))
+      out.push(ev({ id: `pk:${kn.id}`, day: knock, kind: 'knock', state: 'planned', title: `${kn.extra ? 'Extra knock' : 'Knock'} ${plural(blocks, 'block')}`, short: `Knock · ${blocks}`, detail: `${split}${kn.note ? `. ${kn.note}` : ''}`, go: { page: 'runplan', intent: `week:${mondayOf(knock)}` } }))
     // The spawn chain for every line on own spawn, worked back from this knock (xeno.planChain: G2 12 days for
     // oysters, 14 for lion's mane, F05-0156/0159; a master 14 days, F05-0143; plates 8 or 15 days ahead).
-    const own = new Map<string, { blocks: number; ifCheck: 'B' | 'C' | null }>()
+    const own = new Map<string, { blocks: number; ifCheck: string | null }>()
     for (const l of lines) {
       if (!l.own) continue
       const was = own.get(l.species)
@@ -307,6 +350,11 @@ export function plannedEvents(i: CalInput): CalEvent[] {
       add(grainDay(p.g2By), 'labcook', 'Grain cook (75X) for G2', `${name}: ${plural(p.g2Made, 'G2 bag')} ${forKnock}.${cond}`, p.g2Made)
       add(p.g2By, 'g2', `Master to G2: ${name}, ${plural(p.g2Made, 'bag')}`, `${forKnock[0].toUpperCase()}${forKnock.slice(1)}, ${p.g2Days} days to grow through.${cond}`)
     }
+  }
+  // One steam cook a day, however many knocks it feeds.
+  for (const [day, bags] of steamByDay) {
+    out.push(ev({ id: `ps:${day}`, day, kind: 'steam', state: 'planned', title: `Steam cook, ${plural(bags, 'bag')}`, short: `Steam · ${bags}`, detail: 'Coldest core 93 °C, held 4 hours.', go: { page: 'cooks' } }))
+    out.push(ev({ id: `pc:${day}`, day, kind: 'cool', state: 'planned', title: 'Cooling overnight under the lab HEPA', short: 'Cooling', go: { page: 'cooks' } }))
   }
   for (const [k, c] of chain) {
     const title = c.kind === 'labcook' && c.n ? `${c.title}, ${plural(c.n, c.unit)}` : c.title
@@ -378,13 +426,30 @@ export function plannedEvents(i: CalInput): CalEvent[] {
     const day = late ? i.today : t.day
     if (inRange(day, i)) out.push(ev({ id: `pt:${t.key}`, day, kind: 'tax', state: late ? 'late' : 'planned', title: t.text, go: { page: 'tax' } }))
   }
-  for (const c of RAMP_CHECKS) {
+  for (const c of rampChecks()) {
     const day = checkDay(i.rampStart, c)
     if (inRange(day, i) && day >= i.today) out.push(ev({ id: `pr:${c.id}`, day, kind: 'ramp', state: 'planned', title: `Ramp check ${c.id}: go up to ${c.to} bags?`, short: `Ramp check ${c.id}`, go: { page: 'ramp', intent: `check:${c.id}` } }))
   }
-  for (const s of RAMP_STEPS) {
-    const day = knockOf(i.rampStart, s.from)
+  for (const s of rampSteps()) {
+    const day = weekKnock(i.rampStart, s.from)
     if (inRange(day, i) && day >= i.today) out.push(ev({ id: `prs:${s.n}`, day, kind: 'ramp', state: 'planned', title: `Ramp step ${s.n}: ${s.bags} bags a week`, short: `Step up to ${s.bags}`, go: { page: 'ramp' } }))
+  }
+  // --- Standing-order deliveries (orders.orderLines): one line a day, naming each buyer and kilos.
+  const del = new Map<string, { buyer: string; kg: number; species: string[] }[]>()
+  for (const d of i.deliveries ?? []) {
+    if (d.kg <= 0 || d.day < i.today || !inRange(d.day, i)) continue
+    const list = del.get(d.day) ?? []
+    const b = list.find((x) => x.buyer === d.buyer)
+    if (b) {
+      b.kg += d.kg
+      if (!b.species.includes(d.species)) b.species.push(d.species)
+    } else list.push({ buyer: d.buyer, kg: d.kg, species: [d.species] })
+    del.set(d.day, list)
+  }
+  for (const [day, list] of del) {
+    const kg = list.reduce((t, b) => t + b.kg, 0)
+    const who = list.map((b) => b.buyer).sort()
+    out.push(ev({ id: `pd:${day}`, day, kind: 'deliver', state: 'planned', title: `Deliver ${kg1(kg)}: ${who.join(', ')}`, short: `Deliver ${kg1(kg)}`, detail: list.map((b) => `${b.buyer} ${kg1(b.kg)} (${b.species.map(i.speciesName).join(', ')})`).join('; '), go: { page: 'orders', intent: `week:${mondayOf(day)}` } }))
   }
   for (const m of i.improve) {
     const late = m.day < i.today
@@ -462,4 +527,77 @@ export function rackLoad(spans: CalSpan[], days: string[]): { day: string; incub
     for (const s of spans) if (s.from <= day && day <= s.to) s.stage === 'incubation' ? (incubation += s.blocks) : (fruiting += s.blocks)
     return { day, incubation, fruiting }
   })
+}
+
+// ---------- the day's planned jobs as reminders (one schedule, Joseph 8 Dec 2026) ----------
+// The weekly routine ("Tuesday is knock day") used to be fixed text per weekday. Now it is the calendar's own
+// planned jobs for today, so a knock reminder only shows on a day a knock is planned, with its blocks.
+// Kinds that already have their own reminder (moves, picks, bank tubes, cleaning, upkeep, water, tax,
+// improvement checks) are left out here so nothing shows twice.
+
+export type RoutineScreen = 'PROPULSION' | 'XENO' | 'ORDERS' | 'SCHEDULE' | 'SEQUENCE'
+export interface RoutineJob {
+  key: string
+  /** Upper case, like every Terminal reminder (Daily writes it plain). */
+  text: string
+  /** The checklist to open (FACILITY > CHECKLISTS), when the job has one. */
+  check?: 'cook' | 'knock'
+  /** Where the Terminal opens it. */
+  screen: RoutineScreen
+  /** The Daily page and intent. */
+  go: { page: string; intent?: string }
+}
+
+const ROUTINE_KINDS: CalKind[] = ['steam', 'knock', 'plate', 'g1', 'g2', 'labcook', 'deliver', 'ramp']
+const SCREEN_OF: Partial<Record<CalKind, RoutineScreen>> = { steam: 'PROPULSION', knock: 'SEQUENCE', plate: 'XENO', g1: 'XENO', g2: 'XENO', labcook: 'XENO', deliver: 'ORDERS', ramp: 'SCHEDULE' }
+
+/** Today's planned (or late) routine jobs from the calendar, in the calendar's order. */
+export function routineFor(events: CalEvent[], today: string): RoutineJob[] {
+  const out: RoutineJob[] = []
+  for (const e of events) {
+    if (e.day !== today || e.state === 'done' || !ROUTINE_KINDS.includes(e.kind)) continue
+    const up = (t: string) => t.toUpperCase()
+    let text = up(e.title)
+    let check: RoutineJob['check']
+    if (e.kind === 'steam') {
+      text = `TODAY: ${text}. ${e.detail ? `${up(e.detail)} ` : ''}OPEN THE STEAM RUN CHECKLIST.`
+      check = 'cook'
+    } else if (e.kind === 'knock') {
+      text = `TODAY: ${text}${e.detail ? ` (${up(e.detail)})` : ''}. OPEN THE KNOCK DAY CHECKLIST.`
+      check = 'knock'
+    } else text = `TODAY: ${text}${e.detail ? `. ${up(e.detail)}` : ''}`
+    out.push({ key: `routine:${e.id}`, text, check, screen: SCREEN_OF[e.kind] ?? 'SCHEDULE', go: e.go })
+  }
+  return out
+}
+
+/** The calendar's planned jobs as a phone calendar file: all-day events with an 08:00 alert. */
+export function calendarIcs(events: CalEvent[], stampMs: number): string {
+  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+  const day8 = (d: string) => d.replace(/-/g, '')
+  const dt = new Date(stampMs).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MYCOL//CALENDAR//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:MY/CO/L farm']
+  for (const e of events) {
+    if (e.state === 'done') continue
+    const sum = `${e.title}`.slice(0, 120)
+    lines.push(
+      'BEGIN:VEVENT',
+      // Same job, same day = same UID, so importing the file again updates instead of doubling.
+      `UID:${e.id.replace(/[^A-Za-z0-9:_-]/g, '_')}@mycol`,
+      `DTSTAMP:${dt}`,
+      `DTSTART;VALUE=DATE:${day8(e.day)}`,
+      `DTEND;VALUE=DATE:${day8(addDays(e.day, 1))}`,
+      `SUMMARY:${esc(sum)}`,
+      ...(e.detail ? [`DESCRIPTION:${esc(e.detail.slice(0, 400))}`] : []),
+      `CATEGORIES:${esc(kindDef(e.kind).label)}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${esc(sum)}`,
+      'TRIGGER:PT8H',
+      'END:VALARM',
+      'END:VEVENT',
+    )
+  }
+  lines.push('END:VCALENDAR')
+  return lines.join('\r\n') + '\r\n'
 }

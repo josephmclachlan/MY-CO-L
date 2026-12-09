@@ -10,6 +10,7 @@ import { addMonths, monthLabel } from './money'
 import type { RoomId } from '../data/power'
 import type { TodayItem } from './mission'
 import { CHECKLISTS, type CheckTemplate } from '../data/checklists'
+import type { RoutineJob } from './calendar'
 
 export const FACILITY_ID = 'facility'
 const MIN = 60000
@@ -112,7 +113,7 @@ export interface FacilitySettings {
   cleanEvery: Record<string, number>
   /** Days between sign-offs for each checklist. 0 = no schedule. */
   checkEvery: Record<string, number>
-  /** Show the weekly routine (Monday cook, Tuesday knock ...) as reminders. */
+  /** Show the weekly routine (today's planned steam cook, knock, lab and deliveries from the calendar) as reminders. */
   routineOn: boolean
   /** Show reminders this many days before they are due. */
   leadDays: number
@@ -924,23 +925,16 @@ export interface Reminder {
   /** The day it is due (null = right now). */
   due: string | null
   /** Where to fix it. */
-  go: { screen: 'FACILITY' | 'MONEY' | 'MISSION' | 'XENO' | 'CARGO' | 'TRADE' | 'ATMOS'; tab?: string } | null
+  go: { screen: 'FACILITY' | 'MONEY' | 'MISSION' | 'XENO' | 'CARGO' | 'TRADE' | 'ATMOS' | 'PROPULSION' | 'ORDERS' | 'SEQUENCE' | 'SCHEDULE'; tab?: string } | null
+  /** The Daily page (and intent) that does it, when it is not worked out from the kind (the calendar's jobs). */
+  page?: { page: string; intent?: string }
 }
 
-/** The farm's week as Joseph runs it. 1 = Monday. */
-export const ROUTINE: Record<number, { text: string; check?: string }> = {
-  1: { text: 'MONDAY: SUBSTRATE MIX AND STEAM RUN. OPEN THE STEAM RUN CHECKLIST.', check: 'cook' },
-  2: { text: 'TUESDAY IS KNOCK DAY. OPEN THE KNOCK DAY CHECKLIST.', check: 'knock' },
-  3: { text: 'WEDNESDAY: GRAIN. MEGACHEFS AND 75X RUNS. CHECK THE POWER PLAN FIRST.' },
-  4: { text: 'THURSDAY: CULTURES AND AGAR.' },
-  5: { text: 'FRIDAY: PICK AND SELL. OPEN STANDING ORDERS FOR THE PICK LIST.' },
-  6: { text: 'SATURDAY: SALES. COLLECT CASH ON DELIVERY.' },
-}
-const dowOf = (day: string) => {
-  const d = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)))
-  return ((d.getUTCDay() + 6) % 7) + 1
-}
-
+/**
+ * The day's routine jobs (steam, knock, lab transfers, deliveries, ramp checks) come from the one schedule,
+ * src/lib/calendar.ts routineFor (Joseph 8 Dec 2026). They used to be fixed text per weekday ("TUESDAY IS KNOCK
+ * DAY"), which showed even in weeks with nothing planned. Now a knock reminder only shows on a planned knock day.
+ */
 export interface ReminderInput {
   today: string
   settings: FacilitySettings
@@ -964,6 +958,8 @@ export interface ReminderInput {
   custom: Custom[]
   openCut: PowerCut | null
   now: number
+  /** Today's planned jobs from the calendar (calendar.routineFor). Shown while the routine switch is on. */
+  routine?: RoutineJob[]
 }
 
 const KIND_ORDER: ReminderKind[] = ['POWER', 'CLIMATE', 'MOVE', 'HARVEST', 'MONEY', 'STOCK', 'PLATES', 'STORAGE', 'FILTER', 'MAINT', 'WATER', 'CLEAN', 'CHECKLIST', 'ROUTINE', 'CUSTOM']
@@ -1010,10 +1006,9 @@ export function buildReminders(i: ReminderInput): Reminder[] {
   for (const n of i.incidents ?? []) out.push({ key: `incident:${n.key}`, kind: 'MAINT', warn: true, due: n.due, text: n.text, go: { screen: 'FACILITY', tab: 'INCIDENTS' } })
   for (const p of i.pests ?? []) out.push({ key: `pest:${p.key}`, kind: 'CLEAN', warn: p.warn, due: p.due, text: p.text, go: { screen: 'FACILITY', tab: 'PESTS' } })
   for (const o of i.owed) out.push({ key: `owed:${o.buyer}`, kind: 'MONEY', warn: o.days > 14, due: null, text: `${o.buyer} OWES ${crcShort(o.crc)} // ${o.days} D`, go: { screen: 'MONEY', tab: 'OWED' } })
-  if (s.routineOn) {
-    const r = ROUTINE[dowOf(today)]
-    if (r) out.push({ key: `routine:${today}`, kind: 'ROUTINE', warn: false, due: today, text: r.text, go: r.check ? { screen: 'FACILITY', tab: 'CHECKLISTS' } : null })
-  }
+  if (s.routineOn)
+    for (const r of i.routine ?? [])
+      out.push({ key: r.key, kind: 'ROUTINE', warn: false, due: today, text: r.text, go: r.check ? { screen: 'FACILITY', tab: 'CHECKLISTS' } : { screen: r.screen }, page: r.check ? { page: 'checklists', intent: `open:${r.check}` } : r.go })
   for (const c of i.custom) {
     if (c.done_on) continue
     const left = daysBetween(today, c.due_on)

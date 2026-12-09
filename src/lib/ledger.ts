@@ -10,7 +10,7 @@
 //   WEAR          optional ₡ per block
 
 import { LB_KG, WEEK_BAGS, YIELD_LB, roomDays } from '../data/ledger'
-import { averageSplit, weekLines, lineSpecies } from '../data/cropplan'
+import { averageSplit, getPlan, weekLines, lineSpecies } from '../data/cropplan'
 import { estimateMid, rates } from './rates'
 import { plannedPeaks, segKwh, type CookRun } from './cook'
 import { runLines } from './stockplan'
@@ -456,10 +456,11 @@ export function buildLedger(inp: LedgerInput, speciesName: (key: string) => stri
   return { weeks, species, months: monthRows, unallocated }
 }
 
-/** A standard 130-bag week, all estimates: what the cost should look like before any data exists. */
+/** The plan week of a knock (the usual split when that week knocks nothing), all estimates: what the cost should look like before any data exists. */
 export function planWeek(inp: Pick<LedgerInput, 'items' | 'prices' | 'prefs'>, knock: string, speciesName?: (k: string) => string, fxRate?: (day: string) => number): WeekCost {
   // One lot per spawn line, so each species carries the cost of its own spawn (white and grey oyster merge as blue).
-  const lots: LedgerLot[] = weekLines(knock).filter((x) => x.blocks > 0).map((x) => ({ id: `plan-${x.id}`, lot_code: 'PLAN', species_key: lineSpecies(x), bag_count: x.blocks, knock_date: knock, status: 'incubating', spawn_source: x.source }))
+  const week = weekLines(knock).filter((x) => x.blocks > 0)
+  const lots: LedgerLot[] = (week.length ? week : getPlan().lines.filter((x) => x.blocks > 0)).map((x) => ({ id: `plan-${x.id}`, lot_code: 'PLAN', species_key: lineSpecies(x), bag_count: x.blocks, knock_date: knock, status: 'incubating', spawn_source: x.source }))
   const l = buildLedger({ ...inp, lots, losses: [], harvests: [], moves: [], cooks: [], bills: [], labour: [] }, speciesName, fxRate)
   return l.weeks[0]
 }

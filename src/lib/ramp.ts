@@ -8,8 +8,10 @@
 // kilos). Daily's Ramp plan page only lays them out.
 
 import type { Harvest } from './ledger'
-import { addDays, type BlockLot } from './xeno'
+import { addDays } from './days'
+import type { BlockLot } from './xeno'
 import type { PlanLine } from '../data/spawnsources'
+import { firstKnockDayOf, liveSchedule, mondayOfDay, type StepDef } from './schedule'
 
 /** The guide's first knock: Tuesday 5 January 2027. */
 export const RAMP_START = '2027-01-05'
@@ -47,7 +49,50 @@ export const RAMP_STEPS: RampStep[] = [
 export const SPLIT_NAMES = ['White oyster', 'Grey oyster', "Lion's mane", 'Golden oyster', 'Pink oyster'] as const
 
 /** The step a plan week (1-based) belongs to. */
-export const stepOfWeek = (week: number): RampStep => RAMP_STEPS.find((s) => week >= s.from && (s.to === null || week <= s.to)) ?? RAMP_STEPS[0]
+/**
+ * The ramp as the farm schedule holds it now (Joseph 8 Dec 2026: the steps are changed in the app, Run planner >
+ * Schedule). With the guide's steps this is exactly RAMP_STEPS; changed steps get the same columns worked out at
+ * the guide's kilos a bag and the 75% line at ₡13,000/kg.
+ */
+export function rampSteps(defs: StepDef[] = liveSchedule().steps): RampStep[] {
+  const out: RampStep[] = []
+  let from = 1
+  defs.forEach((d, i) => {
+    const last = i === defs.length - 1
+    const same = RAMP_STEPS[i] && RAMP_STEPS[i].bags === d.bags && RAMP_STEPS[i].split.every((n, k) => n === d.split[k])
+    const g = RAMP_STEPS[i]
+    const harvestKg = same ? g.harvestKg : Math.round(d.bags * KG_PER_BAG * 10) / 10
+    const soldKg = same ? g.soldKg : Math.round(harvestKg * 0.75 * 10) / 10
+    out.push({ n: i + 1, name: same ? g.name : last ? 'Full cart' : `Step ${i + 1}`, bags: d.bags, split: [...d.split] as RampStep['split'], from, to: last ? null : from + d.knocks - 1, harvestKg, soldKg, salesCrc: same ? g.salesCrc : Math.round((soldKg * 13000) / 1000) * 1000 })
+    from += d.knocks
+  })
+  return out
+}
+/** Kilos a bag at Catawba yields, from the guide's full cart (117.4 kg from 150 bags). */
+const KG_PER_BAG = 117.4 / 150
+/** Weeks the plan table runs: through the last step's knocks. */
+export const rampWeekCount = (steps: RampStep[] = rampSteps(), defs: StepDef[] = liveSchedule().steps) => steps[steps.length - 1].from + Math.max(1, defs[defs.length - 1]?.knocks ?? 5) - 1
+export const stepOfWeek = (week: number, steps: RampStep[] = rampSteps()): RampStep => steps.find((s) => week >= s.from && (s.to === null || week <= s.to)) ?? steps[0]
+const CHECK_IDS = 'ABCDEFGHIJKL'
+/** A go/no-go check before every step after the first. */
+export const rampChecks = (steps: RampStep[] = rampSteps()): RampCheck[] => steps.slice(1).map((s, i) => ({ id: CHECK_IDS[i], to: s.bags, week: s.from }))
+/** What a check needs: the guide's figures, or at a changed step the same rules (75% of its kilos ordered, 3 weeks of places, a week's harvest cold). */
+export function checkNeeds(c: RampCheck, steps: RampStep[] = rampSteps()): { ordersKg: number; incPlaces: number; coldKg: number } {
+  const g = CHECK_NEEDS[c.id]
+  const def = RAMP_CHECKS.find((x) => x.id === c.id)
+  if (g && def && def.to === c.to && def.week === c.week) return g
+  const st = steps.find((s) => s.from === c.week)
+  const kg = st ? st.harvestKg : c.to * KG_PER_BAG
+  return { ordersKg: Math.round(kg * 0.75), incPlaces: c.to * 3, coldKg: Math.ceil(kg / 5) * 5 }
+}
+/** Kilos picked each plan week: the guide's column, or with changed steps the same lag scaled to the bags knocked 3 weeks before. */
+function pickedKg(w: number, steps: RampStep[]): number {
+  const g = PICKED_KG[w - 1] ?? PICKED_KG[PICKED_KG.length - 1]
+  const back = Math.max(1, w - 3)
+  const def = stepOfWeek(Math.min(back, RAMP_WEEKS), RAMP_STEPS).bags
+  const now = stepOfWeek(back, steps).bags
+  return def ? Math.round(g * (now / def) * 10) / 10 : 0
+}
 
 /** Spawn for each knock (the guide's week-by-week table). */
 const SPAWN: string[] = [
@@ -77,7 +122,8 @@ const SPAWN: string[] = [
 const PICKED_KG = [0, 0, 2.0, 21.9, 23.6, 25.6, 45.5, 47.2, 47.2, 51.2, 66.7, 70.1, 70.1, 72.1, 92.0, 93.8, 93.8, 95.7, 115.6, 117.4]
 
 export interface RampCheck {
-  id: 'A' | 'B' | 'C' | 'D'
+  /** A, B, C, D in the guide; more letters when more steps are added. */
+  id: string
   /** The step it lets you go up to. */
   to: number
   /** First plan week of that step; the check is the Friday before it. */
@@ -106,7 +152,7 @@ export const CHECK_LINES: { line: string; at: [string, string, string, string] }
   { line: 'Cash: 3 months of running costs in hand', at: ['Yes', 'Yes', 'Yes', 'Yes'] },
 ]
 /** Figures a check needs, for the live readings beside it. */
-export const CHECK_NEEDS: Record<RampCheck['id'], { ordersKg: number; incPlaces: number; coldKg: number }> = {
+export const CHECK_NEEDS: Record<string, { ordersKg: number; incPlaces: number; coldKg: number }> = {
   A: { ordersKg: 35, incPlaces: 180, coldKg: 50 },
   B: { ordersKg: 53, incPlaces: 270, coldKg: 70 },
   C: { ordersKg: 70, incPlaces: 360, coldKg: 95 },
@@ -171,8 +217,10 @@ export const cleanStart = (v: unknown): string => (typeof v === 'string' && /^\d
 
 /** The knock day of a plan week (1-based). */
 export const knockOf = (start: string, week: number) => addDays(start, (week - 1) * 7)
-/** A check day: the Friday before its step's first knock (knock is Tuesday, so 4 days before). */
-export const checkDay = (start: string, c: RampCheck) => addDays(knockOf(start, c.week), -4)
+/** A check day: `checkLead` days before its step's first knock (the farm schedule; 4 = the Friday before a Tuesday knock). */
+export const checkDay = (start: string, c: RampCheck, lead: number = liveSchedule().checkLead) => addDays(weekKnock(start, c.week), -lead)
+/** The plan week's first knock on the schedule's own knock weekday (Tuesday by default). */
+export const weekKnock = (start: string, week: number) => firstKnockDayOf(mondayOfDay(knockOf(start, week)), liveSchedule())
 /** Whole weeks the start sits after the guide's (negative = earlier). */
 export const weeksLate = (start: string) => Math.round((Date.parse(`${start}T12:00:00Z`) - Date.parse(`${RAMP_START}T12:00:00Z`)) / (7 * 86400000))
 
@@ -205,11 +253,14 @@ const round1 = (v: number) => Math.round(v * 10) / 10
 /** The plan week by week, with what the records say for every week that has started. */
 export function rampWeeks(start: string, lots: BlockLot[], harvests: Harvest[], today: string): RampWeek[] {
   const out: RampWeek[] = []
-  for (let w = 1; w <= RAMP_WEEKS; w++) {
-    const knock = knockOf(start, w)
-    const mon = addDays(knock, -1)
+  const steps = rampSteps()
+  const checks = rampChecks(steps)
+  const n = rampWeekCount(steps)
+  for (let w = 1; w <= n; w++) {
+    const mon = mondayOfDay(knockOf(start, w))
+    const knock = weekKnock(start, w)
     const sun = addDays(mon, 6)
-    const step = stepOfWeek(w)
+    const step = stepOfWeek(w, steps)
     const when = today > sun ? 'done' : today >= mon ? 'now' : 'next'
     let knocked: number | null = null
     let picked: number | null = null
@@ -226,15 +277,15 @@ export function rampWeeks(start: string, lots: BlockLot[], harvests: Harvest[], 
       mon,
       sun,
       step,
-      bags: w === 1 ? 30 : step.bags,
-      spawn: SPAWN[w - 1],
+      bags: step.bags,
+      spawn: SPAWN[w - 1] ?? SPAWN[SPAWN.length - 1],
       firstPick: { pink: addDays(knock, FIRST_PICK_DAYS.pink), oyster: addDays(knock, FIRST_PICK_DAYS.oyster), golden: addDays(knock, FIRST_PICK_DAYS.golden) },
       kgKnock: step.harvestKg,
-      kgPlanPicked: PICKED_KG[w - 1],
+      kgPlanPicked: pickedKg(w, steps),
       knocked,
       picked,
       when,
-      check: RAMP_CHECKS.find((c) => c.week === w) ?? null,
+      check: checks.find((c) => c.week === w) ?? null,
     })
   }
   return out
@@ -262,9 +313,10 @@ export function rampNow(start: string, weeks: RampWeek[], today: string): RampNo
   const last = weeks[weeks.length - 1]
   const phase = today < first.mon ? 'before' : today > last.sun ? 'after' : 'running'
   const week = weeks.find((w) => w.when === 'now') ?? null
-  const step = phase === 'after' ? RAMP_STEPS[RAMP_STEPS.length - 1] : week ? week.step : RAMP_STEPS[0]
+  const steps = rampSteps()
+  const step = phase === 'after' ? steps[steps.length - 1] : week ? week.step : steps[0]
   let next: RampNow['next'] = null
-  for (const c of RAMP_CHECKS) {
+  for (const c of rampChecks(steps)) {
     const day = checkDay(start, c)
     if (day >= today) {
       next = { check: c, day, days: dayDiff(today, day) }
@@ -273,7 +325,7 @@ export function rampNow(start: string, weeks: RampWeek[], today: string): RampNo
   }
   const done = weeks.filter((w) => w.when === 'done')
   const behind = { weeks: done.length, plan: done.reduce((t, w) => t + w.bags, 0), knocked: done.reduce((t, w) => t + (w.knocked ?? 0), 0) }
-  return { phase, week, step, next, daysToStart: Math.max(0, dayDiff(today, first.knock)), fullCart: knockOf(start, RAMP_STEPS[RAMP_STEPS.length - 1].from), behind }
+  return { phase, week, step, next, daysToStart: Math.max(0, dayDiff(today, first.knock)), fullCart: weekKnock(start, steps[steps.length - 1].from), behind }
 }
 
 // ---------- run planner ----------
@@ -302,7 +354,7 @@ export function rampLines(week: number): PlanLine[] {
 }
 
 /** The usual split once the ramp is done: the full cart. */
-export const fullCartLines = (): PlanLine[] => rampLines(RAMP_STEPS[RAMP_STEPS.length - 1].from + 1)
+export const fullCartLines = (): PlanLine[] => rampLines(rampSteps().slice(-1)[0].from + 1)
 
 // ---------- own spawn, as the guide phases it in ----------
 
@@ -327,7 +379,7 @@ export const WHITE_TEST_BLOCKS = 6
  */
 export function rampPlan(week: number): RampLine[] {
   const w = Math.max(1, Math.round(week))
-  const s = stepOfWeek(Math.min(w, RAMP_WEEKS))
+  const s = stepOfWeek(w)
   let [white, grey] = s.split
   const [, , lm, golden, pink] = s.split
   if (w === 1) {
