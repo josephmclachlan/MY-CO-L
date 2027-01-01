@@ -3,6 +3,7 @@
 // the number can never disagree. Pure functions, covered by cargo.test.ts.
 
 import type { Row } from './store'
+import { BUILT_IN_FX, OLD_DEFAULT_FX } from './fx'
 import type { RoomId } from '../data/power'
 import type { SubstrateForm } from './stockplan'
 
@@ -111,8 +112,8 @@ export function meterShape(item: Item, onHand: number, use: WeeklyUse | null): {
 
 // ---------- money ----------
 
-/** Colones per US dollar. The electrical package uses 510. Change it in CARGO when the rate moves. */
-export const DEFAULT_FX = 510
+/** Colones per US dollar before any daily rate exists: the built-in rate in src/lib/fx.ts. */
+export const DEFAULT_FX = BUILT_IN_FX
 
 export const fmtCrc = (n: number) => `₡${Math.round(n).toLocaleString('en-US')}`
 export const fmtUsd = (crc: number, fx: number) => {
@@ -154,7 +155,7 @@ export function loadPrefs(): CargoPrefs {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<CargoPrefs>
     return {
-      fx: s.fx && s.fx > 0 ? s.fx : d.fx,
+      fx: s.fx && s.fx > 0 && s.fx !== OLD_DEFAULT_FX ? s.fx : d.fx,
       form: s.form === 'combo' ? 'combo' : 'separate',
       soyShare: typeof s.soyShare === 'number' ? clamp(Math.min(0.5, s.soyShare)) : d.soyShare,
     }

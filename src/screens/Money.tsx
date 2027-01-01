@@ -244,6 +244,7 @@ export function Money({ x, set, say, onOpenTrade, onOpenLedger }: { x: MoneyStat
           {tabs.map((t) => <option key={t} value={t}>{TAB_LABEL[t]}</option>)}
         </Select>
       </label>}
+      {d.fx.state.warn && <div className="lg-warn" role="note">EXCHANGE RATE {d.fx.state.tag}: {d.fx.state.sentence.toUpperCase()} COLONES ARE NOT AFFECTED.</div>}
       {(x.tab === 'OWED' || x.tab === 'RECEIPTS') && <div className="od-pay" role="note">{PAYMENT_RULE}</div>}
       {x.tab === 'OWED' && <OwedTab d={d} say={say} onOpenTrade={onOpenTrade} set={set} />}
       {(x.tab === 'PNL' || x.tab === 'CASH' || x.tab === 'TRENDS' || x.tab === 'RECEIPTS' || x.tab === 'SOURCES') && <SourceBar d={d} />}

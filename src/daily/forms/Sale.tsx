@@ -69,7 +69,7 @@ export function SaleForm({ f, onClose }: { f: Farm; onClose: () => void }) {
   const split = withIva(base, ivaMode, ms.ivaPct)
   const owed = pay === 'owed'
   const missing = !used.length ? 'Add kilos' : used.some((l) => l.price === null) ? 'Set a price' : kind === 'business' && !buyer ? 'Choose the buyer' : owed && !buyer ? 'Name who owes' : null
-  const rate = fx.today.rate
+  const rate = fx.rate(day) // the sale day's own rate, never today's for a past sale
 
   const submit = async () => {
     if (missing) return

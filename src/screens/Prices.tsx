@@ -9,7 +9,7 @@ import { Confirm, Field, Guess } from './CookParts'
 import { PickInput } from '../components/PickInput'
 import { useState } from 'react'
 import { useFx } from '../store/useFx'
-import { clearRate, setManualRate } from '../lib/fx'
+import { BUILT_IN_FX, clearRate, setManualRate } from '../lib/fx'
 
 // PRICE BOOK: every price and cost the app uses, in one place. Blank = the built-in figure.
 // Saved in the shared settings record, so phone and laptop agree once Supabase is linked.
@@ -210,9 +210,9 @@ function ExchangeRates({ say, fallback, onFallback }: { say: Say; fallback: numb
     <div className="ck-box">
       <div className="section-title">EXCHANGE RATE // ₡ PER US$ BY DAY</div>
       <div className="lg-check">
-        TODAY ₡{t.rate}{' '}
-        {t.source === 'FALLBACK' ? '(NO DAILY RATE YET: USING THE FALLBACK BELOW. IT IS FETCHED WHEN THE APP IS ONLINE.)' : t.source === 'MANUAL' ? `(TYPED FOR ${t.day})` : `(FETCHED, RATE OF ${t.day})`}
+        TODAY ₡{t.rate} TO US$1 // <span className={fx.state.warn ? 'lg-warn-text' : ''}>{fx.state.tag}</span>
       </div>
+      <div className={fx.state.warn ? 'lg-warn-text tiny' : 'dim tiny'}>{fx.state.sentence.toUpperCase()}</div>
       <div className="dim tiny">
         EVERY AMOUNT IS SAVED IN COLONES. DOLLARS ARE ONLY SHOWN, AND ALWAYS AT THE RATE OF THE RECORD'S OWN DAY (A SALE'S DAY, A PRICE'S DAY, A LOT'S KNOCK DAY, A BILL'S MONTH END), SO OLD EARNINGS AND COSTS NEVER CHANGE WHEN THE RATE MOVES.
         THE APP FETCHES TODAY'S MARKET RATE ONCE A DAY WHEN ONLINE, AND FILLS IN PAST DAYS YOUR RECORDS NEED. A RATE YOU TYPE FOR A DAY WINS OVER THE FETCHED ONE (USE IT FOR THE RATE YOUR BANK ACTUALLY GAVE).
@@ -240,7 +240,7 @@ function ExchangeRates({ say, fallback, onFallback }: { say: Say; fallback: numb
         </div>
       )}
       <div className="ck-fields">
-        <Field label="FALLBACK ₡ PER US$ (ONLY BEFORE ANY DAILY RATE EXISTS)" value={show(fallback)} inputMode="decimal" placeholder={String(DEFAULT_RATES.fx)} onSave={(v) => { const n = num(v); if (n === null || n <= 0) return say('TYPE A RATE ABOVE ZERO.', true); onFallback(n) }} />
+        <Field label={`FALLBACK ₡ PER US$ (ONLY BEFORE ANY DAILY RATE EXISTS; BUILT-IN ${BUILT_IN_FX}, THE RATE ON 1 JAN 2027)`} value={show(fallback)} inputMode="decimal" placeholder={String(DEFAULT_RATES.fx)} onSave={(v) => { const n = num(v); if (n === null || n <= 0) return say('TYPE A RATE ABOVE ZERO.', true); onFallback(n) }} />
       </div>
     </div>
   )
