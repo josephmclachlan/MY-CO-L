@@ -1,3 +1,4 @@
+import { useBackLayer } from '../lib/backGesture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../settings/AppContext'
 import { resolveRef, sectionHtml, useManual } from './load'
@@ -23,6 +24,8 @@ export function SourcePopup({ refId: first, onClose, onGoPage }: Props) {
     const r = resolveRef(data, refId)
     return r ? { r, ...sectionHtml(r.chapter, r.anchor, r.fact) } : null
   }, [data, refId])
+
+  useBackLayer(true, onClose)
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {

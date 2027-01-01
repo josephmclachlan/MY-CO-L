@@ -1,3 +1,4 @@
+import { useBackLayer } from '../lib/backGesture'
 import { useEffect, useId, useRef, useState } from 'react'
 import { DOW, MONTHS, daysIn, isoDate, isoTime, monthGrid, parseDate, parseMonth, parseTime, shiftMonth } from '../lib/pickerDates'
 
@@ -20,6 +21,7 @@ const now = () => new Date()
 
 export function PickInput({ type, value, onChange, clearable, disabled, 'aria-label': ariaLabel }: PickInputProps) {
   const [open, setOpen] = useState(false)
+  useBackLayer(open, () => setOpen(false))
   const [shift, setShift] = useState(0)
   const [up, setUp] = useState(false)
   const root = useRef<HTMLSpanElement>(null)

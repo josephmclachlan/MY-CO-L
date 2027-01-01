@@ -74,6 +74,7 @@ import { StationTabsContext } from './nav/StationContext'
 import { DeckPulseProvider } from './nav/useDeckPulse'
 import { DECKS, deckById, parseNav, stationById, stationFor, visibleStations, type DeckId, type StationAt } from './nav/decks'
 import type { CookRun } from './lib/cook'
+import { useBackBase } from './lib/backGesture'
 
 type Stage = 'power' | 'boot' | 'login' | 'shell'
 type View = { name: 'menu' } | { name: 'deck'; deck: DeckId } | { name: 'tune' } | { name: 'help' } | { name: 'status' } | { name: 'login' } | { name: 'module'; idx: number }
@@ -702,6 +703,21 @@ export default function App() {
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
+  })
+
+  // The phone's Back (edge swipe or Back button) = BACK: the screen before, then the main menu, then it leaves the app.
+  const viewRef = useRef(view)
+  viewRef.current = view
+  useBackBase(() => {
+    if (history.current.length) {
+      goBack()
+      return true
+    }
+    if (viewRef.current.name !== 'menu' && viewRef.current.name !== 'login') {
+      go({ name: 'menu' }, false)
+      return true
+    }
+    return false
   })
 
   // Arrows, Enter, [ ], page keys, Backspace / Esc = BACK on every screen.

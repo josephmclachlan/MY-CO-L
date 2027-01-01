@@ -1,3 +1,4 @@
+import { useBackLayer } from '../lib/backGesture'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../settings/AppContext'
 import { useT } from '../settings/useT'
@@ -73,6 +74,7 @@ export function Shell({ title, trail, onHome, index, children, keys, onKey, hint
   const [cmd, setCmd] = useState('')
   // Phones show F1-F4 and a MORE key; MORE opens F5-F8 underneath.
   const [more, setMore] = useState(false)
+  useBackLayer(more, () => setMore(false))
   const inputRef = useRef<HTMLInputElement>(null)
   const mainRef = useRef<HTMLElement>(null)
   const [online, setOnline] = useState(() => navigator.onLine)

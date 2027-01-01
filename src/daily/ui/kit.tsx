@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { daysIn, DOW, isoDate, monthGrid, parseDate, shiftMonth } from '../../lib/pickerDates'
 import { padKey } from '../../lib/padKey'
+import { useBackLayer } from '../../lib/backGesture'
 import { Icon } from './icons'
 import { speciesLook } from '../species'
 import type { Section } from '../nav/dailyMap'
@@ -213,10 +214,17 @@ export function Overlay({ title, onClose, children, foot, narrow, full, head }: 
   const ref = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  // The phone's Back closes this pop-up instead of leaving the app.
+  useBackLayer(true, () => closeRef.current())
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     const el = ref.current
-    const first = el?.querySelector<HTMLElement>('[data-autofocus], input, textarea, button:not(.d-ov-x)')
+    // On a touch phone, focusing a text box pops the keyboard up over half the sheet before the person has
+    // even looked, so there we focus the sheet itself (Esc and Tab still work) and the box waits for a tap.
+    const touch = typeof window !== 'undefined' && window.matchMedia?.('(hover: none) and (pointer: coarse)').matches
+    const first = touch
+      ? el
+      : el?.querySelector<HTMLElement>('[data-autofocus], input, textarea, button:not(.d-ov-x)')
     first?.focus({ preventScroll: true })
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -247,7 +255,7 @@ export function Overlay({ title, onClose, children, foot, narrow, full, head }: 
   const host = typeof document === 'undefined' ? null : document.querySelector('.dly .d-main') ?? document.querySelector('.dly')
   const node = (
     <div className="d-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className={`d-dialog${narrow ? ' narrow' : ''}${full ? ' full' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} className={`d-dialog${narrow ? ' narrow' : ''}${full ? ' full' : ''}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         {head ?? (
           <>
             {phone && !full && <div className="d-grab" aria-hidden />}

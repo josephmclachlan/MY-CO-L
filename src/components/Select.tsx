@@ -1,3 +1,4 @@
+import { useBackLayer } from '../lib/backGesture'
 import { Children, Fragment, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 /**
@@ -47,6 +48,7 @@ export function Select({ value, onChange, children, disabled, className, 'aria-l
     return out
   }, [children])
   const [open, setOpen] = useState(false)
+  useBackLayer(open, () => setOpen(false))
   const [hi, setHi] = useState(0)
   const [up, setUp] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
