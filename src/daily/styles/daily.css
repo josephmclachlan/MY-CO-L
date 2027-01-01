@@ -4327,3 +4327,24 @@ html.glove .dly .d-row {
 /* farm schedule (run planner > Schedule) */
 .dly .d-link { border: 0; background: none; padding: 0; color: var(--d-sec-deep, #2B4263); font-weight: 650; text-decoration: underline; cursor: pointer; font-size: inherit; }
 .dly .d-card-head-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- scrolling fixes (phone) ----------
+   A flex column shrinks its children to fit unless told not to. Inside a sheet that squeezed lists and
+   cards (text touching the row lines) and clipped the bottom rows, so the sheet never had anything to
+   scroll. Children keep their real height and the sheet body scrolls instead. */
+.dly .d-ov-body {
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.dly .d-ov-body > *,
+.dly .d-list > * {
+  flex-shrink: 0;
+}
+.dly .d-scroll {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.dly .d-dialog:focus {
+  outline: none;
+}

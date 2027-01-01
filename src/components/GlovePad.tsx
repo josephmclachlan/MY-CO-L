@@ -1,3 +1,4 @@
+import { useBackLayer } from '../lib/backGesture'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { padKey } from '../lib/padKey'
 import { useApp } from '../settings/AppContext'
@@ -67,6 +68,9 @@ export function GlovePad() {
     document.addEventListener('focusin', open)
     return () => document.removeEventListener('focusin', open)
   }, [on])
+
+  // The phone's Back closes the pad first.
+  useBackLayer(!!target, () => setTarget(null))
 
   // The box went away (another screen opened): close.
   useEffect(() => {
