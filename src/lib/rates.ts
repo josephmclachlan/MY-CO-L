@@ -3,6 +3,7 @@
 // Values left blank fall back to the defaults below, which name their source.
 
 import { FRESH_PRICE, SOLD_DRIED, type Form } from '../data/ledger'
+import { BUILT_IN_FX, OLD_DEFAULT_FX } from './fx'
 
 export interface IceRates {
   energyCrcPerKwh: number
@@ -40,7 +41,7 @@ export const DEFAULT_ICE: IceRates = {
 }
 
 export const DEFAULT_RATES: Rates = {
-  fx: 510,
+  fx: BUILT_IN_FX, // fallback only, until a daily rate is fetched or typed (src/lib/fx.ts)
   ice: DEFAULT_ICE,
   labourOn: false, // Joseph 6 Nov 2026: labour not in costs, hours tracked for efficiency
   labourRate: null,
@@ -81,7 +82,8 @@ export function mergeRates(saved: unknown): Rates {
       if (Object.keys(e).length) sale[k] = e
     }
   return {
-    fx: pos(s.fx) ?? DEFAULT_RATES.fx,
+    // A saved 510 is the old built-in figure carried along by a save, never a rate someone typed: drop it.
+    fx: pos(s.fx) !== null && s.fx !== OLD_DEFAULT_FX ? (s.fx as number) : DEFAULT_RATES.fx,
     ice,
     labourOn: typeof s.labourOn === 'boolean' ? s.labourOn : DEFAULT_RATES.labourOn,
     labourRate: pos(s.labourRate),

@@ -53,7 +53,7 @@ import { cartFromHash } from './lib/scan'
 import { useStore, useStoreStatus, useTable } from './store/StoreContext'
 import { usePractice } from './store/usePractice'
 import { useRates } from './store/useRates'
-import { useFxSync } from './store/useFx'
+import { useFx } from './store/useFx'
 import { SPECIES } from './data/species'
 import { usePower } from './power/PowerContext'
 import { allCircuits, type RoomId } from './data/power'
@@ -216,7 +216,7 @@ export default function App() {
   const store = useStore()
   const strains = useTable<Strain>('strains')
   const cookRuns = useTable<CookRun>('cook_runs')
-  useFxSync() // today's colones per dollar, once a day when online
+  const fxNow = useFx() // today's rate for SYSTEM STATUS; FxSync in main.tsx fetches it for both faces
   usePractice() // keeps the committed flush counts (FLUSH TEST) live for every screen's maths
   useRates() // keeps the prices and costs from PRICE BOOK live for every screen's maths
   // Back button: the screens you came from, newest last.
@@ -1155,6 +1155,7 @@ export default function App() {
               `GLOVE MODE ...... ${settings.glove ? 'ON' : 'OFF'}`,
               `ROLE ............ ${roleInfo.role.toUpperCase()} (${roleInfo.source === 'login' ? 'LOGIN' : 'THIS DEVICE'})`,
               `LAST BACKUP ..... ${backupNag().text.replace(/^LAST BACKUP /, '')}`,
+              `EXCHANGE RATE ... ₡${fxNow.today.rate} TO US$1 // ${fxNow.state.tag}${fxNow.today.day ? ` // RATE OF ${fxNow.today.day}` : ' // NOT FETCHED YET'}`,
             ]}
           />
         </div>

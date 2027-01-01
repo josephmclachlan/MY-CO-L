@@ -17,6 +17,7 @@ import type { EnergyBill, LabourEntry } from './ledger'
 import type { Item, Move, Price } from './cargo'
 import type { BlockLot, Culture, GrainRun, Strain } from './xeno'
 import type { CookRun } from './cook'
+import { BUILT_IN_FX } from './fx'
 import { addDays, parseDay } from './xeno'
 import { weekOf } from './ledger'
 import { buyerKey, EPS, NEAR_OF_CAP } from './orders'
@@ -726,7 +727,7 @@ export type Rate = (day: string) => number
 
 /** Fill both books from every record. The same input always gives the same books.
  *  The US$ books add each record at ITS OWN day's rate (a bill at its month's last day), never today's. */
-export function books(db: MoneyDb, rate: Rate = () => 510): { pnl: Book; cash: Book; pnlUsd: Book; cashUsd: Book; unpricedDeliveries: number } {
+export function books(db: MoneyDb, rate: Rate = () => BUILT_IN_FX): { pnl: Book; cash: Book; pnlUsd: Book; cashUsd: Book; unpricedDeliveries: number } {
   const pnl: Book = new Map()
   const cash: Book = new Map()
   const pnlUsd: Book = new Map()

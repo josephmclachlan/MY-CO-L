@@ -142,7 +142,7 @@ export function EquipmentFund({ f }: { f: Farm }) {
   const sel = edit && edit !== 'new' ? edit : null
   const sorted = [...r.assets].sort((a, b) => assetPerMonth(b) - assetPerMonth(a))
   return (
-    <Page title="Equipment fund" sub="Save a little every month to replace equipment as it wears out. Costs start from your build and lab-order sheets (US$ at ₡510). A savings plan, not tax depreciation: it needs no invoices." actions={<Btn kind="primary" onClick={() => setEdit('new')}>Add an item</Btn>}>
+    <Page title="Equipment fund" sub="Save a little every month to replace equipment as it wears out. Costs start from your build and lab-order sheets (US$ at ₡446, the rate on 1 Jan 2027). A savings plan, not tax depreciation: it needs no invoices." actions={<Btn kind="primary" onClick={() => setEdit('new')}>Add an item</Btn>}>
       {t.unpriced > 0 && <Attn kind="Missing costs" what={`${t.unpriced} ${t.unpriced === 1 ? 'item has' : 'items have'} no replacement cost yet, so the total is too low.`} />}
       {perBlock !== null && perBlock > 0 && !inUse && (
         <Attn
@@ -241,10 +241,11 @@ export function PriceBook({ f }: { f: Farm }) {
   const saleOf = (k: string, form: Form) => r.sale[k]?.[form] ?? null
   return (
     <Page title="Price book" sub="Every price and cost the app works from. A blank uses the built-in figure. Saved for the whole farm; undo works.">
+      {fx.state.warn && <Attn kind={fx.state.tag === 'OLD' ? 'Old rate' : 'Built-in rate'} what={`Dollars use ₡${fx.today.rate} to US$1, not today's fetched rate.`} detail={`${fx.state.sentence} Colones are not affected.`} action="Type today's rate" onAction={() => setRate(true)} />}
       {unpriced.length > 0 && <Attn kind="Missing prices" what={`${unpriced.length} ${unpriced.length === 1 ? 'supply has' : 'supplies have'} no price, so blocks cost too little.`} detail={unpriced.slice(0, 4).map((x) => plain(x.name)).join(', ')} action="Show them" onAction={() => setTab('supplies')} />}
       <div className="d-grid kpi">
         <Kpi label="Fresh, a kilo" value={crc(saleOf('blue-oyster', 'fresh') ?? builtInPrice('blue-oyster', 'fresh'))} color={MONEY.color} sentence="Blue oyster. Before IVA." onClick={() => setTab('sale')} />
-        <Kpi label="Exchange rate" value={`₡${fx.today.rate}`} color={MONEY.color} sentence={fx.today.source === 'FALLBACK' ? 'No daily rate yet: the fallback.' : fx.today.source === 'MANUAL' ? `Typed for ${dayShort(fx.today.day)}.` : `Fetched, rate of ${dayShort(fx.today.day)}.`} onClick={() => setRate(true)} />
+        <Kpi label="Exchange rate" value={`₡${fx.today.rate}`} color={MONEY.color} sentence={fx.state.warn ? `${fx.state.tag === 'OLD' ? 'Old' : 'Built-in'}: ${fx.state.sentence}` : fx.state.sentence} onClick={() => setRate(true)} />
         <Kpi label="Power, a month" value={crcShort(estimateMid(r))} color={MONEY.color} sentence="The estimate used before a bill is typed." onClick={() => setTab('power')} />
       </div>
       <Tabs
@@ -332,7 +333,7 @@ export function PriceBook({ f }: { f: Farm }) {
           </Card>
           <Card title="Exchange rate" right={<Btn sm kind="outline" onClick={() => setRate(true)}>Type a rate</Btn>}>
             <p>
-              Today <b>₡{fx.today.rate}</b> to US$1. {fx.today.source === 'FALLBACK' ? 'No daily rate yet: the fallback is used until the app is online.' : fx.today.source === 'MANUAL' ? `Typed for ${dayShort(fx.today.day)}.` : `Fetched, rate of ${dayShort(fx.today.day)}.`}
+              Today <b>₡{fx.today.rate}</b> to US$1. <span style={fx.state.warn ? { color: 'var(--d-soon)' } : undefined}>{fx.state.sentence}</span>
             </p>
             <p className="small muted">Every amount is kept in colones. Dollars are shown at the rate of the record&apos;s own day, so old figures never change when the rate moves. A rate you type for a day wins over the fetched one: use it for the rate your bank gave.</p>
             {typed.length > 0 && (

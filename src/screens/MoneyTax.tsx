@@ -4,6 +4,7 @@ import { useStore, useTable } from '../store/StoreContext'
 import { saveRates, useRates } from '../store/useRates'
 import { useMoneyEditor, type MoneyData } from '../store/useMoney'
 import { useGoalBase } from '../store/useGoalBase'
+import { useFx } from '../store/useFx'
 import { Select } from '../components/Select'
 import { PickInput } from '../components/PickInput'
 import { HistoryButton } from './History'
@@ -412,6 +413,7 @@ export function ReserveTab({ say }: { say: Say }) {
   const store = useStore()
   const r = useReserve()
   const rt = useRates()
+  const fx = useFx()
   const base = useGoalBase()
   const [add, setAdd] = useState('')
   const blocksPerMonth = (base.planBags * 52) / 12
@@ -431,7 +433,7 @@ export function ReserveTab({ say }: { say: Say }) {
       <div className="ck-box">
         <div className="section-title">REPLACEMENT FUND // SAVE NOW TO REPLACE EQUIPMENT WHEN IT WEARS OUT</div>
         <div className="dim tiny">
-          WHAT EACH ITEM WOULD COST TO REPLACE TODAY AND HOW MANY YEARS IT SHOULD LAST. THE COSTS START FROM YOUR BUILD AND LAB-ORDER SHEETS (US$ AT ₡510); TYPE OVER ANY OF THEM. THE COST IS SPREAD EVENLY OVER ITS LIFE. THIS IS A SAVINGS PLAN, NOT TAX DEPRECIATION: IT NEEDS NO INVOICES. THE YEARS ARE GUESSES TO START FROM; SALT AIR SHORTENS THEM. <Guess />
+          WHAT EACH ITEM WOULD COST TO REPLACE TODAY AND HOW MANY YEARS IT SHOULD LAST. THE COSTS START FROM YOUR BUILD AND LAB-ORDER SHEETS (US$ AT ₡446, THE RATE ON 1 JAN 2027; UNTIL THEN ₡510, WHICH WAS TOO HIGH); TYPE OVER ANY OF THEM. THE COST IS SPREAD EVENLY OVER ITS LIFE. THIS IS A SAVINGS PLAN, NOT TAX DEPRECIATION: IT NEEDS NO INVOICES. THE YEARS ARE GUESSES TO START FROM; SALT AIR SHORTENS THEM. <Guess />
         </div>
         <div className="rc-wrap">
           <table className="lg-table rc-table">
@@ -455,7 +457,7 @@ export function ReserveTab({ say }: { say: Say }) {
           <button type="button" className="btn" disabled={!add.trim()} onClick={addLine}>ADD</button>
         </div>
         {t.unpriced > 0 && <div className="tiny lg-warn-text">{t.unpriced} ITEM{t.unpriced > 1 ? 'S HAVE' : ' HAS'} NO COST YET, SO THE TOTAL IS TOO LOW.</div>}
-        <div className="dim tiny">THE FX RATE FOR A US$ PRICE IS IN PRICE BOOK: TODAY ₡{rt.fx} TO US$1.</div>
+        <div className={fx.state.warn ? 'tiny lg-warn-text' : 'dim tiny'}>THE FX RATE FOR A US$ PRICE IS IN PRICE BOOK: TODAY ₡{fx.today.rate} TO US$1 ({fx.state.tag}: {fx.state.sentence.toUpperCase()})</div>
       </div>
 
       <div className="ck-box">

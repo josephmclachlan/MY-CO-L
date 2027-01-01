@@ -172,7 +172,7 @@ describe('prices and costs', () => {
   })
   it('a saved record keeps defaults for anything missing or broken', () => {
     const r = mergeRates({ fx: 'x', ice: { energyCrcPerKwh: 70, tax: -1 }, labourRate: 2500 })
-    expect(r.fx).toBe(510)
+    expect(r.fx).toBe(446) // the built-in rate since 1 Jan 2027
     expect(r.ice.energyCrcPerKwh).toBe(70)
     expect(r.ice.tax).toBe(1.16)
     expect(r.labourRate).toBe(2500)
