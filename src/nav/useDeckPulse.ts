@@ -149,8 +149,11 @@ export function useDeckPulse(): DeckPulse {
       // Tax returns and permit dates that are overdue or close (the same lines REMINDERS shows).
       const taxDue = rem.reminders.filter((r) => r.key.startsWith('tax:'))
       const taxLate = taxDue.filter((r) => r.warn).length
-      alerts.bursar = (cf.below.length ? 1 : 0) + taxDue.length
-      alertText.bursar = [cf.below.length ? `CASH UNDER THE FLOOR IN ${plural(cf.below.length, 'MONTH')}` : '', taxLate ? `${taxLate} TAX OR PERMIT DATE${taxLate > 1 ? 'S' : ''} OVERDUE` : taxDue.length ? `${taxDue.length} TAX OR PERMIT DATE${taxDue.length > 1 ? 'S' : ''} COMING UP` : ''].filter(Boolean).join(' // ')
+      // The exchange rate: built-in (never fetched) or more than 3 days old (src/lib/fx.ts fxState).
+      const fxWarn = money.fx.state.warn
+      if (fxWarn) badge.pricebook = `RATE ${money.fx.state.tag}`
+      alerts.bursar = (cf.below.length ? 1 : 0) + taxDue.length + (fxWarn ? 1 : 0)
+      alertText.bursar = [fxWarn ? `EXCHANGE RATE ${money.fx.state.tag} (₡${money.fx.today.rate})` : '', cf.below.length ? `CASH UNDER THE FLOOR IN ${plural(cf.below.length, 'MONTH')}` : '', taxLate ? `${taxLate} TAX OR PERMIT DATE${taxLate > 1 ? 'S' : ''} OVERDUE` : taxDue.length ? `${taxDue.length} TAX OR PERMIT DATE${taxDue.length > 1 ? 'S' : ''} COMING UP` : ''].filter(Boolean).join(' // ')
       if (taxDue.length) badge.tax = taxLate ? `${taxLate} LATE` : `${taxDue.length} DUE`
       const nowM = cf.months.find((x) => x.basis === 'NOW')
       const ends = cf.months.filter((x) => x.basis !== 'PLAN').map((x) => x.end)

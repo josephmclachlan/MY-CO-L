@@ -11,7 +11,10 @@
 //    lab supplies, agar, bags, grain, pellets and spawn (supplies, costed per block), months of electricity and
 //    personal lines.
 //
-// US$ are turned into colones at ₡510 to US$1 (the app's default rate). The YEARS each item lasts are GUESSES to
+// US$ are turned into colones at ₡446 to US$1, the rate on 1 Jan 2027 (see BUILT_IN_FX in src/lib/fx.ts). Until
+// 1 Jan 2027 this used ₡510, an old rate about 14% too high; lists still holding those untouched figures are moved
+// to the new rate once (src/lib/reserve.ts, sheet version 2). These are replacement estimates, not money records,
+// so no saved sale, cost or bill changes. The YEARS each item lasts are GUESSES to
 // start from. Every figure stays editable in CARGO, PRICE BOOK and REPLACEMENT FUND; a typed figure always wins.
 
 /** Date and name the sheet prices are recorded under in CARGO. */
@@ -27,7 +30,12 @@ export const SHEET_PRICES: Record<string, number> = {
   GRAIN: 1200, // millet, per kg
 }
 
-export const SHEET_FX = 510
+import { BUILT_IN_FX, OLD_DEFAULT_FX } from '../lib/fx'
+
+/** ₡ per US$ the sheet figures are turned into colones at. */
+export const SHEET_FX = BUILT_IN_FX
+/** The rate the sheet figures used before 1 Jan 2027. */
+export const OLD_SHEET_FX = OLD_DEFAULT_FX
 
 export interface SheetAsset {
   id: string
@@ -64,4 +72,4 @@ export const SHEET_ASSETS: SheetAsset[] = [
 ]
 
 /** Colones for a sheet line, rounded to the nearest ₡1,000. */
-export const sheetCrc = (a: SheetAsset) => Math.round((a.usd * SHEET_FX) / 1000) * 1000
+export const sheetCrc = (a: SheetAsset, fx: number = SHEET_FX) => Math.round((a.usd * fx) / 1000) * 1000

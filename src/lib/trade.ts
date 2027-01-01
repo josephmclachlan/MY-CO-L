@@ -4,6 +4,7 @@
 import type { Channel, Form } from '../data/ledger'
 import { netOf } from './iva'
 import { uuid, type Row } from './store'
+import { BUILT_IN_FX } from './fx'
 
 export interface Sale extends Row {
   sold_on: string // yyyy-mm-dd
@@ -66,7 +67,7 @@ export const lotLooksRight = (code: string) => /^[A-Z]{1,2}\d{4}(-S?\d+)?$/.test
 
 /** Colones per dollar on a day. Each sale converts at its own day's rate. */
 export type Rate = (day: string) => number
-const flat: Rate = () => 510
+const flat: Rate = () => BUILT_IN_FX
 
 export interface Total {
   key: string
